@@ -170,6 +170,15 @@ abstract class AbstractHttpBindingProtocol implements ProtocolInterface
                     ];
                 }
             }
+        } elseif (!isset($headers[self::HEADER_CONTENT_LENGTH])
+            && ($method === 'PUT' || $method === 'POST' || $method === 'PATCH')
+        ) {
+            // An empty body still needs an explicit length: HTTP clients send
+            // none for a bodyless PUT, and S3 rejects that request.
+            $headers[self::HEADER_CONTENT_LENGTH] = [
+                self::HEADER_CONTENT_LENGTH,
+                ['0']
+            ];
         }
 
         $uri = new ComponentUri(
