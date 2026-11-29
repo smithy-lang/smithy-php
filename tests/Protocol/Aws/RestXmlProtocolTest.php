@@ -17,11 +17,14 @@ use Smithy\Http\Message\HttpTransportRequest;
 use Smithy\Protocol\Aws\RestXmlProtocol;
 use Smithy\ProtocolTests\RestXml\Operation\ConstantQueryStringOperation;
 use Smithy\ProtocolTests\RestXml\Operation\HttpPayloadTraitsOperation;
+use Smithy\ProtocolTests\RestXml\Operation\HttpPayloadWithStructureOperation;
 use Smithy\ProtocolTests\RestXml\Input\ConstantQueryStringInput;
 use Smithy\ProtocolTests\RestXml\Shape\HttpPayloadTraitsInputOutput;
+use Smithy\ProtocolTests\RestXml\Shape\HttpPayloadWithStructureInputOutput;
 
 /**
- * Verify how the HTTP binding protocol sets Content-Length on empty bodies.
+ * Verify when the HTTP binding protocol sets Content-Length: for any request
+ * that has a payload, including an empty one, and for no other request.
  */
 final class RestXmlProtocolTest extends TestCase
 {
@@ -44,6 +47,18 @@ final class RestXmlProtocolTest extends TestCase
             'POST',
             '3'
         ];
+        yield 'POST without a payload member value' => [
+            $post,
+            new HttpPayloadTraitsInputOutput(foo: 'x'),
+            'POST',
+            null
+        ];
+        yield 'PUT with a structure payload' => [
+            HttpPayloadWithStructureOperation::instance(),
+            new HttpPayloadWithStructureInputOutput(),
+            'PUT',
+            'body'
+        ];
         yield 'GET without a body' => [
             ConstantQueryStringOperation::instance(),
             new ConstantQueryStringInput(hello: 'hi'),
@@ -53,7 +68,7 @@ final class RestXmlProtocolTest extends TestCase
     }
 
     #[DataProvider('contentLengthCases')]
-    public function testSetsContentLengthOnlyWhenTheMethodCarriesABody(
+    public function testSetsContentLengthOnlyForARequestWithAPayload(
         OperationInterface $operation,
         SerializableStructInterface $input,
         string $method,
@@ -65,6 +80,9 @@ final class RestXmlProtocolTest extends TestCase
         )->request;
 
         self::assertSame($method, $request->getMethod());
+        if ($expected === 'body') {
+            $expected = (string) \strlen((string) $request->getBody());
+        }
         self::assertSame(
             $expected === null ? [] : [$expected],
             $request->getHeader('content-length')
