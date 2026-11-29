@@ -458,21 +458,68 @@ final class CurlClientTest extends TestCase
         );
     }
 
-    public function testEmptyBodyDoesNotUpload(): void
+    /**
+     * @return iterable<string, array{string, ?string}>
+     */
+    public static function emptyBodyMethods(): iterable
+    {
+        yield 'POST' => ['POST', '0'];
+        yield 'PUT' => ['PUT', '0'];
+        yield 'PATCH' => ['PATCH', '0'];
+        yield 'GET' => ['GET', null];
+    }
+
+    #[DataProvider('emptyBodyMethods')]
+    public function testEmptyBodySendsContentLengthZeroOnlyForBodyMethods(
+        string $method,
+        ?string $expectedLength
+    ): void
     {
         $server = LocalServerFixture::start();
 
         try {
-            $response = $this->sendRequest($server, null);
+            $response = $this->sendRequest(
+                $server,
+                null,
+                method: $method
+            );
             $capture = $server->capture();
         } finally {
             $server->stop();
         }
 
         $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame($method, $capture['method']);
         $this->assertSame('', $capture['body']);
-        $this->assertArrayNotHasKey('content-length', $capture['headers']);
+        if ($expectedLength === null) {
+            $this->assertArrayNotHasKey('content-length', $capture['headers']);
+        } else {
+            $this->assertSame([$expectedLength], $capture['headers']['content-length']);
+        }
         $this->assertArrayNotHasKey('transfer-encoding', $capture['headers']);
+    }
+
+    public function testRpcV2NoInputRequestSendsContentLengthZeroWithoutContentType(): void
+    {
+        $server = LocalServerFixture::start();
+
+        try {
+            $response = $this->sendRequest(
+                $server,
+                '',
+                [
+                    'Smithy-Protocol' => 'rpc-v2-cbor',
+                    'Accept' => 'application/cbor'
+                ]
+            );
+            $capture = $server->capture();
+        } finally {
+            $server->stop();
+        }
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(['0'], $capture['headers']['content-length']);
+        $this->assertArrayNotHasKey('content-type', $capture['headers']);
     }
 
     public function testRejectsContentLengthMismatch(): void
@@ -3436,7 +3483,8 @@ final class CurlClientTest extends TestCase
         string|StreamInterface|null $body,
         array $headers = [],
         ?CurlClient $client = null,
-        ?HttpRequestOptions $options = null
+        ?HttpRequestOptions $options = null,
+        string $method = 'POST'
     ): ResponseInterface
     {
         return $this->sendToEndpoint(
@@ -3444,7 +3492,8 @@ final class CurlClientTest extends TestCase
             $body,
             $headers,
             $client,
-            $options
+            $options,
+            $method
         );
     }
 
@@ -3458,11 +3507,12 @@ final class CurlClientTest extends TestCase
         string|StreamInterface|null $body,
         array $headers = [],
         ?CurlClient $client = null,
-        ?HttpRequestOptions $options = null
+        ?HttpRequestOptions $options = null,
+        string $method = 'POST'
     ): ResponseInterface
     {
         $request = new Request(
-            'POST',
+            $method,
             $endpoint . '/upload',
             $headers,
             $body
