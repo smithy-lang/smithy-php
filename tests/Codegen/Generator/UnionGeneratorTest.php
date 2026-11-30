@@ -382,9 +382,8 @@ JSON);
                 $nonSensitiveUnionFiles,
                 $memberSensitiveUnionFiles
             ] as $generatedUnionFiles) {
-                $unknownFile = $generatedUnionFiles[
-                    \array_key_last($generatedUnionFiles)
-                ];
+                $unknownFile = \end($generatedUnionFiles);
+                $this->assertInstanceOf(GeneratedFile::class, $unknownFile);
                 $this->assertStringNotContainsString(
                     'SensitiveStringableTrait',
                     $unknownFile->content
@@ -415,7 +414,7 @@ JSON);
 
             $output = \print_r($value, true)
                 . $this->dumpValue($value)
-                . (string) $value
+                . self::stringify($value)
                 . \json_encode($value, JSON_THROW_ON_ERROR)
                 . \serialize($value);
             $this->assertStringContainsString('***REDACTED***', $output);
@@ -453,7 +452,7 @@ JSON);
 
             $inheritedOutput = \print_r($inheritedUnknown, true)
                 . $this->dumpValue($inheritedUnknown)
-                . (string) $inheritedUnknown
+                . self::stringify($inheritedUnknown)
                 . \json_encode($inheritedUnknown, JSON_THROW_ON_ERROR)
                 . \serialize($inheritedUnknown);
             $this->assertStringContainsString(
@@ -466,7 +465,7 @@ JSON);
             );
             $this->assertSame(
                 ['tag' => 'future', 'value' => '***REDACTED***'],
-                $inheritedUnknown->__debugInfo()
+                self::invoke($inheritedUnknown, '__debugInfo')
             );
 
             $this->assertSame(
@@ -632,6 +631,24 @@ JSON);
             }
             @\rmdir($outputDir);
         }
+    }
+
+    /**
+     * Call a method on an object whose class was generated at runtime.
+     */
+    private static function invoke(object $value, string $method): mixed
+    {
+        return $value->$method();
+    }
+
+    /**
+     * Cast a runtime-generated object to string.
+     */
+    private static function stringify(object $value): string
+    {
+        self::assertInstanceOf(\Stringable::class, $value);
+
+        return (string) $value;
     }
 
     private function dumpValue(mixed $value): string

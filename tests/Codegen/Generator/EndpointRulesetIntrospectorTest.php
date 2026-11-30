@@ -28,7 +28,7 @@ final class EndpointRulesetIntrospectorTest extends TestCase
                     'operations' => []
                 ]
             ]
-        ]));
+        ], JSON_THROW_ON_ERROR));
 
         $introspector = new EndpointRulesetIntrospector($model);
 
@@ -80,7 +80,7 @@ final class EndpointRulesetIntrospectorTest extends TestCase
                     ]
                 ]
             ]
-        ]));
+        ], JSON_THROW_ON_ERROR));
         $introspector = new EndpointRulesetIntrospector($model);
 
         $params = $introspector->parameters('smithy.example#Svc');
@@ -121,7 +121,7 @@ final class EndpointRulesetIntrospectorTest extends TestCase
                     ]
                 ]
             ]
-        ]));
+        ], JSON_THROW_ON_ERROR));
         $introspector = new EndpointRulesetIntrospector($model);
 
         $params = $introspector->parameters('smithy.example#Svc');
@@ -153,7 +153,7 @@ final class EndpointRulesetIntrospectorTest extends TestCase
                     ]
                 ]
             ]
-        ]));
+        ], JSON_THROW_ON_ERROR));
         $introspector = new EndpointRulesetIntrospector($model);
 
         $params = $introspector->parameters('smithy.example#Svc');
@@ -197,7 +197,7 @@ final class EndpointRulesetIntrospectorTest extends TestCase
                     ]
                 ]
             ]
-        ]));
+        ], JSON_THROW_ON_ERROR));
         $introspector = new EndpointRulesetIntrospector(
             $model,
             [
@@ -248,7 +248,7 @@ final class EndpointRulesetIntrospectorTest extends TestCase
                     ]
                 ]
             ]
-        ]));
+        ], JSON_THROW_ON_ERROR));
         $introspector = new EndpointRulesetIntrospector(
             $model,
             [
@@ -287,7 +287,7 @@ final class EndpointRulesetIntrospectorTest extends TestCase
                     ]
                 ]
             ]
-        ]));
+        ], JSON_THROW_ON_ERROR));
         $introspector = new EndpointRulesetIntrospector($model);
 
         $params = $introspector->parameters('smithy.example#Svc');
@@ -327,7 +327,7 @@ final class EndpointRulesetIntrospectorTest extends TestCase
                     ]
                 ]
             ]
-        ]));
+        ], JSON_THROW_ON_ERROR));
         $introspector = new EndpointRulesetIntrospector($model);
 
         $this->assertSame([], $introspector->parameters('smithy.example#Svc'));
@@ -353,7 +353,7 @@ final class EndpointRulesetIntrospectorTest extends TestCase
                     ]
                 ]
             ]
-        ]));
+        ], JSON_THROW_ON_ERROR));
         $introspector = new EndpointRulesetIntrospector($model);
 
         $params = $introspector->parameters('smithy.example#Svc');
@@ -376,7 +376,7 @@ final class EndpointRulesetIntrospectorTest extends TestCase
                     ]
                 ]
             ]
-        ]));
+        ], JSON_THROW_ON_ERROR));
         $introspector = new EndpointRulesetIntrospector($model);
 
         $this->assertSame([], $introspector->parameters('smithy.example#Svc'));
@@ -416,7 +416,7 @@ final class EndpointRulesetIntrospectorTest extends TestCase
                     ]
                 ]
             ]
-        ]));
+        ], JSON_THROW_ON_ERROR));
         $introspector = new EndpointRulesetIntrospector($model);
 
         $params = $introspector->parameters('smithy.example#Svc');

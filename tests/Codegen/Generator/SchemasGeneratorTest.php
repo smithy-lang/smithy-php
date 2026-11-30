@@ -1464,7 +1464,10 @@ PHP);
             ];
         }
         $model = SmithyModel::fromJson(
-            \json_encode(['smithy' => '2.0', 'shapes' => $shapes]),
+            \json_encode(
+                ['smithy' => '2.0', 'shapes' => $shapes],
+                JSON_THROW_ON_ERROR
+            ),
         );
         $namespace = 'Smithy\\Tests\\Generated\\DeepAcyclicFallback';
         $settings = new CodegenSettings(

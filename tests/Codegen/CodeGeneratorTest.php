@@ -1360,6 +1360,7 @@ JSON);
             require $error->path;
 
             $errorClass = $namespace . '\\FailureException';
+            /** @var class-string $serviceExceptionClass */
             $serviceExceptionClass = $namespace . '\\Schema';
             $this->assertInstanceOf(
                 $serviceExceptionClass,
@@ -1422,6 +1423,7 @@ JSON);
                 $file->writeToDisk($outputDir);
                 require $file->path;
             }
+            /** @var class-string $errorClass */
             $errorClass = $namespace . '\\FailureException';
             $operation = $this->createStub(OperationInterface::class);
             $operation->method('getServiceExceptionClass')
@@ -1444,9 +1446,10 @@ XML)
             );
 
             self::assertInstanceOf($errorClass, $error);
-            self::assertSame('modeled-request-id', $error->requestId);
-            self::assertSame('modeled-code', $error->awsErrorCode);
-            self::assertSame(123, $error->httpStatusCode);
+            $fields = \get_object_vars($error);
+            self::assertSame('modeled-request-id', $fields['requestId']);
+            self::assertSame('modeled-code', $fields['awsErrorCode']);
+            self::assertSame(123, $fields['httpStatusCode']);
         } finally {
             $this->removeDir($outputDir);
         }

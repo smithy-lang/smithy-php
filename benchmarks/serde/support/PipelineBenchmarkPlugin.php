@@ -10,7 +10,6 @@ declare(strict_types=1);
 namespace Smithy\Benchmarks\Serde\Support;
 
 use Smithy\Client\AbstractClientConfig;
-use Smithy\Client\Interceptor\AbstractInterceptor;
 use Smithy\Client\Plugin\AbstractPlugin;
 
 /**
@@ -23,13 +22,5 @@ final class PipelineBenchmarkPlugin extends AbstractPlugin
         return $config->withInterceptor(
             new PipelineBenchmarkInterceptor()
         );
-    }
-}
-
-final class PipelineBenchmarkInterceptor extends AbstractInterceptor
-{
-    public function interceptCalls(): bool
-    {
-        return true;
     }
 }

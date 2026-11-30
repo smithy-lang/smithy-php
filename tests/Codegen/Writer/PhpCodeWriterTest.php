@@ -367,7 +367,9 @@ final class PhpCodeWriterTest extends TestCase
         $buffer = $writer->getBuffer();
         // Content lines must each fit inside the 117-char budget after the ` *
         // ` prefix.
-        foreach (preg_split('/\n/', trim($buffer)) as $line) {
+        $lines = preg_split('/\n/', trim($buffer));
+        self::assertIsArray($lines);
+        foreach ($lines as $line) {
             $prefixLen = str_starts_with($line, ' * ') ? 3 : 0;
             $this->assertLessThanOrEqual(
                 PhpCodeWriter::DOC_WRAP_WIDTH + $prefixLen,

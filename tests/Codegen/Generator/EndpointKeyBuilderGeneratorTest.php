@@ -188,11 +188,13 @@ final class EndpointKeyBuilderGeneratorTest extends TestCase
         $suffix = 'N' . (++$counter);
         $source = $file->content;
         $source = \preg_replace('/^<\?php\s*/', '', $source);
+        self::assertIsString($source);
         $source = \preg_replace(
             '/^declare\(strict_types=1\);\s*/m',
             '',
             $source
         );
+        self::assertIsString($source);
         $source = \preg_replace(
             '/^namespace [^;]+;/m',
             "namespace Smithy\\Tests\\Codegen\\Tmp\\Run{$suffix};",
