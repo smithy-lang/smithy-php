@@ -10,27 +10,28 @@ declare(strict_types=1);
 namespace Smithy\Tests\Client\Waiter\Generated\Waiter;
 
 use Smithy\Client\AbstractClient;
+use Smithy\Client\ClientConfig;
 use Smithy\Client\Plugin\PluginCollection;
-use Smithy\Client\Waiter\{
-    WaiterConfig,
-    WaiterFailureException,
-    WaiterResult
-};
+use Smithy\Client\RequestOverrideConfig;
+use Smithy\Client\Waiter\WaiterConfig;
+use Smithy\Client\Waiter\WaiterFailureException;
+use Smithy\Client\Waiter\WaiterResult;
 use Smithy\Tests\Client\Waiter\Generated\Waiter\Input\GetThingInput;
 use Smithy\Tests\Client\Waiter\Generated\Waiter\Operation\GetThingOperation;
 use Smithy\Tests\Client\Waiter\Generated\Waiter\Output\GetThingOutput;
+
 /**
  * Client for the Waiter service.
  *
  * Emitted by ClientGenerator. Every operation method is a thin
- * typed wrapper around {@see AbstractClient::executeOperation()};
+ * typed wrapper around AbstractClient::executeOperation().
  * the pipeline, retry loop, endpoint resolver, signer, and
  * transport all live on the base class.
  */
-final class WaiterClient extends AbstractClient
+final class WaiterClient extends AbstractClient implements WaiterClientInterface
 {
     public function __construct(
-        WaiterClientConfig $config,
+        ClientConfig $config,
         PluginCollection $plugins = new PluginCollection()
     )
     {
@@ -40,12 +41,13 @@ final class WaiterClient extends AbstractClient
         );
     }
 
-    public function getThing(GetThingInput $input): GetThingOutput
+    public function getThing(GetThingInput $input, ?RequestOverrideConfig $overrides = null): GetThingOutput
     {
         /** @var GetThingOutput */
         return $this->executeOperation(
             GetThingOperation::instance(),
-            $input
+            $input,
+            $overrides
         );
     }
 

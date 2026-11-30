@@ -59,6 +59,9 @@ final class FakeInput implements SerializableStructInterface
         return null;
     }
 
+    /**
+     * @param array<int, mixed> $fields
+     */
     public static function fromMembers(array $fields): static
     {
         return new self();

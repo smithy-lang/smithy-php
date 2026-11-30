@@ -11,12 +11,16 @@ namespace Smithy\Tests\Client\Interceptor;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\{
     RequestInterface,
     ResponseInterface
 };
-use Smithy\Client\ClientConfig;
+use Smithy\Client\{
+    AbstractClientConfig,
+    ClientConfig
+};
 use Smithy\Client\Endpoint\StaticEndpointResolver;
 use Smithy\Client\Interceptor\{
     AbstractInterceptor,
@@ -60,7 +64,7 @@ final class InterceptorChainTest extends TestCase
         $first = new class extends AbstractInterceptor {
             public function modifyBeforeCall(
                 CallContext $ctx
-            ): ClientConfig
+            ): AbstractClientConfig
             {
                 return $ctx->config->withContext('first', true);
             }
@@ -72,7 +76,7 @@ final class InterceptorChainTest extends TestCase
 
             public function modifyBeforeCall(
                 CallContext $ctx
-            ): ClientConfig
+            ): AbstractClientConfig
             {
                 \PHPUnit\Framework\Assert::assertTrue(
                     $ctx->config->context['first']
@@ -96,6 +100,7 @@ final class InterceptorChainTest extends TestCase
 
     public function testCallWrappersNestAndSkipNonWrappingInterceptors(): void
     {
+        /** @var \ArrayObject<int, string> $calls */
         $calls = new \ArrayObject();
         $outer = $this->callWrapper('outer', $calls);
         $ordinary = $this->getMockBuilder(AbstractInterceptor::class)
@@ -127,6 +132,7 @@ final class InterceptorChainTest extends TestCase
 
     public function testNextCallCanBeInvokedMoreThanOnce(): void
     {
+        /** @var \ArrayObject<int, string> $calls */
         $calls = new \ArrayObject();
         $duplicator = new class extends AbstractInterceptor {
             public function interceptCalls(): bool
@@ -792,8 +798,8 @@ final class InterceptorChainTest extends TestCase
     }
 
     private function configureRequestStage(
-        InterceptorInterface $first,
-        InterceptorInterface $second,
+        InterceptorInterface&MockObject $first,
+        InterceptorInterface&MockObject $second,
         string $method,
         TransportRequestInterface $firstRequest,
         TransportRequestInterface $secondRequest
@@ -813,8 +819,8 @@ final class InterceptorChainTest extends TestCase
     }
 
     private function configureOutputStage(
-        InterceptorInterface $first,
-        InterceptorInterface $second,
+        InterceptorInterface&MockObject $first,
+        InterceptorInterface&MockObject $second,
         string $method,
         FakeOutput $firstOutput,
         FakeOutput $secondOutput,
@@ -856,12 +862,18 @@ final class InterceptorChainTest extends TestCase
         );
     }
 
+    /**
+     * @param \ArrayObject<int, string> $calls
+     */
     private function callWrapper(
         string $name,
         \ArrayObject $calls
     ): AbstractInterceptor
     {
         return new class($name, $calls) extends AbstractInterceptor {
+            /**
+             * @param \ArrayObject<int, string> $calls
+             */
             public function __construct(
                 private readonly string $name,
                 private readonly \ArrayObject $calls

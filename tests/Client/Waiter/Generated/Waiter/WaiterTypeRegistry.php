@@ -9,16 +9,23 @@ declare(strict_types=1);
 
 namespace Smithy\Tests\Client\Waiter\Generated\Waiter;
 
+use Smithy\Core\Serde\Schema;
+use Smithy\Core\Serde\TypeRegistryDeserializeTrait;
+use Smithy\Core\Serde\TypeRegistryInterface;
+
 /**
- * Shape-ID <-> generated-class registry for the Waiter service.
+ * Shape-ID registry for the Waiter service.
  *
  * Populated once at codegen time from the service closure. Callers
- * use `schemaFor` for lazy schema resolution, `classFor` for a raw
- * class-string when they need to reflect on the generated type, and
- * `shapeIdFor` for the inverse lookup keyed by class.
+ * use `schemaFor` for lazy schema resolution, `classFor` for the
+ * class name when they need to reflect on the generated type, and
+ * `shapeIdFor` for the inverse lookup keyed by class. `deserialize`
+ * builds the registered shape that a document's discriminator names.
  */
-final class WaiterTypeRegistry
+final class WaiterTypeRegistry implements TypeRegistryInterface
 {
+    use TypeRegistryDeserializeTrait;
+
     /**
      * @var array<string, class-string>
      */
@@ -36,23 +43,21 @@ final class WaiterTypeRegistry
     ];
 
     /**
-     * Return the PHP class-string generated for a given Smithy shape ID,
+     * Return the generated class name for a Smithy shape ID,
      * or null when the ID is unknown to this service.
-     *
-     * @return class-string|null
      */
-    public static function classFor(string $shapeId): ?string
+    public function classFor(string $shapeId): ?string
     {
         return self::CLASSES_BY_SHAPE_ID[$shapeId] ?? null;
     }
 
     /**
-     * Inverse of `classFor`. Returns the Smithy shape ID for a generated
-     * class, or null when the class was not produced by this codegen run.
+     * Return the Smithy shape ID for a generated class.
+     * Returns null when this codegen run did not produce the class.
      *
      * @param class-string $class
      */
-    public static function shapeIdFor(string $class): ?string
+    public function shapeIdFor(string $class): ?string
     {
         return self::SHAPE_IDS_BY_CLASS[$class] ?? null;
     }
@@ -64,7 +69,7 @@ final class WaiterTypeRegistry
      *
      * Returns null when the shape ID is not registered.
      */
-    public static function schemaFor(string $shapeId): ?\Smithy\Core\Serde\Schema
+    public function schemaFor(string $shapeId): ?Schema
     {
         $class = self::CLASSES_BY_SHAPE_ID[$shapeId] ?? null;
         if ($class === null) {
@@ -80,7 +85,7 @@ final class WaiterTypeRegistry
      *
      * @return array<string, class-string>
      */
-    public static function all(): array
+    public function all(): array
     {
         return self::CLASSES_BY_SHAPE_ID;
     }

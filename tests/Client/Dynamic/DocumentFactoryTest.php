@@ -13,7 +13,10 @@ use PHPUnit\Framework\Attributes\{CoversClass, DataProvider};
 use PHPUnit\Framework\TestCase;
 use Smithy\Client\Dynamic\DocumentFactory;
 use Smithy\Core\Model\SmithyModel;
-use Smithy\Core\Serde\SchemaConverter;
+use Smithy\Core\Serde\{
+    Schema,
+    SchemaConverter
+};
 use Smithy\Core\Shape\Exception\InvalidShapeValueException;
 use Smithy\Core\Shape\Document\{
     AbstractDocument,
@@ -236,34 +239,33 @@ final class DocumentFactoryTest extends TestCase
         );
         $this->assertInheritedScalarDefaults($defaulted);
 
+        $listMember = $this->member($schema, 'nestedList')->getListMember();
+        $mapValue = $this->member($schema, 'nestedMap')->getMapValue();
+        self::assertNotNull($listMember);
+        self::assertNotNull($mapValue);
+
         $decoded = $factory->createStructFromMembers(
             $schema,
             [
                 'wire-bytes',
                 StructDocument::fromMembers(
-                    $schema->getMember('nested'),
+                    $this->member($schema, 'nested'),
                     []
                 ),
                 [
-                    StructDocument::fromMembers(
-                        $schema->getMember('nestedList')
-                            ->getListMember(),
-                        []
-                    )
+                    StructDocument::fromMembers($listMember, [])
                 ],
                 [
-                    'first' => StructDocument::fromMembers(
-                        $schema->getMember('nestedMap')
-                            ->getMapValue(),
-                        []
-                    )
+                    'first' => StructDocument::fromMembers($mapValue, [])
                 ],
                 UnionDocument::create(
-                    $schema->getMember('nestedUnion'),
+                    $this->member($schema, 'nestedUnion'),
                     'value',
                     StructDocument::fromMembers(
-                        $schema->getMember('nestedUnion')
-                            ->getMember('value'),
+                        $this->member(
+                            $this->member($schema, 'nestedUnion'),
+                            'value'
+                        ),
                         []
                     )
                 )
@@ -583,8 +585,16 @@ final class DocumentFactoryTest extends TestCase
     ): mixed
     {
         return $document->getMemberValue(
-            $document->getSchema()->getMember($name)
+            $this->member($document->getSchema(), $name)
         );
+    }
+
+    private function member(Schema $schema, string $name): Schema
+    {
+        $member = $schema->getMember($name);
+        self::assertNotNull($member);
+
+        return $member;
     }
 
     private function assertInheritedScalarDefaults(

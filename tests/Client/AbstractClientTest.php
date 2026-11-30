@@ -42,6 +42,7 @@ use Smithy\Core\Serde\{
 };
 use Smithy\Core\Shape\{
     OperationInterface,
+    ServiceInterface,
     ShapeType
 };
 use Smithy\Tests\Client\Fake\{
@@ -188,8 +189,12 @@ final class AbstractClientTest extends TestCase
     public function testDefersPluginsUntilServiceIsAttached(): void
     {
         $service = FakeService::instance();
+        /** @var \ArrayObject<string, ?ServiceInterface> $observed */
         $observed = new \ArrayObject();
         $plugin = new class($observed) extends AbstractPlugin {
+            /**
+             * @param \ArrayObject<string, ?ServiceInterface> $observed
+             */
             public function __construct(
                 private readonly \ArrayObject $observed
             ) {}
@@ -260,6 +265,7 @@ final class AbstractClientTest extends TestCase
             new FakeInput('request')
         );
 
+        self::assertInstanceOf(FakeOutput::class, $output);
         self::assertSame('short-circuited', $output->value);
         self::assertSame($client, $interceptor->client);
         self::assertSame(0, $http->sendCallCount);
@@ -295,6 +301,7 @@ final class AbstractClientTest extends TestCase
             new FakeInput('original')
         );
 
+        self::assertInstanceOf(FakeOutput::class, $output);
         self::assertSame('transport', $output->value);
         self::assertSame(
             'input:substituted',
@@ -399,7 +406,7 @@ final class AbstractClientTest extends TestCase
 
             public function modifyBeforeCall(
                 CallContext $ctx
-            ): ClientConfig
+            ): AbstractClientConfig
             {
                 return $ctx->config->withProtocol($this->protocol);
             }
@@ -429,7 +436,7 @@ final class AbstractClientTest extends TestCase
 
             public function modifyBeforeCall(
                 CallContext $ctx
-            ): ClientConfig
+            ): AbstractClientConfig
             {
                 ++$this->modifyCalls;
 
@@ -456,7 +463,7 @@ final class AbstractClientTest extends TestCase
 
             public function modifyBeforeCall(
                 CallContext $ctx
-            ): ClientConfig
+            ): AbstractClientConfig
             {
                 return $ctx->config->withInterceptor($this->wrapper);
             }
@@ -472,6 +479,7 @@ final class AbstractClientTest extends TestCase
             new FakeInput()
         );
 
+        self::assertInstanceOf(FakeOutput::class, $output);
         self::assertSame('wrapped', $output->value);
         self::assertSame(0, $wrapper->modifyCalls);
     }

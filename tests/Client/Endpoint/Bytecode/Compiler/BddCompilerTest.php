@@ -217,6 +217,9 @@ final class BddCompilerTest extends TestCase
         ]];
     }
 
+    /**
+     * @param list<int> $nodes
+     */
     #[DataProvider('cyclicBddProvider')]
     public function testRejectsCyclicBdd(array $nodes): void
     {

@@ -17,7 +17,10 @@ use Smithy\Client\Dynamic\{
 };
 use Smithy\Core\Model\SmithyModel;
 use Smithy\Core\Serde\SchemaConverter;
-use Smithy\Core\Shape\ShapeType;
+use Smithy\Core\Shape\{
+    OperationInterface,
+    ShapeType
+};
 
 #[CoversClass(DynamicService::class)]
 final class DynamicServiceTest extends TestCase
@@ -42,7 +45,7 @@ final class DynamicServiceTest extends TestCase
         self::assertSame(
             ['Upload', 'HttpCall', 'ResourceCall'],
             \array_map(
-                static fn(DynamicOperation $operation): string =>
+                static fn(OperationInterface $operation): string =>
                     $operation->getName(),
                 $service->getOperations()
             )

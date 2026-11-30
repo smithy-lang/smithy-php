@@ -158,6 +158,7 @@ final class ClientPipelineTest extends TestCase
             $serializedRequest,
             $http->sentRequests[0]
         );
+        $this->assertNotNull($serializedRequest);
         $serializedRequest = HttpTransportRequest::expect(
             $serializedRequest
         )->request;
@@ -194,6 +195,7 @@ final class ClientPipelineTest extends TestCase
             new FakeInput('hello')
         );
 
+        $this->assertInstanceOf(FakeOutput::class, $out);
         $this->assertSame('server-body', $out->value);
         $this->assertSame(1, $http->sendCallCount);
     }
@@ -959,11 +961,10 @@ final class ClientPipelineTest extends TestCase
 
         $pipeline->execute(FakeOperation::instance(), new FakeInput());
 
-        $this->assertSame($endpointIdentity, $observer->attempt?->identity);
-        $this->assertSame(
-            $endpointResolver,
-            $observer->attempt?->identityResolver
-        );
+        $attempt = $observer->attempt;
+        $this->assertNotNull($attempt);
+        $this->assertSame($endpointIdentity, $attempt->identity);
+        $this->assertSame($endpointResolver, $attempt->identityResolver);
     }
 
     public function testFailedEndpointResolutionLeavesAttemptWithoutIdentity(): void
@@ -1315,6 +1316,7 @@ final class ClientPipelineTest extends TestCase
         $this->assertInstanceOf(Request::class, $transport->sentRequests[0]);
         $this->assertInstanceOf(Request::class, $transport->sentRequests[1]);
         $this->assertSame(2, $successfulState?->attempt);
+        $this->assertInstanceOf(FakeOutput::class, $out);
         $this->assertSame('server-body', $out->value);
     }
 
@@ -2328,6 +2330,7 @@ final class ClientPipelineTest extends TestCase
             new FakeInput()
         );
 
+        $this->assertInstanceOf(FakeOutput::class, $output);
         $this->assertSame('rescued', $output->value);
     }
 
@@ -2606,7 +2609,7 @@ final class ClientPipelineTest extends TestCase
      */
     private function recordingAuthScheme(
         string $schemeId,
-        object $seen,
+        \stdClass $seen,
         array $identityProperties = [],
         array $signerProperties = []
     ): AuthSchemeInterface

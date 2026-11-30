@@ -26,12 +26,13 @@ final class AttemptContextTest extends TestCase
         );
 
         self::assertTrue($attempt->isSuccess());
+        $outputData = $attempt->outputData();
+        $inputOutputData = $attempt->inputOutputData();
+        self::assertNotNull($outputData);
+        self::assertNotNull($inputOutputData);
         self::assertSame('request', $attempt->inputData()['nextToken']);
-        self::assertSame('done', $attempt->outputData()['nextToken']);
-        self::assertSame(
-            ['input', 'output'],
-            \array_keys($attempt->inputOutputData())
-        );
+        self::assertSame('done', $outputData['nextToken']);
+        self::assertSame(['input', 'output'], \array_keys($inputOutputData));
     }
 
     public function testRepresentsModeledErrorAttempt(): void

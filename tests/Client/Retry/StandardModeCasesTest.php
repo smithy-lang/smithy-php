@@ -147,7 +147,7 @@ final class StandardModeCasesTest extends TestCase
     }
 
     /**
-     * @param array{response: array{status_code: int}, expected: array<string, mixed>} $step
+     * @param array<string, mixed> $step
      */
     private function runStep(
         StandardRetryStrategy $strategy,
@@ -199,11 +199,11 @@ final class StandardModeCasesTest extends TestCase
         self::assertSame(2, $given['exponential_power']);
 
         return new StandardRetryStrategy(
-            maxAttempts: $given['max_attempts'],
+            maxAttempts: (int) $given['max_attempts'],
             baseDelay: (float) $given['exponential_base'],
             maxBackoff: (float) $given['max_backoff_time'],
             retryCost: 5,
-            initialRetryTokens: $given['initial_retry_tokens'],
+            initialRetryTokens: (int) $given['initial_retry_tokens'],
             random: static fn(): float => 0.0
         );
     }
@@ -234,8 +234,13 @@ final class StandardModeCasesTest extends TestCase
      */
     private static function fixture(): array
     {
+        $json = \file_get_contents(
+            __DIR__ . '/fixtures/standard-mode-cases.json'
+        );
+        self::assertIsString($json);
+
         return \json_decode(
-            \file_get_contents(__DIR__ . '/fixtures/standard-mode-cases.json'),
+            $json,
             true,
             flags: \JSON_THROW_ON_ERROR
         );

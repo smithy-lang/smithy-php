@@ -17,9 +17,9 @@ class PaginationOperation implements OperationInterface
     private static ?self $instance = null;
     private static ?Schema $schema = null;
 
-    final public static function instance(): static
+    final public static function instance(): self
     {
-        return self::$instance ??= new static();
+        return self::$instance ??= new self();
     }
 
     protected function __construct() {}
@@ -59,6 +59,9 @@ class PaginationOperation implements OperationInterface
         return PaginationOutput::class;
     }
 
+    /**
+     * @return list<class-string>
+     */
     public function getErrors(): array
     {
         return [];
@@ -71,9 +74,7 @@ class PaginationOperation implements OperationInterface
 
     public function createInput(array $members): \Smithy\Core\Serde\SerializableStructInterface
     {
-        $inputClass = $this->getInputClass();
-
-        return new $inputClass(...$members);
+        return new PaginationInput(...$members);
     }
 
     public function createOutput(array $members): \Smithy\Core\Serde\SerializableStructInterface

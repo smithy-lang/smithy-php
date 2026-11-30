@@ -9,14 +9,12 @@ declare(strict_types=1);
 
 namespace Smithy\Tests\Client\Pagination\Generated\Pagination\Output;
 
-use Smithy\Core\Serde\{
-    Schema,
-    SerializableStructInterface,
-    ShapeSerializerInterface
-};
-use Smithy\Core\Shape\ShapeType;
+use Smithy\Core\Serde\Schema;
+use Smithy\Core\Serde\SerializableStructInterface;
+use Smithy\Core\Serde\ShapeSerializerInterface;
 use Smithy\Core\Shape\FromMembersTrait;
 use Smithy\Tests\Client\Pagination\Generated\Pagination\Schemas;
+
 final class ListWithoutPageSizeOutput implements SerializableStructInterface
 {
     use FromMembersTrait;
@@ -33,9 +31,7 @@ final class ListWithoutPageSizeOutput implements SerializableStructInterface
     public function __construct(
         public readonly ?array $items = null,
         public readonly ?string $cursor = null
-    ) {
-        self::schema();
-    }
+    ) {}
 
     /**
      * Get the shape schema.
@@ -53,15 +49,18 @@ final class ListWithoutPageSizeOutput implements SerializableStructInterface
     }
 
     /**
-     * Serialize the shape to the desired wire format.
-     *
-     * @return void
+     * Get the shape schema for this instance.
      */
     public function getSchema(): Schema
     {
         return self::schema();
     }
 
+    /**
+     * Serialize the shape to the desired wire format.
+     *
+     * @return void
+     */
     public function serialize(ShapeSerializerInterface $serializer, int $idx): void
     {
         $serializer->serializeStruct(self::schema(), $this, $idx);
@@ -92,6 +91,20 @@ final class ListWithoutPageSizeOutput implements SerializableStructInterface
             1 => $this->cursor,
             default => null,
         };
+    }
+
+    /**
+     * Return a copy with one member replaced.
+     */
+    public function withMemberValue(Schema $member, mixed $value): static
+    {
+        $members = [
+            $this->items,
+            $this->cursor
+        ];
+        $members[$member->memberIndex] = $value;
+
+        return new self(...$members);
     }
 
 }

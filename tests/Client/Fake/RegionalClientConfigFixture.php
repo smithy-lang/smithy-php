@@ -38,7 +38,7 @@ final class RegionalClientConfigFixture extends ClientConfig
      */
     public function __construct(
         TransportInterface $transport,
-        EndpointResolverInterface $endpointResolver,
+        ?EndpointResolverInterface $endpointResolver = null,
         ?ProtocolInterface $protocol = null,
         ?ProtocolResolverInterface $protocolResolver = null,
         ?string $protocolId = null,
@@ -49,12 +49,13 @@ final class RegionalClientConfigFixture extends ClientConfig
         string $retryScope = '',
         array $context = [],
         array $authSchemePreference = [],
-        public readonly string $region = '',
         ?ServiceInterface $service = null,
         ?PluginState $pluginState = null,
         ?bool $protocolIsExplicit = null,
         ?array $explicitFields = null,
-        ?IdentityResolversInterface $identityResolvers = null
+        ?IdentityResolversInterface $identityResolvers = null,
+        ?string $endpoint = null,
+        public readonly string $region = ''
     )
     {
         parent::__construct(
@@ -74,7 +75,8 @@ final class RegionalClientConfigFixture extends ClientConfig
             pluginState: $pluginState,
             protocolIsExplicit: $protocolIsExplicit,
             explicitFields: $explicitFields,
-            identityResolvers: $identityResolvers
+            identityResolvers: $identityResolvers,
+            endpoint: $endpoint
         );
     }
 

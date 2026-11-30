@@ -143,7 +143,8 @@ final class WaiterTest extends TestCase
 
         $result = $waiter->wait(new PaginationResult('request'), 10.0);
 
-        $this->assertSame('done', $result->output?->nextToken);
+        $this->assertInstanceOf(PaginationResult::class, $result->output);
+        $this->assertSame('done', $result->output->nextToken);
         $this->assertSame([1.0], $loop->delays);
     }
 
@@ -200,7 +201,8 @@ final class WaiterTest extends TestCase
 
         $result = $waiter->wait(new PaginationResult('request'), 0.5);
 
-        $this->assertSame('done', $result->output?->nextToken);
+        $this->assertInstanceOf(PaginationResult::class, $result->output);
+        $this->assertSame('done', $result->output->nextToken);
         $this->assertCount(1, $loop->delays);
         $this->assertGreaterThan(0.0, $loop->delays[0]);
         $this->assertLessThanOrEqual(0.5, $loop->delays[0]);
@@ -355,6 +357,8 @@ final class WaiterTest extends TestCase
     /**
      * @param list<SerializableStructInterface|\Throwable> $responses
      * @param list<Acceptor> $acceptors
+     * @param int<1, max> $minDelay
+     * @param int<1, max> $maxDelay
      */
     private function waiter(
         array $responses,

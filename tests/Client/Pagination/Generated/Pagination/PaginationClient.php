@@ -10,35 +10,32 @@ declare(strict_types=1);
 namespace Smithy\Tests\Client\Pagination\Generated\Pagination;
 
 use Smithy\Client\AbstractClient;
+use Smithy\Client\ClientConfig;
 use Smithy\Client\Pagination\Paginator;
 use Smithy\Client\Plugin\PluginCollection;
-use Smithy\Tests\Client\Pagination\Generated\Pagination\Input\{
-    ListMapsInput,
-    ListStringsInput,
-    ListWithoutPageSizeInput
-};
-use Smithy\Tests\Client\Pagination\Generated\Pagination\Operation\{
-    ListMapsOperation,
-    ListStringsOperation,
-    ListWithoutPageSizeOperation
-};
-use Smithy\Tests\Client\Pagination\Generated\Pagination\Output\{
-    ListMapsOutput,
-    ListStringsOutput,
-    ListWithoutPageSizeOutput
-};
+use Smithy\Client\RequestOverrideConfig;
+use Smithy\Tests\Client\Pagination\Generated\Pagination\Input\ListMapsInput;
+use Smithy\Tests\Client\Pagination\Generated\Pagination\Input\ListStringsInput;
+use Smithy\Tests\Client\Pagination\Generated\Pagination\Input\ListWithoutPageSizeInput;
+use Smithy\Tests\Client\Pagination\Generated\Pagination\Operation\ListMapsOperation;
+use Smithy\Tests\Client\Pagination\Generated\Pagination\Operation\ListStringsOperation;
+use Smithy\Tests\Client\Pagination\Generated\Pagination\Operation\ListWithoutPageSizeOperation;
+use Smithy\Tests\Client\Pagination\Generated\Pagination\Output\ListMapsOutput;
+use Smithy\Tests\Client\Pagination\Generated\Pagination\Output\ListStringsOutput;
+use Smithy\Tests\Client\Pagination\Generated\Pagination\Output\ListWithoutPageSizeOutput;
+
 /**
  * Client for the Pagination service.
  *
  * Emitted by ClientGenerator. Every operation method is a thin
- * typed wrapper around {@see AbstractClient::executeOperation()};
+ * typed wrapper around AbstractClient::executeOperation().
  * the pipeline, retry loop, endpoint resolver, signer, and
  * transport all live on the base class.
  */
-final class PaginationClient extends AbstractClient
+final class PaginationClient extends AbstractClient implements PaginationClientInterface
 {
     public function __construct(
-        PaginationClientConfig $config,
+        ClientConfig $config,
         PluginCollection $plugins = new PluginCollection()
     )
     {
@@ -48,12 +45,13 @@ final class PaginationClient extends AbstractClient
         );
     }
 
-    public function listMaps(ListMapsInput $input): ListMapsOutput
+    public function listMaps(?ListMapsInput $input = null, ?RequestOverrideConfig $overrides = null): ListMapsOutput
     {
         /** @var ListMapsOutput */
         return $this->executeOperation(
             ListMapsOperation::instance(),
-            $input
+            $input ?? new ListMapsInput(),
+            $overrides
         );
     }
 
@@ -62,20 +60,25 @@ final class PaginationClient extends AbstractClient
      *
      * @return Paginator<ListMapsOutput>
      */
-    public function listMapsPaginated(ListMapsInput $input): Paginator
+    public function listMapsPaginated(?ListMapsInput $input = null): Paginator
     {
         return $this->createPaginator(
             ListMapsOperation::instance(),
-            $input
+            $input ?? new ListMapsInput(),
+            ListMapsOutput::class
         );
     }
 
-    public function listStrings(ListStringsInput $input): ListStringsOutput
+    public function listStrings(
+        ?ListStringsInput $input = null,
+        ?RequestOverrideConfig $overrides = null
+    ): ListStringsOutput
     {
         /** @var ListStringsOutput */
         return $this->executeOperation(
             ListStringsOperation::instance(),
-            $input
+            $input ?? new ListStringsInput(),
+            $overrides
         );
     }
 
@@ -84,20 +87,25 @@ final class PaginationClient extends AbstractClient
      *
      * @return Paginator<ListStringsOutput>
      */
-    public function listStringsPaginated(ListStringsInput $input): Paginator
+    public function listStringsPaginated(?ListStringsInput $input = null): Paginator
     {
         return $this->createPaginator(
             ListStringsOperation::instance(),
-            $input
+            $input ?? new ListStringsInput(),
+            ListStringsOutput::class
         );
     }
 
-    public function listWithoutPageSize(ListWithoutPageSizeInput $input): ListWithoutPageSizeOutput
+    public function listWithoutPageSize(
+        ?ListWithoutPageSizeInput $input = null,
+        ?RequestOverrideConfig $overrides = null
+    ): ListWithoutPageSizeOutput
     {
         /** @var ListWithoutPageSizeOutput */
         return $this->executeOperation(
             ListWithoutPageSizeOperation::instance(),
-            $input
+            $input ?? new ListWithoutPageSizeInput(),
+            $overrides
         );
     }
 
@@ -106,11 +114,12 @@ final class PaginationClient extends AbstractClient
      *
      * @return Paginator<ListWithoutPageSizeOutput>
      */
-    public function listWithoutPageSizePaginated(ListWithoutPageSizeInput $input): Paginator
+    public function listWithoutPageSizePaginated(?ListWithoutPageSizeInput $input = null): Paginator
     {
         return $this->createPaginator(
             ListWithoutPageSizeOperation::instance(),
-            $input
+            $input ?? new ListWithoutPageSizeInput(),
+            ListWithoutPageSizeOutput::class
         );
     }
 }

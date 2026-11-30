@@ -65,6 +65,9 @@ final class FakeOperation implements OperationInterface
         return FakeOutput::class;
     }
 
+    /**
+     * @return list<class-string>
+     */
     public function getErrors(): array
     {
         return [];
@@ -79,9 +82,7 @@ final class FakeOperation implements OperationInterface
         array $members
     ): \Smithy\Core\Serde\SerializableStructInterface
     {
-        $inputClass = $this->getInputClass();
-
-        return new $inputClass(...$members);
+        return new FakeInput(...$members);
     }
 
     public function createOutput(

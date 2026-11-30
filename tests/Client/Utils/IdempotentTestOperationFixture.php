@@ -61,6 +61,9 @@ final class IdempotentTestOperationFixture implements OperationInterface
         return IdempotentTestInputFixture::class;
     }
 
+    /**
+     * @return list<class-string>
+     */
     public function getErrors(): array
     {
         return [];
@@ -73,9 +76,7 @@ final class IdempotentTestOperationFixture implements OperationInterface
 
     public function createInput(array $members): SerializableStructInterface
     {
-        $inputClass = $this->getInputClass();
-
-        return new $inputClass(...$members);
+        return new IdempotentTestInputFixture(...$members);
     }
 
     public function createOutput(array $members): SerializableStructInterface

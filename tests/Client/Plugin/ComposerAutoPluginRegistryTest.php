@@ -119,7 +119,7 @@ final class ComposerAutoPluginRegistryTest extends TestCase
             AutoPluginInterface
         {
             public function __construct(
-                private readonly string $required
+                public readonly string $required
             ) {}
 
             public function configure(

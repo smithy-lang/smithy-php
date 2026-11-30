@@ -122,7 +122,7 @@ final class AuthSchemeResolverTest extends TestCase
 
             public function getIdentityResolver(
                 \Smithy\Auth\IdentityResolversInterface $resolvers
-            ): ?\Smithy\Auth\IdentityResolverInterface
+            ): \Smithy\Auth\IdentityResolverInterface
             {
                 return \Smithy\Auth\AnonymousIdentityResolver::instance();
             }
@@ -178,7 +178,7 @@ final class AuthSchemeResolverTest extends TestCase
 
             public function getIdentityResolver(
                 \Smithy\Auth\IdentityResolversInterface $resolvers
-            ): ?\Smithy\Auth\IdentityResolverInterface
+            ): \Smithy\Auth\IdentityResolverInterface
             {
                 return \Smithy\Auth\AnonymousIdentityResolver::instance();
             }

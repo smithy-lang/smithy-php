@@ -11,7 +11,7 @@ namespace Smithy\Tests\Client\Fake;
 
 use Smithy\Client\{
     AbstractClient,
-    ClientConfig
+    AbstractClientConfig
 };
 use Smithy\Client\Plugin\PluginCollection;
 use Smithy\Client\Waiter\{
@@ -23,7 +23,7 @@ use Smithy\Core\Shape\OperationInterface;
 final class TestClientFixture extends AbstractClient
 {
     public function __construct(
-        ClientConfig $config,
+        AbstractClientConfig $config,
         PluginCollection $plugins = new PluginCollection()
     )
     {

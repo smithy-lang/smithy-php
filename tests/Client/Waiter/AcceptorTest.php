@@ -40,7 +40,7 @@ final class AcceptorTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Unknown waiter acceptor state: 3');
 
-        new Acceptor(3, Matcher::success(true));
+        new Acceptor(self::outOfRange(3), Matcher::success(true));
     }
 
     public function testRejectsMessageOnNonFailureState(): void
@@ -53,5 +53,13 @@ final class AcceptorTest extends TestCase
             Matcher::success(true),
             'reason'
         );
+    }
+
+    /**
+     * Pass an out-of-range value as mixed to exercise runtime validation.
+     */
+    private static function outOfRange(int $value): mixed
+    {
+        return $value;
     }
 }

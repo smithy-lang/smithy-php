@@ -41,7 +41,7 @@ use Smithy\Tests\Utils\Http\MockHttpClient;
 
 final class PaginationClientTest extends TestCase
 {
-    public function testPaginationMembersArePrivateWritable(): void
+    public function testPaginationMembersArePublicReadonly(): void
     {
         foreach ([
             [ListStringsInput::class, 'nextToken'],
@@ -52,8 +52,8 @@ final class PaginationClientTest extends TestCase
         ] as [$class, $property]) {
             $reflection = new \ReflectionProperty($class, $property);
 
-            self::assertTrue($reflection->isPrivate());
-            self::assertFalse($reflection->isReadOnly());
+            self::assertTrue($reflection->isPublic());
+            self::assertTrue($reflection->isReadOnly());
         }
     }
 
@@ -245,9 +245,9 @@ final class PaginationClientTest extends TestCase
         $client = self::createClient($http);
         $input = new ListWithoutPageSizeInput('start');
 
-        self::assertNotInstanceOf(
+        self::assertNotContains(
             PageSizePaginatedRequestInterface::class,
-            $input
+            \class_implements($input)
         );
 
         $pages = \iterator_to_array(
@@ -320,7 +320,7 @@ final class PaginationClientTest extends TestCase
     /**
      * Deserialize a generated paginator request.
      *
-     * @template TInput of PaginatedRequestInterface
+     * @template TInput of ListStringsInput|ListMapsInput|ListWithoutPageSizeInput
      *
      * @param class-string<TInput> $inputClass
      *

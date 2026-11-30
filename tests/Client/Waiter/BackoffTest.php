@@ -64,7 +64,7 @@ final class BackoffTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('at least 1 second');
-        new Backoff(0, 120);
+        new Backoff(self::outOfRange(0), 120);
     }
 
     public function testRejectsMaximumBelowMinimum(): void
@@ -78,7 +78,7 @@ final class BackoffTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('attempt must be at least 1');
-        (new Backoff(2, 120))->computeDelay(0, 300.0);
+        (new Backoff(2, 120))->computeDelay(self::outOfRange(0), 300.0);
     }
 
     public function testRejectsInvalidRemainingTime(): void
@@ -86,5 +86,13 @@ final class BackoffTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('finite and greater than zero');
         (new Backoff(2, 120))->computeDelay(1, \INF);
+    }
+
+    /**
+     * Pass an out-of-range value as mixed to exercise runtime validation.
+     */
+    private static function outOfRange(int $value): mixed
+    {
+        return $value;
     }
 }

@@ -132,6 +132,7 @@ final class PluginResolverTest extends TestCase
     public function testRejectedParentPreventsChildEvaluation(): void
     {
         $calls = new \ArrayObject();
+        /** @var \ArrayObject<int, class-string<PluginInterface>> $predicateCalls */
         $predicateCalls = new \ArrayObject();
         $child = new class('child', $calls)
             extends RecordingPluginFixture {};

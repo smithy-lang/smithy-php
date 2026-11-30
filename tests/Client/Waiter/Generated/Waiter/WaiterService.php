@@ -44,10 +44,15 @@ final class WaiterService implements ServiceInterface
         return self::$SCHEMA ??= new Schema(
             id: 'smithy.waiter#Waiter',
             type: ShapeType::Service,
-            traitsById: ['smithy.protocols#rpcv2Cbor' => true]
+            traitsById: [
+                'smithy.protocols#rpcv2Cbor' => []
+            ]
         );
     }
 
+    /**
+     * @return list<class-string>
+     */
     public static function operations(): array
     {
         return [

@@ -69,6 +69,7 @@ final class IdempotencyTokenPluginTest extends TestCase
             )
         );
 
+        self::assertInstanceOf(IdempotentTestInputFixture::class, $output);
         self::assertSame('fixed-token', $output->token);
     }
 

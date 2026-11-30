@@ -77,8 +77,10 @@ final class TransportPipelineTest extends TestCase
         self::assertInstanceOf(FakeOutput::class, $output);
         self::assertSame('output:input:hello', $output->value);
         self::assertSame($transport, $config->transport);
-        self::assertSame('test://service', $transport->request?->endpoint);
-        self::assertSame('input:hello', $transport->request?->payload);
+        $request = $transport->request;
+        self::assertNotNull($request);
+        self::assertSame('test://service', $request->endpoint);
+        self::assertSame('input:hello', $request->payload);
     }
 
     public function testExecutesInterceptorRetryPathWithoutHttpMessages(): void
@@ -219,6 +221,7 @@ final class TransportPipelineTest extends TestCase
             $overrides
         );
 
+        self::assertInstanceOf(FakeOutput::class, $output);
         self::assertSame(
             'output:input:hello:custom',
             $output->value
@@ -259,7 +262,7 @@ final readonly class TestRequestOverride implements
 
     public function resolveOptions(
         TransportInterface $transport
-    ): ?TransportOptionsInterface
+    ): TransportOptionsInterface
     {
         return new TestOptions($this->value);
     }

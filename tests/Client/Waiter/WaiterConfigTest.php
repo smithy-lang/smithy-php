@@ -41,10 +41,13 @@ final class WaiterConfigTest extends TestCase
         yield 'maximum below minimum' => [3, 2];
     }
 
+    /**
+     * The delays are mixed so the test exercises runtime validation.
+     */
     #[DataProvider('invalidDelays')]
     public function testRejectsInvalidDelayOverrides(
-        ?int $minDelay,
-        ?int $maxDelay
+        mixed $minDelay,
+        mixed $maxDelay
     ): void
     {
         $this->expectException(\InvalidArgumentException::class);
