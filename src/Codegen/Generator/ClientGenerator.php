@@ -131,6 +131,30 @@ final class ClientGenerator
     private const METHOD_INDENT = '    ';
 
     /**
+     * Runtime client types whose method names are always reserved, also
+     * when no autoloader finds a configured base class or base interface
+     * where the generator runs.
+     */
+    private const RUNTIME_CLIENT_TYPES = [
+        'Smithy\\Client\\AbstractClient',
+        'Smithy\\Client\\ClientInterface'
+    ];
+
+    /**
+     * Suffix appended to an operation method name that would redeclare an
+     * inherited client method.
+     */
+    private const OPERATION_METHOD_SUFFIX = 'Operation';
+
+    /**
+     * Lower-cased names of the non-private methods of the runtime client
+     * types and of the configured base class and base interface.
+     *
+     * @var array<string, true>|null
+     */
+    private ?array $inheritedMethodNames = null;
+
+    /**
      * @internal
      */
     public function __construct(
@@ -737,6 +761,7 @@ final class ClientGenerator
                 $projection->operationIds
             )
         );
+        $operations = $this->allocateOperationMethodNames($operations);
         \usort(
             $operations,
             static fn(array $a, array $b): int => \strcmp(
@@ -746,6 +771,80 @@ final class ClientGenerator
         );
 
         return $operations;
+    }
+
+    /**
+     * Keep operation method names clear of inherited client methods.
+     *
+     * PHP method names are case-insensitive, and an operation method that
+     * redeclares an inherited method (for example `getConfig()`) with
+     * another signature is a fatal error when the class loads. Such a
+     * method gets {@see OPERATION_METHOD_SUFFIX} appended until the name
+     * is free of inherited methods and of every other operation method.
+     * Only the PHP method name changes: the operation class, its shape ID
+     * and the operation name sent on the wire stay the same.
+     *
+     * @param list<ClientOperation> $operations
+     * @return list<ClientOperation>
+     */
+    private function allocateOperationMethodNames(array $operations): array
+    {
+        $inherited = $this->inheritedMethodNames();
+        $used = [];
+        foreach ($operations as $op) {
+            $used[\strtolower($op['methodName'])] = true;
+        }
+
+        foreach ($operations as &$op) {
+            $methodName = $op['methodName'];
+            if (!isset($inherited[\strtolower($methodName)])) {
+                continue;
+            }
+            do {
+                $methodName .= self::OPERATION_METHOD_SUFFIX;
+                $key = \strtolower($methodName);
+            } while (isset($inherited[$key]) || isset($used[$key]));
+            $used[$key] = true;
+            $op['methodName'] = $methodName;
+        }
+        unset($op);
+
+        return $operations;
+    }
+
+    /**
+     * Collect the non-private method names of the runtime client types and
+     * of the configured base class and base interface. A configured type
+     * that no autoloader finds contributes no names.
+     *
+     * @return array<string, true>
+     */
+    private function inheritedMethodNames(): array
+    {
+        if ($this->inheritedMethodNames !== null) {
+            return $this->inheritedMethodNames;
+        }
+
+        $types = [
+            ...self::RUNTIME_CLIENT_TYPES,
+            $this->settings->clientBaseClass,
+            $this->settings->clientBaseInterface
+        ];
+        $names = [];
+        foreach ($types as $type) {
+            $type = \ltrim($type, '\\');
+            if (!\class_exists($type) && !\interface_exists($type)) {
+                continue;
+            }
+            foreach ((new \ReflectionClass($type))->getMethods() as $method) {
+                if ($method->isPrivate()) {
+                    continue;
+                }
+                $names[\strtolower($method->getName())] = true;
+            }
+        }
+
+        return $this->inheritedMethodNames = $names;
     }
 
     /**
