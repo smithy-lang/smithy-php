@@ -9,7 +9,6 @@ declare(strict_types=1);
 
 namespace Smithy\Tests\Protocol;
 
-use Psr\Http\Message\ResponseInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Smithy\Codec\Json\JsonCodec;
@@ -23,6 +22,8 @@ use Smithy\Protocol\ProtocolSettings;
 use Smithy\Tests\Protocol\Utils\HttpBindingOperationFixture;
 use Smithy\Tests\Protocol\Utils\HttpBindingFixtureSchemas;
 use Smithy\Tests\Protocol\Utils\HttpBindingInputShapeFixture;
+use Smithy\Tests\Protocol\Utils\HttpBindingProtocolFixture;
+use Smithy\Tests\Protocol\Utils\UnusedErrorDeserializerFixture;
 
 #[CoversClass(AbstractHttpBindingProtocol::class)]
 #[CoversClass(HttpErrorDeserializer::class)]
@@ -93,26 +94,11 @@ final class HttpOperationBindingExtensionProviderTest extends TestCase
     public function testProtocolSerializesStaticOperationQuery(): void
     {
         $codec = new JsonCodec();
-        $errorDeserializer = new class($codec) extends HttpErrorDeserializer {
-            protected function parseError(
-                ResponseInterface $response
-            ): array
-            {
-                throw new \LogicException('Not used by this test.');
-            }
-        };
-        $protocol = new class(
+        $protocol = new HttpBindingProtocolFixture(
             $codec,
-            $errorDeserializer,
+            new UnusedErrorDeserializerFixture($codec),
             new ProtocolSettings()
-        ) extends AbstractHttpBindingProtocol {
-            protected static string $defaultContentType = 'application/json';
-
-            public function getId(): string
-            {
-                return 'smithy.tests#httpBinding';
-            }
-        };
+        );
         $input = new HttpBindingInputShapeFixture(
             mode: true,
             id: 'thing'
@@ -133,26 +119,11 @@ final class HttpOperationBindingExtensionProviderTest extends TestCase
     public function testProtocolBindsEndpointAfterRelativeSerialization(): void
     {
         $codec = new JsonCodec();
-        $errorDeserializer = new class($codec) extends HttpErrorDeserializer {
-            protected function parseError(
-                ResponseInterface $response
-            ): array
-            {
-                throw new \LogicException('Not used by this test.');
-            }
-        };
-        $protocol = new class(
+        $protocol = new HttpBindingProtocolFixture(
             $codec,
-            $errorDeserializer,
+            new UnusedErrorDeserializerFixture($codec),
             new ProtocolSettings()
-        ) extends AbstractHttpBindingProtocol {
-            protected static string $defaultContentType = 'application/json';
-
-            public function getId(): string
-            {
-                return 'smithy.tests#httpBinding';
-            }
-        };
+        );
         $input = new HttpBindingInputShapeFixture(
             mode: true,
             id: 'thing'

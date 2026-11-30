@@ -14,7 +14,6 @@ use Smithy\Client\Auth\StaticAuthSchemeResolver;
 use Smithy\Client\ClientInterface;
 use Smithy\Client\Dynamic\{
     DynamicClient,
-    DynamicClientRuntime,
     DynamicOperation
 };
 use Smithy\Client\Plugin\{
@@ -25,7 +24,6 @@ use Smithy\Client\Plugin\{
 use Smithy\Core\Model\SmithyModel;
 use Smithy\Core\Serde\{
     Schema,
-    SchemaTraitRegistry,
     SerializableStructInterface
 };
 use Smithy\Core\Shape\Document\BlobValue;
@@ -38,6 +36,7 @@ use Smithy\Core\Shape\{
 };
 use Smithy\Protocol\Aws\Ec2QueryProtocol;
 use Smithy\Tests\Protocol\Aws\Ec2Query\Support\Ec2QueryClientProtocolTestCase;
+use Smithy\Tests\Protocol\Aws\Ec2Query\Utils\Ec2QueryDynamicClient;
 use Smithy\Tests\Utils\Http\MockHttpClient;
 
 /**
@@ -244,26 +243,5 @@ final class DynamicClientProtocolTest extends Ec2QueryClientProtocolTestCase
         return $separator === false
             ? $shapeId
             : \substr($shapeId, $separator + 1);
-    }
-}
-
-/**
- * Register the EC2 Query name trait for the generic client.
- */
-final class Ec2QueryDynamicClient extends DynamicClient
-{
-    protected static function getDefaultRuntime(): DynamicClientRuntime
-    {
-        $traitRegistry = new SchemaTraitRegistry();
-        $traitRegistry->register(
-            'aws.protocols#ec2QueryName',
-            Schema::T_EC2_QUERY_NAME
-        );
-
-        return parent::getDefaultRuntime()->merge(
-            new DynamicClientRuntime(
-                traitRegistry: $traitRegistry
-            )
-        );
     }
 }
