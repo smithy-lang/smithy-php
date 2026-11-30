@@ -258,11 +258,10 @@ final class HttpBindingDeserializerTest extends TestCase
 
         $deserializer->deserialize($schema, $members);
 
+        $value = $payloadSchema->getMember('value');
+        self::assertNotNull($value);
         self::assertInstanceOf(StructDocument::class, $members[0]);
-        self::assertSame(
-            'nested',
-            $members[0]->getMemberValue($payloadSchema->getMember('value'))
-        );
+        self::assertSame('nested', $members[0]->getMemberValue($value));
     }
 
     public function testDeserializesReferencedStructurePayloadMember(): void
@@ -306,11 +305,10 @@ final class HttpBindingDeserializerTest extends TestCase
 
         $deserializer->deserialize($schema, $members);
 
+        $greeting = $targetSchema->getMember('greeting');
+        self::assertNotNull($greeting);
         self::assertInstanceOf(StructDocument::class, $members[0]);
-        self::assertSame(
-            'hi',
-            $members[0]->getMemberValue($targetSchema->getMember('greeting'))
-        );
+        self::assertSame('hi', $members[0]->getMemberValue($greeting));
     }
 
     public function testDocumentPayloadRetainsModeledSchema(): void

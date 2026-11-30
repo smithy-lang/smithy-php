@@ -55,7 +55,7 @@ final class HttpBindingIntEnumFixture implements EnumInterface
     /**
      * Get the wire value.
      */
-    public function getValue(): string|int
+    public function getValue(): int
     {
         return $this->value;
     }
@@ -73,9 +73,7 @@ final class HttpBindingIntEnumFixture implements EnumInterface
     }
 
     /**
-     * Serialize this enum.
-     *
-     * @return void
+     * Get the enum schema.
      */
     public function getSchema(): Schema
     {

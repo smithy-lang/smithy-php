@@ -118,7 +118,7 @@ final class GeneratedClientProtocolTest extends AwsJson1_0ClientProtocolTestCase
     protected function createClient(
         MockHttpClient $http,
         string $endpoint
-    ): ClientInterface
+    ): AwsJson1_0Client
     {
         return new AwsJson1_0Client(
             new AwsJson1_0ClientConfig(
@@ -146,17 +146,11 @@ final class GeneratedClientProtocolTest extends AwsJson1_0ClientProtocolTestCase
         $name = $separator === false
             ? $operationId
             : \substr($operationId, $separator + 1);
-        $class = 'Smithy\\ProtocolTests\\AwsJson1_0\\Operation\\'
-            . $name
-            . 'Operation';
 
-        if (!\is_a($class, OperationInterface::class, true)) {
-            throw new \LogicException(
-                "Generated operation class not found: {$class}"
+        return AwsJson1_0Service::instance()->getOperation($name)
+            ?? throw new \LogicException(
+                "Generated operation not found: {$name}"
             );
-        }
-
-        return $class::instance();
     }
 
     protected function createInput(
@@ -164,17 +158,10 @@ final class GeneratedClientProtocolTest extends AwsJson1_0ClientProtocolTestCase
         array $params
     ): SerializableStructInterface
     {
-        $inputClass = $operation::INPUT_CLASS;
-
-        try {
-            return ArrayShapeSerializer::fromArray($inputClass, $params);
-        } catch (\ArgumentCountError|\TypeError $error) {
-            if ($params !== []) {
-                throw $error;
-            }
-
-            return new $inputClass();
-        }
+        return ArrayShapeSerializer::fromArray(
+            $operation->createInput([])::class,
+            $params
+        );
     }
 
     protected function expectModeledError(

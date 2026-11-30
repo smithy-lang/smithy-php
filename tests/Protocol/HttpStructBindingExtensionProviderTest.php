@@ -85,13 +85,15 @@ final class HttpStructBindingExtensionProviderTest extends TestCase
             $extension->scalarTimestampFormats[0]
         );
         self::assertSame(6, $extension->responseCodeMemberIndex);
+        self::assertNotNull($extension->bodySchema);
+        self::assertNotNull($extension->responseBodySchema);
         self::assertSame(
             'body',
-            $extension->bodySchema?->getMemberByIndex(5)?->memberName
+            $extension->bodySchema->getMemberByIndex(5)?->memberName
         );
         self::assertSame(
             'status',
-            $extension->bodySchema?->getMemberByIndex(6)?->memberName
+            $extension->bodySchema->getMemberByIndex(6)?->memberName
         );
         self::assertSame(
             HttpStructBindingExtension::ROUTE_BODY_MEMBER,
@@ -99,22 +101,22 @@ final class HttpStructBindingExtensionProviderTest extends TestCase
         );
         self::assertSame(
             'mode',
-            $extension->responseBodySchema?->getMemberByIndex(1)?->memberName
+            $extension->responseBodySchema->getMemberByIndex(1)?->memberName
         );
         self::assertSame(
             'id',
-            $extension->responseBodySchema?->getMemberByIndex(2)?->memberName
+            $extension->responseBodySchema->getMemberByIndex(2)?->memberName
         );
         self::assertSame(
             'extra',
-            $extension->responseBodySchema?->getMemberByIndex(4)?->memberName
+            $extension->responseBodySchema->getMemberByIndex(4)?->memberName
         );
         self::assertSame(
             'body',
-            $extension->responseBodySchema?->getMemberByIndex(5)?->memberName
+            $extension->responseBodySchema->getMemberByIndex(5)?->memberName
         );
         self::assertNull(
-            $extension->responseBodySchema?->getMemberByIndex(6)
+            $extension->responseBodySchema->getMemberByIndex(6)
         );
     }
 

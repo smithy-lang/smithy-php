@@ -177,7 +177,7 @@ final class GeneratedClientProtocolTest extends RpcV2JsonClientProtocolTestCase
     protected function createClient(
         MockHttpClient $http,
         string $endpoint
-    ): ClientInterface
+    ): RpcV2JsonClient
     {
         return new RpcV2JsonClient(
             new RpcV2JsonClientConfig(
@@ -200,17 +200,11 @@ final class GeneratedClientProtocolTest extends RpcV2JsonClientProtocolTestCase
         $name = $separator === false
             ? $operationId
             : \substr($operationId, $separator + 1);
-        $class = 'Smithy\\ProtocolTests\\RpcV2Json\\Operation\\'
-            . $name
-            . 'Operation';
 
-        if (!\is_a($class, OperationInterface::class, true)) {
-            throw new \LogicException(
-                "Generated operation class not found: {$class}"
+        return RpcV2JsonService::instance()->getOperation($name)
+            ?? throw new \LogicException(
+                "Generated operation not found: {$name}"
             );
-        }
-
-        return $class::instance();
     }
 
     protected function createInput(
@@ -218,17 +212,10 @@ final class GeneratedClientProtocolTest extends RpcV2JsonClientProtocolTestCase
         array $params
     ): SerializableStructInterface
     {
-        $inputClass = $operation::INPUT_CLASS;
-
-        try {
-            return ArrayShapeSerializer::fromArray($inputClass, $params);
-        } catch (\ArgumentCountError|\TypeError $error) {
-            if ($params !== []) {
-                throw $error;
-            }
-
-            return new $inputClass();
-        }
+        return ArrayShapeSerializer::fromArray(
+            $operation->createInput([])::class,
+            $params
+        );
     }
 
     protected function expectModeledError(

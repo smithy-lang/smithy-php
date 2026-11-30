@@ -43,9 +43,7 @@ final class HttpBindingInputShapeFixture implements SerializableStructInterface
     }
 
     /**
-     * Serialize the shape to the desired wire format.
-     *
-     * @return void
+     * Get the shape schema.
      */
     public function getSchema(): Schema
     {

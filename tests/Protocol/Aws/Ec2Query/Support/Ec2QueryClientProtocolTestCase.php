@@ -36,6 +36,9 @@ abstract class Ec2QueryClientProtocolTestCase extends TestCase
     protected const MODEL_PATH = __DIR__
         . '/../../../../../tools/codegen-output/models/ec2-query.json';
 
+    /**
+     * @param array<string, mixed> $test
+     */
     #[DataProvider('requestCases')]
     final public function testRequestSerialization(
         string $operationId,
@@ -67,7 +70,7 @@ abstract class Ec2QueryClientProtocolTestCase extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string, array}>
+     * @return iterable<string, array{string, array<string, mixed>}>
      */
     final public static function requestCases(): iterable
     {
@@ -79,6 +82,10 @@ abstract class Ec2QueryClientProtocolTestCase extends TestCase
         }
     }
 
+    /**
+     * @param array<string, mixed> $test
+     * @param array<string, mixed> $inputParams
+     */
     #[DataProvider('responseCases')]
     final public function testResponseDeserialization(
         string $operationId,
@@ -126,7 +133,7 @@ abstract class Ec2QueryClientProtocolTestCase extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string, array, array}>
+     * @return iterable<string, array{string, array<string, mixed>, array<string, mixed>}>
      */
     final public static function responseCases(): iterable
     {
@@ -150,6 +157,10 @@ abstract class Ec2QueryClientProtocolTestCase extends TestCase
         }
     }
 
+    /**
+     * @param array<string, mixed> $test
+     * @param array<string, mixed> $inputParams
+     */
     #[DataProvider('errorResponseCases')]
     final public function testErrorResponseDeserialization(
         string $operationId,
@@ -203,7 +214,7 @@ abstract class Ec2QueryClientProtocolTestCase extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string, array, array}>
+     * @return iterable<string, array{string, array<string, mixed>, array<string, mixed>}>
      */
     final public static function errorResponseCases(): iterable
     {
@@ -233,6 +244,9 @@ abstract class Ec2QueryClientProtocolTestCase extends TestCase
         string $operationId
     ): OperationInterface;
 
+    /**
+     * @param array<string, mixed> $params
+     */
     abstract protected function createInput(
         OperationInterface $operation,
         array $params
@@ -249,6 +263,9 @@ abstract class Ec2QueryClientProtocolTestCase extends TestCase
         return false;
     }
 
+    /**
+     * @param array<string, mixed> $test
+     */
     private function assertRequestMatches(
         RequestInterface $request,
         array $test
@@ -384,6 +401,9 @@ abstract class Ec2QueryClientProtocolTestCase extends TestCase
         return $client->executeOperation($operation, $input);
     }
 
+    /**
+     * @param array<string, string|list<string>> $headers
+     */
     private static function response(
         int $status,
         array $headers,
@@ -410,6 +430,9 @@ abstract class Ec2QueryClientProtocolTestCase extends TestCase
         return $loader ??= new ProtocolTestLoader(self::MODEL_PATH);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private static function defaultInputParams(
         ProtocolTestLoader $loader,
         string $operationId
@@ -425,6 +448,11 @@ abstract class Ec2QueryClientProtocolTestCase extends TestCase
         return $body;
     }
 
+    /**
+     * @param array<string, mixed> $test
+     *
+     * @return array<string, mixed>
+     */
     private static function fixtureParams(array $test): array
     {
         return $test['params'] ?? [];

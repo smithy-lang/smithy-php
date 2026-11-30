@@ -97,7 +97,7 @@ XML
     protected function createClient(
         MockHttpClient $http,
         string $endpoint
-    ): ClientInterface
+    ): RestXmlClient
     {
         return new RestXmlClient(
             new RestXmlClientConfig(
@@ -125,17 +125,11 @@ XML
         $name = $separator === false
             ? $operationId
             : \substr($operationId, $separator + 1);
-        $class = 'Smithy\\ProtocolTests\\RestXml\\Operation\\'
-            . $name
-            . 'Operation';
 
-        if (!\is_a($class, OperationInterface::class, true)) {
-            throw new \LogicException(
-                "Generated operation class not found: {$class}"
+        return RestXmlService::instance()->getOperation($name)
+            ?? throw new \LogicException(
+                "Generated operation not found: {$name}"
             );
-        }
-
-        return $class::instance();
     }
 
     protected function createInput(
@@ -143,17 +137,10 @@ XML
         array $params
     ): SerializableStructInterface
     {
-        $inputClass = $operation::INPUT_CLASS;
-
-        try {
-            return ArrayShapeSerializer::fromArray($inputClass, $params);
-        } catch (\ArgumentCountError|\TypeError $error) {
-            if ($params !== []) {
-                throw $error;
-            }
-
-            return new $inputClass();
-        }
+        return ArrayShapeSerializer::fromArray(
+            $operation->createInput([])::class,
+            $params
+        );
     }
 
     protected function expectModeledError(

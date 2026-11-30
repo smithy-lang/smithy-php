@@ -66,12 +66,16 @@ final class AwsErrorContractTest extends TestCase
                 [],
                 \json_encode(
                     ['__type' => $prefix . $code]
-                        + ($message !== null ? ['message' => $message] : [])
+                        + ($message !== null ? ['message' => $message] : []),
+                    \JSON_THROW_ON_ERROR
                 )
             ];
         $restJson = static fn(string $code, ?string $message): array => [
             ['x-amzn-errortype' => $code],
-            \json_encode($message !== null ? ['message' => $message] : [])
+            \json_encode(
+                $message !== null ? ['message' => $message] : [],
+                \JSON_THROW_ON_ERROR
+            )
         ];
         $query = static fn(string $code, ?string $message): array => [
             [],
@@ -402,6 +406,7 @@ final class AwsErrorContractTest extends TestCase
         );
 
         $this->assertSame($serviceException, $error::class);
+        $this->assertInstanceOf(AwsProtocolException::class, $error);
         $this->assertNull($error->getRetryAfter());
     }
 
@@ -432,6 +437,7 @@ final class AwsErrorContractTest extends TestCase
         );
 
         $this->assertSame($serviceException, $error::class);
+        $this->assertInstanceOf(AwsProtocolException::class, $error);
         $this->assertSame(1.5, $error->getRetryAfter());
     }
 
@@ -520,6 +526,9 @@ final class AwsErrorContractTest extends TestCase
         $this->fail('Expected an error.');
     }
 
+    /**
+     * @phpstan-assert AwsProtocolException $error
+     */
     private function assertContract(
         \Throwable $error,
         ?string $code,
