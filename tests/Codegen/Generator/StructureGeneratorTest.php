@@ -602,6 +602,81 @@ JSON);
         );
     }
 
+    public function testKeepsParamTagsAfterAnUnclosedQuoteInMemberDocumentation(): void
+    {
+        // Shortened member documentation of the RDS shape
+        // CreateDBInstanceMessage.
+        $model = SmithyModel::fromJson(<<<'JSON'
+{
+    "smithy": "2.0",
+    "shapes": {
+        "smithy.example#CreateDBInstanceMessage": {
+            "type": "structure",
+            "members": {
+                "MasterUserPassword": {
+                    "target": "smithy.api#String",
+                    "traits": {
+                        "smithy.api#documentation": "<p>The password for the master user.</p> <p>Constraints:</p> <ul> <li> <p>Can include any printable ASCII character except \"/\", \"\"\", or \"@\". For RDS for Oracle, can't include the \"&amp;\" (ampersand) or the \"'\" (single quotes) character.</p> </li> </ul>"
+                    }
+                },
+                "DBSecurityGroups": {
+                    "target": "smithy.example#DBSecurityGroupNameList",
+                    "traits": {
+                        "smithy.api#documentation": "<p>A list of DB security groups.</p>"
+                    }
+                },
+                "DBSystemId": {
+                    "target": "smithy.api#String",
+                    "traits": {
+                        "smithy.api#documentation": "<p>The Oracle system identifier (SID). In this context, the term \"Oracle database instance\" refers exclusively to the system global area (SGA).</p>"
+                    }
+                }
+            }
+        },
+        "smithy.example#DBSecurityGroupNameList": {
+            "type": "list",
+            "member": {
+                "target": "smithy.api#String"
+            }
+        }
+    }
+}
+JSON);
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out'
+        );
+        $generator = new StructureGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        );
+
+        $content = $generator->generate(
+            'smithy.example#CreateDBInstanceMessage'
+        )->content;
+
+        $end = \strpos(
+            $content,
+            "     */\n    public function __construct("
+        );
+        $this->assertIsInt($end);
+        $start = \strrpos(\substr($content, 0, $end), "    /**\n");
+        $this->assertIsInt($start);
+        $docBlock = \substr($content, $start, $end - $start);
+
+        $this->assertStringNotContainsString('"', $docBlock);
+        $this->assertSame(13, \substr_count($docBlock, '&quot;'));
+        $this->assertStringContainsString(
+            "     * @param list<string>|null \$dBSecurityGroups\n",
+            $docBlock
+        );
+        $this->assertStringContainsString(
+            '     * @param ?string $dBSystemId ',
+            $docBlock
+        );
+    }
+
     public function testPhpDocTypeDoesNotCollideWithGeneratedClass(): void
     {
         $model = SmithyModel::fromJson(<<<'JSON'
