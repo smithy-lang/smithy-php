@@ -1360,8 +1360,8 @@ JSON);
             require $error->path;
 
             $errorClass = $namespace . '\\FailureException';
-            /** @var class-string $serviceExceptionClass */
             $serviceExceptionClass = $namespace . '\\Schema';
+            $this->assertTrue(\class_exists($serviceExceptionClass));
             $this->assertInstanceOf(
                 $serviceExceptionClass,
                 new $errorClass()
@@ -1423,8 +1423,8 @@ JSON);
                 $file->writeToDisk($outputDir);
                 require $file->path;
             }
-            /** @var class-string $errorClass */
             $errorClass = $namespace . '\\FailureException';
+            $this->assertTrue(\class_exists($errorClass));
             $operation = $this->createStub(OperationInterface::class);
             $operation->method('getServiceExceptionClass')
                 ->willReturn($namespace . '\\MetadataServiceException');

@@ -267,8 +267,12 @@ final class CodegenIntegrationTest extends TestCase
             eval($this->evalSource($filesByName[$fileName]->content));
         }
 
-        /** @var class-string<SerializableStructInterface> $className */
         $className = self::generatedClass($namespace, 'Human');
+        self::assertTrue(\is_a(
+            $className,
+            SerializableStructInterface::class,
+            true
+        ));
         $human = ArrayShapeSerializer::fromArray(
             $className,
             ['name' => 'Sam']
@@ -410,10 +414,14 @@ final class CodegenIntegrationTest extends TestCase
      *
      * @return class-string
      */
+    /**
+     * @return class-string
+     */
     private static function generatedClass(
         string $namespace,
         string $name
-    ): string {
+    ): string
+    {
         $class = $namespace . '\\' . $name;
         self::assertTrue(\class_exists($class));
 

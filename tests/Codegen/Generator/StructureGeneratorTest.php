@@ -1081,7 +1081,7 @@ PHP, $parentNamespace)
             );
             $error = new $errorClass('secret');
 
-            /** @var class-string $parentClass */
+            $this->assertTrue(\class_exists($parentClass));
             $this->assertInstanceOf($parentClass, $error);
             $this->assertInstanceOf(\JsonSerializable::class, $error);
         } finally {
