@@ -357,11 +357,11 @@ final class CodeGeneratorTest extends TestCase
         );
         $variantFile = $this->findFile(
             $files,
-            'PolicyIdentifierPolicyTypeEnum.php'
+            'PolicyIdentifierPolicyTypeVariant.php'
         );
         $this->assertNotNull($variantFile);
         $this->assertStringContainsString(
-            'final readonly class PolicyIdentifierPolicyTypeEnum extends PolicyIdentifier',
+            'final readonly class PolicyIdentifierPolicyTypeVariant extends PolicyIdentifier',
             $variantFile->content
         );
         $this->assertValidPhp($variantFile->content);

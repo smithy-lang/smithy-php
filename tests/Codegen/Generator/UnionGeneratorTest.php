@@ -292,8 +292,8 @@ final class UnionGeneratorTest extends TestCase
         $this->assertSame(
             [
                 'Choice.php',
-                'ChoiceKindEnum.php',
-                'ChoiceShapeString.php',
+                'ChoiceKindVariant.php',
+                'ChoiceShapeVariant.php',
                 'ChoiceName.php',
                 'ChoiceUnknown.php'
             ],
@@ -304,12 +304,12 @@ final class UnionGeneratorTest extends TestCase
             $base
         );
         $this->assertStringContainsString(
-            'return new ChoiceKindEnum($value);',
+            'return new ChoiceKindVariant($value);',
             $base
         );
     }
 
-    public function testVariantClassNameFallsBackToVariantWhenTypedNameIsTaken(): void
+    public function testVariantClassNameRepeatsVariantWhileTaken(): void
     {
         $model = SmithyModel::fromJson(\json_encode([
             'smithy' => '2.0',
@@ -324,11 +324,7 @@ final class UnionGeneratorTest extends TestCase
                     'type' => 'structure',
                     'members' => []
                 ],
-                'smithy.example#ChoiceShapeString' => [
-                    'type' => 'structure',
-                    'members' => []
-                ],
-                'smithy.example#ChoiceShapeStringVariant' => [
+                'smithy.example#ChoiceShapeVariant' => [
                     'type' => 'structure',
                     'members' => []
                 ]
@@ -353,7 +349,7 @@ final class UnionGeneratorTest extends TestCase
         $this->assertSame(
             [
                 'Choice.php',
-                'ChoiceShapeStringVariantVariant.php',
+                'ChoiceShapeVariantVariant.php',
                 'ChoiceUnknown.php'
             ],
             $paths
@@ -387,10 +383,10 @@ final class UnionGeneratorTest extends TestCase
             'smithy.example#A' => [
                 'A.php',
                 'ABC.php',
-                'ABUnknownString.php',
+                'ABUnknownVariant.php',
                 'AUnknown.php'
             ],
-            'smithy.example#AB' => ['AB.php', 'ABCString.php', 'ABUnknown.php']
+            'smithy.example#AB' => ['AB.php', 'ABCVariant.php', 'ABUnknown.php']
         ];
 
         foreach ([
