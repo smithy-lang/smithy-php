@@ -203,9 +203,9 @@ final class EndpointKeyBuilderGeneratorTest extends TestCase
 
         eval($source);
 
-        /** @var class-string $fqcn */
         $fqcn = "Smithy\\Tests\\Codegen\\Tmp\\Run{$suffix}\\"
             . 'TestSvcEndpointKeyBuilder';
+        self::assertTrue(\class_exists($fqcn));
 
         return $fqcn::build();
     }
