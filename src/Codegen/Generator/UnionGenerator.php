@@ -665,7 +665,9 @@ final class UnionGenerator
      *
      * A variant class name avoids every structure, enum and union class
      * name, every union's `Unknown` variant, and every variant named
-     * before it. On a clash it gains a `Variant` suffix.
+     * before it. On a clash it gains the member target's Smithy type as a
+     * suffix (for example `String` or `Enum`), then `Variant` until it is
+     * free.
      *
      * @return array<string, array<string, array{factory: string, class: string}>>
      */
@@ -712,13 +714,22 @@ final class UnionGenerator
         }
 
         $names = [];
-        foreach ($this->model->getMembers($shapeId) as $memberName => $_) {
+        foreach ($this->model->getMembers($shapeId) as $memberName => $memberDef) {
             $factoryName = $this->symbolProvider->toPropertyName($memberName);
             while (isset($usedMethodNames[\strtolower($factoryName)])) {
                 $factoryName .= 'Value';
             }
             $usedMethodNames[\strtolower($factoryName)] = true;
             $variantClassName = $className . \ucfirst($factoryName);
+            $targetId = $memberDef['target'] ?? null;
+            $targetType = \is_string($targetId)
+                ? $this->model->getShapeType($targetId)
+                : null;
+            if (isset($usedClassNames[\strtolower($variantClassName)])
+                && $targetType !== null
+            ) {
+                $variantClassName .= \ucfirst($targetType);
+            }
             while (isset($usedClassNames[\strtolower($variantClassName)])) {
                 $variantClassName .= 'Variant';
             }

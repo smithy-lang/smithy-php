@@ -268,10 +268,6 @@ final class UnionGeneratorTest extends TestCase
                     'type' => 'structure',
                     'members' => []
                 ],
-                'smithy.example#ChoiceShapeVariant' => [
-                    'type' => 'structure',
-                    'members' => []
-                ],
                 'smithy.example#ChoiceName' => ['type' => 'string']
             ]
         ], JSON_THROW_ON_ERROR));
@@ -296,8 +292,8 @@ final class UnionGeneratorTest extends TestCase
         $this->assertSame(
             [
                 'Choice.php',
-                'ChoiceKindVariant.php',
-                'ChoiceShapeVariantVariant.php',
+                'ChoiceKindEnum.php',
+                'ChoiceShapeString.php',
                 'ChoiceName.php',
                 'ChoiceUnknown.php'
             ],
@@ -308,8 +304,59 @@ final class UnionGeneratorTest extends TestCase
             $base
         );
         $this->assertStringContainsString(
-            'return new ChoiceKindVariant($value);',
+            'return new ChoiceKindEnum($value);',
             $base
+        );
+    }
+
+    public function testVariantClassNameFallsBackToVariantWhenTypedNameIsTaken(): void
+    {
+        $model = SmithyModel::fromJson(\json_encode([
+            'smithy' => '2.0',
+            'shapes' => [
+                'smithy.example#Choice' => [
+                    'type' => 'union',
+                    'members' => [
+                        'shape' => ['target' => 'smithy.api#String']
+                    ]
+                ],
+                'smithy.example#ChoiceShape' => [
+                    'type' => 'structure',
+                    'members' => []
+                ],
+                'smithy.example#ChoiceShapeString' => [
+                    'type' => 'structure',
+                    'members' => []
+                ],
+                'smithy.example#ChoiceShapeStringVariant' => [
+                    'type' => 'structure',
+                    'members' => []
+                ]
+            ]
+        ], JSON_THROW_ON_ERROR));
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out',
+            organization: 'flat'
+        );
+        $generator = new UnionGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        );
+
+        $paths = \array_map(
+            static fn(GeneratedFile $file): string => \basename($file->path),
+            $generator->generate('smithy.example#Choice')
+        );
+
+        $this->assertSame(
+            [
+                'Choice.php',
+                'ChoiceShapeStringVariantVariant.php',
+                'ChoiceUnknown.php'
+            ],
+            $paths
         );
     }
 
@@ -340,10 +387,10 @@ final class UnionGeneratorTest extends TestCase
             'smithy.example#A' => [
                 'A.php',
                 'ABC.php',
-                'ABUnknownVariant.php',
+                'ABUnknownString.php',
                 'AUnknown.php'
             ],
-            'smithy.example#AB' => ['AB.php', 'ABCVariant.php', 'ABUnknown.php']
+            'smithy.example#AB' => ['AB.php', 'ABCString.php', 'ABUnknown.php']
         ];
 
         foreach ([
