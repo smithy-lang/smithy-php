@@ -250,6 +250,13 @@ class MockHttpClient implements HttpClientInterface
         }
 
         if ($entry instanceof ResponseInterface) {
+            // A fallback or re-queued response is served more than once, so
+            // each send starts reading its body from the beginning.
+            $body = $entry->getBody();
+            if ($body->isSeekable()) {
+                $body->rewind();
+            }
+
             return $entry;
         }
 
