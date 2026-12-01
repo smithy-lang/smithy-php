@@ -12,6 +12,7 @@ namespace Smithy\Tests\Client\Fake;
 use Smithy\Auth\{
     AnonymousIdentityResolver,
     AuthSchemeInterface,
+    IdentityInterface,
     IdentityResolverInterface,
     IdentityResolversInterface,
     NullSigner,
@@ -24,6 +25,11 @@ use Smithy\Core\Shape\OperationInterface;
  */
 final class TestAuthSchemeFixture implements AuthSchemeInterface
 {
+    /**
+     * @param IdentityResolverInterface<IdentityInterface>|null $identityResolver
+     * @param array<string, mixed> $identityProperties
+     * @param array<string, mixed> $signerProperties
+     */
     public function __construct(
         private readonly string $id,
         private readonly ?IdentityResolverInterface $identityResolver = null,
@@ -44,7 +50,7 @@ final class TestAuthSchemeFixture implements AuthSchemeInterface
 
     public function getIdentityResolver(
         IdentityResolversInterface $resolvers
-    ): ?IdentityResolverInterface
+    ): IdentityResolverInterface
     {
         return $this->identityResolver
             ?? AnonymousIdentityResolver::instance();

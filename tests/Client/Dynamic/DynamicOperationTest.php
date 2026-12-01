@@ -14,6 +14,7 @@ use PHPUnit\Framework\TestCase;
 use Smithy\Client\Dynamic\DynamicOperation;
 use Smithy\Core\Model\SmithyModel;
 use Smithy\Core\Serde\{
+    Schema,
     SchemaConverter,
     TypeRegistry
 };
@@ -48,7 +49,7 @@ final class DynamicOperationTest extends TestCase
         self::assertSame(
             'hello',
             $input->getMemberValue(
-                $operation->getInputSchema()->getMember('message')
+                $this->member($operation->getInputSchema(), 'message')
             )
         );
     }
@@ -128,7 +129,7 @@ final class DynamicOperationTest extends TestCase
         self::assertSame(
             'hello',
             $output->getMemberValue(
-                $operation->getOutputSchema()->getMember('message')
+                $this->member($operation->getOutputSchema(), 'message')
             )
         );
     }
@@ -187,43 +188,46 @@ final class DynamicOperationTest extends TestCase
             'example#Call'
         );
 
+        $body = \hex2bin(
+            'a3666e6573746564a0656974656d7381a0'
+                . '6676616c756573a1656669727374a0'
+        );
+        self::assertIsString($body);
+
         $output = (new RpcV2CborProtocol())->deserializeResponse(
             $operation,
             new HttpTransportResponse(new Response(
                 headers: ['Smithy-Protocol' => 'rpc-v2-cbor'],
-                body: \hex2bin(
-                    'a3666e6573746564a0656974656d7381a0'
-                        . '6676616c756573a1656669727374a0'
-                )
+                body: $body
             ))
         );
         self::assertInstanceOf(StructDocument::class, $output);
 
         $schema = $operation->getOutputSchema();
-        $nested = $output->getMemberValue($schema->getMember('nested'));
+        $nested = $output->getMemberValue($this->member($schema, 'nested'));
         self::assertInstanceOf(StructDocument::class, $nested);
         self::assertSame(
             'default',
             $nested->getMemberValue(
-                $nested->getSchema()->getMember('value')
+                $this->member($nested->getSchema(), 'value')
             )
         );
 
-        $items = $output->getMemberValue($schema->getMember('items'));
+        $items = $output->getMemberValue($this->member($schema, 'items'));
         self::assertInstanceOf(StructDocument::class, $items[0]);
         self::assertSame(
             'default',
             $items[0]->getMemberValue(
-                $items[0]->getSchema()->getMember('value')
+                $this->member($items[0]->getSchema(), 'value')
             )
         );
 
-        $values = $output->getMemberValue($schema->getMember('values'));
+        $values = $output->getMemberValue($this->member($schema, 'values'));
         self::assertInstanceOf(StructDocument::class, $values['first']);
         self::assertSame(
             'default',
             $values['first']->getMemberValue(
-                $values['first']->getSchema()->getMember('value')
+                $this->member($values['first']->getSchema(), 'value')
             )
         );
     }
@@ -369,6 +373,14 @@ final class DynamicOperationTest extends TestCase
             'example#FirstService',
             'example#SecondOperation'
         );
+    }
+
+    private function member(Schema $schema, string $name): Schema
+    {
+        $member = $schema->getMember($name);
+        self::assertNotNull($member);
+
+        return $member;
     }
 
     private function operation(

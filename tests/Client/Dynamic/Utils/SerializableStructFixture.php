@@ -46,13 +46,13 @@ final class SerializableStructFixture implements SerializableStructInterface
 
     public function getMemberValue(Schema $member): mixed
     {
-        return $this->members[$member->memberIndex] ?? null;
+        return $this->members[$member->memberIndex ?? -1] ?? null;
     }
 
     public function withMemberValue(Schema $member, mixed $value): static
     {
         $members = $this->members;
-        $members[$member->memberIndex] = $value;
+        $members[$member->memberIndex ?? -1] = $value;
 
         return new self($this->schema, $members);
     }

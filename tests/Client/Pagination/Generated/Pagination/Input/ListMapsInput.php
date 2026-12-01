@@ -9,18 +9,14 @@ declare(strict_types=1);
 
 namespace Smithy\Tests\Client\Pagination\Generated\Pagination\Input;
 
-use Smithy\Client\Pagination\{
-    PageSizePaginatedRequestInterface,
-    PaginatedRequestInterface
-};
-use Smithy\Core\Serde\{
-    Schema,
-    SerializableStructInterface,
-    ShapeSerializerInterface
-};
-use Smithy\Core\Shape\ShapeType;
+use Smithy\Client\Pagination\PageSizePaginatedRequestInterface;
+use Smithy\Client\Pagination\PaginatedRequestInterface;
+use Smithy\Core\Serde\Schema;
+use Smithy\Core\Serde\SerializableStructInterface;
+use Smithy\Core\Serde\ShapeSerializerInterface;
 use Smithy\Core\Shape\FromMembersTrait;
 use Smithy\Tests\Client\Pagination\Generated\Pagination\Schemas;
+
 final class ListMapsInput implements
     SerializableStructInterface,
     PaginatedRequestInterface,
@@ -34,19 +30,13 @@ final class ListMapsInput implements
     private static Schema $SCHEMA_EXCLUSIVE_START_KEY;
     private static Schema $SCHEMA_LIMIT;
 
-    private ?array $exclusiveStartKey;
-    private ?int $limit;
-
     /**
      * @param array<string, string>|null $exclusiveStartKey
      */
     public function __construct(
-        ?array $exclusiveStartKey = null,
-        ?int $limit = null
-    ) {
-        $this->exclusiveStartKey = $exclusiveStartKey;
-        $this->limit = $limit;
-    }
+        public readonly ?array $exclusiveStartKey = null,
+        public readonly ?int $limit = null
+    ) {}
 
     /**
      * Get the shape schema.
@@ -64,6 +54,14 @@ final class ListMapsInput implements
     }
 
     /**
+     * Get the shape schema for this instance.
+     */
+    public function getSchema(): Schema
+    {
+        return self::schema();
+    }
+
+    /**
      * Get the pagination token.
      *
      * @return array<string, string>|null
@@ -76,14 +74,13 @@ final class ListMapsInput implements
     /**
      * Create a copy with a pagination token.
      *
-     * @param array<string, string>|null $token
+     * @param string|array<array-key, mixed>|null $token Token of type `array<string, string>|null`.
      */
     public function withPaginationToken(string|array|null $token): self
     {
-        $copy = clone $this;
-        $copy->exclusiveStartKey = $token;
+        self::schema();
 
-        return $copy;
+        return $this->withMemberValue(self::$SCHEMA_EXCLUSIVE_START_KEY, $token);
     }
 
     /**
@@ -99,10 +96,9 @@ final class ListMapsInput implements
      */
     public function withPaginationPageSize(int $pageSize): self
     {
-        $copy = clone $this;
-        $copy->limit = $pageSize;
+        self::schema();
 
-        return $copy;
+        return $this->withMemberValue(self::$SCHEMA_LIMIT, $pageSize);
     }
 
     /**
@@ -110,11 +106,6 @@ final class ListMapsInput implements
      *
      * @return void
      */
-    public function getSchema(): Schema
-    {
-        return self::schema();
-    }
-
     public function serialize(ShapeSerializerInterface $serializer, int $idx): void
     {
         $serializer->serializeStruct(self::schema(), $this, $idx);
@@ -145,6 +136,20 @@ final class ListMapsInput implements
             1 => $this->limit,
             default => null,
         };
+    }
+
+    /**
+     * Return a copy with one member replaced.
+     */
+    public function withMemberValue(Schema $member, mixed $value): static
+    {
+        $members = [
+            $this->exclusiveStartKey,
+            $this->limit
+        ];
+        $members[$member->memberIndex] = $value;
+
+        return new self(...$members);
     }
 
 }

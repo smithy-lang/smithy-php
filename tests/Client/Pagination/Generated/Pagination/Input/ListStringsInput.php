@@ -9,18 +9,14 @@ declare(strict_types=1);
 
 namespace Smithy\Tests\Client\Pagination\Generated\Pagination\Input;
 
-use Smithy\Client\Pagination\{
-    PageSizePaginatedRequestInterface,
-    PaginatedRequestInterface
-};
-use Smithy\Core\Serde\{
-    Schema,
-    SerializableStructInterface,
-    ShapeSerializerInterface
-};
-use Smithy\Core\Shape\ShapeType;
+use Smithy\Client\Pagination\PageSizePaginatedRequestInterface;
+use Smithy\Client\Pagination\PaginatedRequestInterface;
+use Smithy\Core\Serde\Schema;
+use Smithy\Core\Serde\SerializableStructInterface;
+use Smithy\Core\Serde\ShapeSerializerInterface;
 use Smithy\Core\Shape\FromMembersTrait;
 use Smithy\Tests\Client\Pagination\Generated\Pagination\Schemas;
+
 final class ListStringsInput implements
     SerializableStructInterface,
     PaginatedRequestInterface,
@@ -34,16 +30,10 @@ final class ListStringsInput implements
     private static Schema $SCHEMA_NEXT_TOKEN;
     private static Schema $SCHEMA_PAGE_SIZE;
 
-    private ?string $nextToken;
-    private ?int $pageSize;
-
     public function __construct(
-        ?string $nextToken = null,
-        ?int $pageSize = null
-    ) {
-        $this->nextToken = $nextToken;
-        $this->pageSize = $pageSize;
-    }
+        public readonly ?string $nextToken = null,
+        public readonly ?int $pageSize = null
+    ) {}
 
     /**
      * Get the shape schema.
@@ -61,6 +51,14 @@ final class ListStringsInput implements
     }
 
     /**
+     * Get the shape schema for this instance.
+     */
+    public function getSchema(): Schema
+    {
+        return self::schema();
+    }
+
+    /**
      * Get the pagination token.
      */
     public function getPaginationToken(): ?string
@@ -71,14 +69,13 @@ final class ListStringsInput implements
     /**
      * Create a copy with a pagination token.
      *
-     * @param string|null $token
+     * @param string|array<array-key, mixed>|null $token Token of type `string|null`.
      */
     public function withPaginationToken(string|array|null $token): self
     {
-        $copy = clone $this;
-        $copy->nextToken = $token;
+        self::schema();
 
-        return $copy;
+        return $this->withMemberValue(self::$SCHEMA_NEXT_TOKEN, $token);
     }
 
     /**
@@ -94,10 +91,9 @@ final class ListStringsInput implements
      */
     public function withPaginationPageSize(int $pageSize): self
     {
-        $copy = clone $this;
-        $copy->pageSize = $pageSize;
+        self::schema();
 
-        return $copy;
+        return $this->withMemberValue(self::$SCHEMA_PAGE_SIZE, $pageSize);
     }
 
     /**
@@ -105,11 +101,6 @@ final class ListStringsInput implements
      *
      * @return void
      */
-    public function getSchema(): Schema
-    {
-        return self::schema();
-    }
-
     public function serialize(ShapeSerializerInterface $serializer, int $idx): void
     {
         $serializer->serializeStruct(self::schema(), $this, $idx);
@@ -140,6 +131,20 @@ final class ListStringsInput implements
             1 => $this->pageSize,
             default => null,
         };
+    }
+
+    /**
+     * Return a copy with one member replaced.
+     */
+    public function withMemberValue(Schema $member, mixed $value): static
+    {
+        $members = [
+            $this->nextToken,
+            $this->pageSize
+        ];
+        $members[$member->memberIndex] = $value;
+
+        return new self(...$members);
     }
 
 }

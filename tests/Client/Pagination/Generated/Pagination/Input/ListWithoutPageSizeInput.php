@@ -10,14 +10,12 @@ declare(strict_types=1);
 namespace Smithy\Tests\Client\Pagination\Generated\Pagination\Input;
 
 use Smithy\Client\Pagination\PaginatedRequestInterface;
-use Smithy\Core\Serde\{
-    Schema,
-    SerializableStructInterface,
-    ShapeSerializerInterface
-};
-use Smithy\Core\Shape\ShapeType;
+use Smithy\Core\Serde\Schema;
+use Smithy\Core\Serde\SerializableStructInterface;
+use Smithy\Core\Serde\ShapeSerializerInterface;
 use Smithy\Core\Shape\FromMembersTrait;
 use Smithy\Tests\Client\Pagination\Generated\Pagination\Schemas;
+
 final class ListWithoutPageSizeInput implements SerializableStructInterface, PaginatedRequestInterface
 {
     use FromMembersTrait;
@@ -27,13 +25,9 @@ final class ListWithoutPageSizeInput implements SerializableStructInterface, Pag
     private static Schema $SCHEMA;
     private static Schema $SCHEMA_CURSOR;
 
-    private ?string $cursor;
-
     public function __construct(
-        ?string $cursor = null
-    ) {
-        $this->cursor = $cursor;
-    }
+        public readonly ?string $cursor = null
+    ) {}
 
     /**
      * Get the shape schema.
@@ -50,6 +44,14 @@ final class ListWithoutPageSizeInput implements SerializableStructInterface, Pag
     }
 
     /**
+     * Get the shape schema for this instance.
+     */
+    public function getSchema(): Schema
+    {
+        return self::schema();
+    }
+
+    /**
      * Get the pagination token.
      */
     public function getPaginationToken(): ?string
@@ -60,14 +62,13 @@ final class ListWithoutPageSizeInput implements SerializableStructInterface, Pag
     /**
      * Create a copy with a pagination token.
      *
-     * @param string|null $token
+     * @param string|array<array-key, mixed>|null $token Token of type `string|null`.
      */
     public function withPaginationToken(string|array|null $token): self
     {
-        $copy = clone $this;
-        $copy->cursor = $token;
+        self::schema();
 
-        return $copy;
+        return $this->withMemberValue(self::$SCHEMA_CURSOR, $token);
     }
 
     /**
@@ -75,11 +76,6 @@ final class ListWithoutPageSizeInput implements SerializableStructInterface, Pag
      *
      * @return void
      */
-    public function getSchema(): Schema
-    {
-        return self::schema();
-    }
-
     public function serialize(ShapeSerializerInterface $serializer, int $idx): void
     {
         $serializer->serializeStruct(self::schema(), $this, $idx);
@@ -106,6 +102,19 @@ final class ListWithoutPageSizeInput implements SerializableStructInterface, Pag
             0 => $this->cursor,
             default => null,
         };
+    }
+
+    /**
+     * Return a copy with one member replaced.
+     */
+    public function withMemberValue(Schema $member, mixed $value): static
+    {
+        $members = [
+            $this->cursor
+        ];
+        $members[$member->memberIndex] = $value;
+
+        return new self(...$members);
     }
 
 }

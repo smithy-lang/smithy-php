@@ -48,8 +48,7 @@ final class EvaluatorTest extends TestCase
 
     public function testLoadsWideConstantIndex(): void
     {
-        $constants = \array_fill(0, 257, null);
-        $constants[256] = 'wide';
+        $constants = [...\array_fill(0, 256, null), 'wide'];
 
         [$result] = $this->execute([
             Opcodes::LOAD_CONST_W,
@@ -61,6 +60,10 @@ final class EvaluatorTest extends TestCase
         self::assertSame('wide', $result);
     }
 
+    /**
+     * @param list<int> $code
+     * @param list<mixed> $constants
+     */
     #[DataProvider('collectionProvider')]
     public function testBuildsCollections(
         array $code,
@@ -206,6 +209,11 @@ final class EvaluatorTest extends TestCase
         self::assertSame('https://example.test/value', $built);
     }
 
+    /**
+     * @param list<int> $code
+     * @param list<mixed> $constants
+     * @param list<RulesFunctionInterface> $functions
+     */
     #[DataProvider('functionProvider')]
     public function testCallsFunctions(
         array $code,
@@ -294,6 +302,11 @@ final class EvaluatorTest extends TestCase
         ];
     }
 
+    /**
+     * @param list<int> $code
+     * @param list<mixed> $constants
+     * @param array<int, mixed> $registers
+     */
     #[DataProvider('accessProvider')]
     public function testAccessesPropertiesAndIndexes(
         array $code,
@@ -364,6 +377,11 @@ final class EvaluatorTest extends TestCase
         ];
     }
 
+    /**
+     * @param list<int> $code
+     * @param list<mixed> $constants
+     * @param array<int, mixed> $registers
+     */
     #[DataProvider('comparisonProvider')]
     public function testEvaluatesComparisons(
         array $code,
@@ -476,6 +494,11 @@ final class EvaluatorTest extends TestCase
         ];
     }
 
+    /**
+     * @param list<int> $code
+     * @param list<mixed> $constants
+     * @param array<int, mixed> $registers
+     */
     #[DataProvider('stringOperationProvider')]
     public function testEvaluatesStringOperations(
         array $code,
@@ -812,6 +835,9 @@ final class EvaluatorTest extends TestCase
         self::assertNull($endpoint->getProperty('missing'));
     }
 
+    /**
+     * @param list<mixed> $constants
+     */
     #[DataProvider('conditionProvider')]
     public function testWalksFastBddConditions(
         int $conditionType,
@@ -1199,8 +1225,7 @@ final class EvaluatorTest extends TestCase
      * @param list<int> $code
      * @param list<mixed> $constants
      * @param list<RulesFunctionInterface> $functions
-     * @param list<array{name:string, builtIn:?string, default:mixed, required:bool, type:string}>
-     *     $registers
+     * @param list<array{name: string, builtIn: string|null, default: mixed, required: bool, type: string}> $registers
      * @param array<string, int> $inputRegisterMap
      * @param list<int> $bddNodes
      * @param list<int> $conditionOffsets
@@ -1238,8 +1263,7 @@ final class EvaluatorTest extends TestCase
     }
 
     /**
-     * @param list<array{name:string, builtIn:?string, default:mixed, required:bool, type:string}>
-     *     $registers
+     * @param list<array{name: string, builtIn: string|null, default: mixed, required: bool, type: string}> $registers
      * @param array<string, int> $inputRegisterMap
      */
     private function endpointBytecode(

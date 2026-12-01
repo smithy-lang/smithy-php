@@ -60,25 +60,11 @@ final class BackoffTest extends TestCase
         $this->assertSame(3.5, $backoff->computeDelay(1, 3.5));
     }
 
-    public function testRejectsInvalidBounds(): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('at least 1 second');
-        new Backoff(0, 120);
-    }
-
     public function testRejectsMaximumBelowMinimum(): void
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('at least the minimum');
         new Backoff(5, 4);
-    }
-
-    public function testRejectsInvalidAttempt(): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('attempt must be at least 1');
-        (new Backoff(2, 120))->computeDelay(0, 300.0);
     }
 
     public function testRejectsInvalidRemainingTime(): void

@@ -9,14 +9,12 @@ declare(strict_types=1);
 
 namespace Smithy\Tests\Client\Waiter\Generated\Waiter\Output;
 
-use Smithy\Core\Serde\{
-    Schema,
-    SerializableStructInterface,
-    ShapeSerializerInterface
-};
-use Smithy\Core\Shape\ShapeType;
+use Smithy\Core\Serde\Schema;
+use Smithy\Core\Serde\SerializableStructInterface;
+use Smithy\Core\Serde\ShapeSerializerInterface;
 use Smithy\Core\Shape\FromMembersTrait;
 use Smithy\Tests\Client\Waiter\Generated\Waiter\Schemas;
+
 final class GetThingOutput implements SerializableStructInterface
 {
     use FromMembersTrait;
@@ -30,9 +28,7 @@ final class GetThingOutput implements SerializableStructInterface
     public function __construct(
         public readonly ?string $status = null,
         public readonly ?string $failureReason = null
-    ) {
-        self::schema();
-    }
+    ) {}
 
     /**
      * Get the shape schema.
@@ -50,15 +46,18 @@ final class GetThingOutput implements SerializableStructInterface
     }
 
     /**
-     * Serialize the shape to the desired wire format.
-     *
-     * @return void
+     * Get the shape schema for this instance.
      */
     public function getSchema(): Schema
     {
         return self::schema();
     }
 
+    /**
+     * Serialize the shape to the desired wire format.
+     *
+     * @return void
+     */
     public function serialize(ShapeSerializerInterface $serializer, int $idx): void
     {
         $serializer->serializeStruct(self::schema(), $this, $idx);
@@ -89,6 +88,20 @@ final class GetThingOutput implements SerializableStructInterface
             1 => $this->failureReason,
             default => null,
         };
+    }
+
+    /**
+     * Return a copy with one member replaced.
+     */
+    public function withMemberValue(Schema $member, mixed $value): static
+    {
+        $members = [
+            $this->status,
+            $this->failureReason
+        ];
+        $members[$member->memberIndex] = $value;
+
+        return new self(...$members);
     }
 
 }

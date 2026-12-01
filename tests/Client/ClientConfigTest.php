@@ -713,7 +713,9 @@ final class ClientConfigTest extends TestCase
             )
         ];
         $defaulted = new ClientConfig(...$base);
-        $ctorSet = new ClientConfig(...$base, ...[$field->value => $value()]);
+        $ctorSet = new ClientConfig(
+            ...[...$base, $field->value => $value()]
+        );
         $withSet = $defaulted->{$with}($value());
 
         self::assertFalse($defaulted->isExplicit($field));

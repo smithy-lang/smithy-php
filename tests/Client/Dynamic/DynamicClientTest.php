@@ -34,7 +34,8 @@ use Smithy\Client\Plugin\{
 };
 use Smithy\Client\Waiter\{
     WaiterConfig,
-    WaiterFailureException
+    WaiterFailureException,
+    WaiterResult
 };
 use Smithy\Codec\Cbor\CborCodec;
 use Smithy\Core\Endpoint\Endpoint;
@@ -229,7 +230,7 @@ final class DynamicClientTest extends TestCase
             endpoint: 'https://example.com'
         );
 
-        $output = $client->echo(
+        $output = $client->__call('echo', [
             ['message' => 'method'],
             ['@http' => [
                 'timeout' => 2.5,
@@ -238,8 +239,9 @@ final class DynamicClientTest extends TestCase
                     'x-test-request' => 'override'
                 ]
             ]]
-        );
+        ]);
 
+        self::assertInstanceOf(StructDocument::class, $output);
         self::assertSame('method', $this->memberValue($output, 'message'));
         self::assertSame(
             'override',
@@ -258,12 +260,12 @@ final class DynamicClientTest extends TestCase
             endpoint: 'https://example.com'
         );
 
-        $waitOutput = $client->waitUntilThingReady([
+        $waitOutput = $client->__call('waitUntilThingReady', [[
             'message' => 'wait operation'
-        ]);
-        $pageOutput = $client->listThingsPaginated([
+        ]]);
+        $pageOutput = $client->__call('listThingsPaginated', [[
             'message' => 'page operation'
-        ]);
+        ]]);
 
         self::assertInstanceOf(StructDocument::class, $waitOutput);
         self::assertInstanceOf(StructDocument::class, $pageOutput);
@@ -293,7 +295,7 @@ final class DynamicClientTest extends TestCase
         [$client, $http] = $this->client();
 
         try {
-            $client->waitUntilEchoPaginated();
+            $client->__call('waitUntilEchoPaginated', []);
             self::fail('Expected ambiguous dynamic method to fail.');
         } catch (\BadMethodCallException $error) {
             self::assertSame(
@@ -311,7 +313,7 @@ final class DynamicClientTest extends TestCase
         [$client, $http] = $this->client();
 
         try {
-            $client->echoPaginated(['message' => 'hello']);
+            $client->__call('echoPaginated', [['message' => 'hello']]);
             self::fail('Expected non-paginated operation to fail.');
         } catch (\LogicException $error) {
             self::assertSame(
@@ -328,7 +330,7 @@ final class DynamicClientTest extends TestCase
         [$client, $http] = $this->client();
 
         try {
-            $client->missing();
+            $client->__call('missing', []);
             self::fail('Expected unknown dynamic method to fail.');
         } catch (\BadMethodCallException $error) {
             self::assertSame(
@@ -352,15 +354,14 @@ final class DynamicClientTest extends TestCase
             endpoint: 'https://example.com'
         );
 
-        $pages = \iterator_to_array(
-            $client->listStringsPaginated(
-                input: ['pageSize' => 2],
-                overrides: ['@http' => [
-                    'headers' => ['x-paginator' => 'dynamic-method']
-                ]]
-            ),
-            false
-        );
+        $paginator = $client->__call('listStringsPaginated', [
+            'input' => ['pageSize' => 2],
+            'overrides' => ['@http' => [
+                'headers' => ['x-paginator' => 'dynamic-method']
+            ]]
+        ]);
+        self::assertInstanceOf(Paginator::class, $paginator);
+        $pages = \iterator_to_array($paginator, false);
 
         self::assertContainsOnlyInstancesOf(StructDocument::class, $pages);
         self::assertCount(1, $pages);
@@ -380,7 +381,7 @@ final class DynamicClientTest extends TestCase
 
         self::assertInstanceOf(
             Paginator::class,
-            $client->listStringsPaginated()
+            $client->__call('listStringsPaginated', [])
         );
     }
 
@@ -396,15 +397,14 @@ final class DynamicClientTest extends TestCase
             endpoint: 'https://example.com'
         );
 
-        \iterator_to_array(
-            $client->listStringsPaginated(
-                ['pageSize' => 2],
-                ['@http' => [
-                    'headers' => ['x-paginator' => 'dynamic-overrides']
-                ]]
-            ),
-            false
-        );
+        $paginator = $client->__call('listStringsPaginated', [
+            ['pageSize' => 2],
+            ['@http' => [
+                'headers' => ['x-paginator' => 'dynamic-overrides']
+            ]]
+        ]);
+        self::assertInstanceOf(Paginator::class, $paginator);
+        \iterator_to_array($paginator, false);
 
         self::assertSame(
             'dynamic-overrides',
@@ -429,9 +429,7 @@ final class DynamicClientTest extends TestCase
         self::assertInstanceOf(StructDocument::class, $result->output);
         self::assertSame(
             'ready',
-            $result->output->getMemberValue(
-                $result->output->getSchema()->getMember('status')
-            )
+            $this->memberValue($result->output, 'status')
         );
         self::assertNull($result->error);
         self::assertCount(1, $http->sentRequests);
@@ -445,11 +443,12 @@ final class DynamicClientTest extends TestCase
             ));
         $client = self::waiterClient($http);
 
-        $result = $client->waitUntilThingReady(
+        $result = $client->__call('waitUntilThingReady', [
             ['thingId' => 'thing-1'],
             5.0
-        );
+        ]);
 
+        self::assertInstanceOf(WaiterResult::class, $result);
         self::assertInstanceOf(StructDocument::class, $result->output);
         self::assertCount(1, $http->sentRequests);
     }
@@ -462,12 +461,13 @@ final class DynamicClientTest extends TestCase
             ));
         $client = self::waiterClient($http);
 
-        $result = $client->waitUntilThingReady(
-            maxWaitTime: 5.0,
-            input: ['thingId' => 'thing-1'],
-            config: new WaiterConfig()
-        );
+        $result = $client->__call('waitUntilThingReady', [
+            'maxWaitTime' => 5.0,
+            'input' => ['thingId' => 'thing-1'],
+            'config' => new WaiterConfig()
+        ]);
 
+        self::assertInstanceOf(WaiterResult::class, $result);
         self::assertInstanceOf(StructDocument::class, $result->output);
         self::assertCount(1, $http->sentRequests);
     }
@@ -478,7 +478,7 @@ final class DynamicClientTest extends TestCase
 
         $this->expectException(\ArgumentCountError::class);
 
-        $client->waitUntilThingReady(['thingId' => 'thing-1']);
+        $client->__call('waitUntilThingReady', [['thingId' => 'thing-1']]);
     }
 
     public function testGeneratedStyleWaiterUsesNativeDuplicateValidation(): void
@@ -612,7 +612,7 @@ final class DynamicClientTest extends TestCase
             'Unknown dynamic waiter: Missing.'
         );
 
-        $client->waitUntilMissing(['thingId' => 'thing-1'], 5.0);
+        $client->__call('waitUntilMissing', [['thingId' => 'thing-1'], 5.0]);
     }
 
     public function testRejectsDuplicateServiceWaiterNames(): void
@@ -636,10 +636,10 @@ final class DynamicClientTest extends TestCase
         [$client, $http] = $this->client();
 
         try {
-            $client->Echo(
+            $client->__call('Echo', [
                 ['message' => 'hello'],
                 ['@unknown' => true]
-            );
+            ]);
             self::fail('Expected unknown request override to fail.');
         } catch (\InvalidArgumentException $error) {
             self::assertSame(
@@ -656,12 +656,12 @@ final class DynamicClientTest extends TestCase
         [$client, $http] = $this->client();
 
         try {
-            $client->Echo([
+            $client->__call('Echo', [[
                 'message' => 'hello',
                 '@http' => [
                     'proxy' => 'http://127.0.0.1:8080'
                 ]
-            ]);
+            ]]);
             self::fail('Expected inline request overrides to fail.');
         } catch (InvalidShapeValueException $error) {
             self::assertStringContainsString(
@@ -678,10 +678,10 @@ final class DynamicClientTest extends TestCase
         [$client, $http] = $this->client();
 
         try {
-            $client->Echo(
+            $client->__call('Echo', [
                 ['message' => 'hello'],
                 ['@auth' => []]
-            );
+            ]);
             self::fail('Expected an empty auth preference to fail.');
         } catch (\InvalidArgumentException $error) {
             self::assertSame(
@@ -706,10 +706,10 @@ final class DynamicClientTest extends TestCase
         );
 
         try {
-            $client->Echo(
+            $client->__call('Echo', [
                 ['message' => 'hello'],
                 ['@retries' => 0]
-            );
+            ]);
             self::fail('Expected the first attempt to fail.');
         } catch (\RuntimeException $error) {
             self::assertSame('temporary', $error->getMessage());
@@ -882,7 +882,7 @@ final class DynamicClientTest extends TestCase
         DynamicClient::create(
             model: $this->model(),
             protocols: [
-                'example.protocols#invalid' => new \stdClass()
+                'example.protocols#invalid' => new RpcV2CborProtocol()
             ],
             httpClient: $this->httpClient(),
             endpoint: 'https://example.com'
@@ -1342,9 +1342,10 @@ final class DynamicClientTest extends TestCase
         string $name
     ): mixed
     {
-        return $document->getMemberValue(
-            $document->getSchema()->getMember($name)
-        );
+        $member = $document->getSchema()->getMember($name);
+        self::assertNotNull($member);
+
+        return $document->getMemberValue($member);
     }
 
     /**
@@ -1380,6 +1381,13 @@ final class DynamicClientTest extends TestCase
         );
     }
 
+    /**
+     * @param array<string, mixed>|null $endpointBdd
+     * @param array<string, mixed>|null $endpointRuleSet
+     * @param array<string, mixed> $messageTraits
+     * @param array<string, mixed> $operationTraits
+     * @param array<string, mixed> $additionalServiceTraits
+     */
     private function model(
         string $protocolId = 'smithy.protocols#rpcv2Cbor',
         ?array $endpointBdd = null,
@@ -1650,6 +1658,9 @@ final class DynamicClientTest extends TestCase
 
     /**
      * Create a direct-result endpoint BDD parameterized by host.
+     *
+     * @param array<string, mixed> $properties
+     * @param list<array<string, mixed>> $conditions
      *
      * @return array<string, mixed>
      */

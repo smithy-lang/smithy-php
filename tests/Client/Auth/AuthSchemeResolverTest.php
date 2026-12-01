@@ -34,6 +34,11 @@ use Smithy\Tests\Client\Fake\{
     FakeProtocol,
     TestAuthSchemeFixture
 };
+use Smithy\Tests\Client\Auth\Utils\{
+    ContextTokenSchemeFixture,
+    NullResolverSchemeFixture,
+    OperationNameSchemeFixture
+};
 use Smithy\Tests\Utils\Http\MockHttpClient;
 
 #[CoversClass(AuthSchemeResolver::class)]
@@ -109,37 +114,7 @@ final class AuthSchemeResolverTest extends TestCase
 
     public function testPassesOperationToSchemeSignerProperties(): void
     {
-        $scheme = new class implements \Smithy\Auth\AuthSchemeInterface {
-            public function getSchemeId(): string
-            {
-                return 'aws.auth#sigv4';
-            }
-
-            public function getIdentityProperties(array $context): array
-            {
-                return [];
-            }
-
-            public function getIdentityResolver(
-                \Smithy\Auth\IdentityResolversInterface $resolvers
-            ): ?\Smithy\Auth\IdentityResolverInterface
-            {
-                return \Smithy\Auth\AnonymousIdentityResolver::instance();
-            }
-
-            public function getSignerProperties(
-                array $context,
-                ?OperationInterface $operation = null
-            ): array
-            {
-                return ['operation' => $operation?->getName()];
-            }
-
-            public function getSigner(): \Smithy\Auth\SignerInterface
-            {
-                return \Smithy\Auth\NullSigner::instance();
-            }
-        };
+        $scheme = new OperationNameSchemeFixture();
         $config = new ClientConfig(
             protocol: new FakeProtocol(),
             transport: new \Smithy\Http\Client\HttpClientTransport(
@@ -164,39 +139,7 @@ final class AuthSchemeResolverTest extends TestCase
 
     public function testPassesClientContextToSchemeProperties(): void
     {
-        $scheme = new class implements \Smithy\Auth\AuthSchemeInterface {
-            public function getSchemeId(): string
-            {
-                return 'aws.auth#sigv4';
-            }
-
-            /** @param array<string, mixed> $context */
-            public function getIdentityProperties(array $context): array
-            {
-                return ['identityContext' => $context['token'] ?? null];
-            }
-
-            public function getIdentityResolver(
-                \Smithy\Auth\IdentityResolversInterface $resolvers
-            ): ?\Smithy\Auth\IdentityResolverInterface
-            {
-                return \Smithy\Auth\AnonymousIdentityResolver::instance();
-            }
-
-            /** @param array<string, mixed> $context */
-            public function getSignerProperties(
-                array $context,
-                ?\Smithy\Core\Shape\OperationInterface $operation = null
-            ): array
-            {
-                return ['signerContext' => $context['token'] ?? null];
-            }
-
-            public function getSigner(): \Smithy\Auth\SignerInterface
-            {
-                return \Smithy\Auth\NullSigner::instance();
-            }
-        };
+        $scheme = new ContextTokenSchemeFixture();
         $config = (new ClientConfig(
             protocol: new FakeProtocol(),
             transport: new \Smithy\Http\Client\HttpClientTransport(
@@ -663,41 +606,8 @@ final class AuthSchemeResolverTest extends TestCase
      */
     private function nullResolverScheme(
         string $schemeId
-    ): \Smithy\Auth\AuthSchemeInterface
+    ): NullResolverSchemeFixture
     {
-        return new class ($schemeId)
-            implements \Smithy\Auth\AuthSchemeInterface {
-            public function __construct(private readonly string $id) {}
-
-            public function getSchemeId(): string
-            {
-                return $this->id;
-            }
-
-            public function getIdentityProperties(array $context): array
-            {
-                return [];
-            }
-
-            public function getIdentityResolver(
-                \Smithy\Auth\IdentityResolversInterface $resolvers
-            ): ?\Smithy\Auth\IdentityResolverInterface
-            {
-                return null;
-            }
-
-            public function getSignerProperties(
-                array $context,
-                ?\Smithy\Core\Shape\OperationInterface $operation = null
-            ): array
-            {
-                return [];
-            }
-
-            public function getSigner(): \Smithy\Auth\SignerInterface
-            {
-                return \Smithy\Auth\NullSigner::instance();
-            }
-        };
+        return new NullResolverSchemeFixture($schemeId);
     }
 }

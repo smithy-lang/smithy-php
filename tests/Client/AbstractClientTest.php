@@ -13,22 +13,17 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Smithy\Client\{
     AbstractClient,
-    AbstractClientConfig,
     ClientConfig,
     RequestOverrideConfig
 };
 use Smithy\Client\Endpoint\StaticEndpointResolver;
 use Smithy\Client\Interceptor\{
-    AbstractInterceptor,
-    CallContext,
     HttpChecksumInterceptor,
     IdempotencyTokenInterceptor,
-    InputContext,
     InterceptorChain,
     RequestCompressionInterceptor
 };
 use Smithy\Client\Plugin\{
-    AbstractPlugin,
     HttpChecksumPlugin,
     IdempotencyTokenPlugin,
     PluginCollection,
@@ -36,12 +31,10 @@ use Smithy\Client\Plugin\{
 };
 use Smithy\Client\Protocol\ProtocolResolver;
 use Smithy\Core\Endpoint\Endpoint;
-use Smithy\Core\Serde\{
-    Schema,
-    SerializableStructInterface
-};
+use Smithy\Core\Serde\Schema;
 use Smithy\Core\Shape\{
     OperationInterface,
+    ServiceInterface,
     ShapeType
 };
 use Smithy\Tests\Client\Fake\{
@@ -57,6 +50,15 @@ use Smithy\Tests\Client\Plugin\Utils\{
     RecordingPluginFixture,
     RegisteringPluginFixture,
     SecondaryRecordingPluginFixture
+};
+use Smithy\Tests\Client\Utils\{
+    InputSubstitutingCallInterceptorFixture,
+    InterceptorInstallingInterceptorFixture,
+    ProtocolSwitchingInterceptorFixture,
+    ProtocolSwitchingPluginFixture,
+    ServiceObservingPluginFixture,
+    ShortCircuitCallInterceptorFixture,
+    WrappingCallInterceptorFixture
 };
 use Smithy\Tests\Utils\Http\MockHttpClient;
 
@@ -188,21 +190,9 @@ final class AbstractClientTest extends TestCase
     public function testDefersPluginsUntilServiceIsAttached(): void
     {
         $service = FakeService::instance();
+        /** @var \ArrayObject<string, ?ServiceInterface> $observed */
         $observed = new \ArrayObject();
-        $plugin = new class($observed) extends AbstractPlugin {
-            public function __construct(
-                private readonly \ArrayObject $observed
-            ) {}
-
-            public function configure(
-                AbstractClientConfig $config
-            ): AbstractClientConfig
-            {
-                $this->observed['service'] = $config->service;
-
-                return $config;
-            }
-        };
+        $plugin = new ServiceObservingPluginFixture($observed);
         $config = $this->config()->withPlugin($plugin);
 
         self::assertArrayNotHasKey('service', $observed);
@@ -231,24 +221,7 @@ final class AbstractClientTest extends TestCase
     public function testCallInterceptorCanShortCircuitPipeline(): void
     {
         $http = (new MockHttpClient())->willReturn('transport');
-        $interceptor = new class extends AbstractInterceptor {
-            public ?\Smithy\Client\ClientInterface $client = null;
-
-            public function interceptCalls(): bool
-            {
-                return true;
-            }
-
-            public function interceptCall(
-                InputContext $ctx,
-                callable $next
-            ): SerializableStructInterface
-            {
-                $this->client = $ctx->client;
-
-                return new FakeOutput('short-circuited');
-            }
-        };
+        $interceptor = new ShortCircuitCallInterceptorFixture();
         $client = new TestClientFixture(
             $this->config(http: $http, interceptors: new InterceptorChain(
                 $interceptor
@@ -260,6 +233,7 @@ final class AbstractClientTest extends TestCase
             new FakeInput('request')
         );
 
+        self::assertInstanceOf(FakeOutput::class, $output);
         self::assertSame('short-circuited', $output->value);
         self::assertSame($client, $interceptor->client);
         self::assertSame(0, $http->sendCallCount);
@@ -268,22 +242,7 @@ final class AbstractClientTest extends TestCase
     public function testCallInterceptorCanSubstituteInput(): void
     {
         $http = (new MockHttpClient())->willReturn('transport');
-        $interceptor = new class extends AbstractInterceptor {
-            public function interceptCalls(): bool
-            {
-                return true;
-            }
-
-            public function interceptCall(
-                InputContext $ctx,
-                callable $next
-            ): SerializableStructInterface
-            {
-                return $next(
-                    $ctx->withInput(new FakeInput('substituted'))
-                );
-            }
-        };
+        $interceptor = new InputSubstitutingCallInterceptorFixture();
         $client = new TestClientFixture(
             $this->config(http: $http, interceptors: new InterceptorChain(
                 $interceptor
@@ -295,6 +254,7 @@ final class AbstractClientTest extends TestCase
             new FakeInput('original')
         );
 
+        self::assertInstanceOf(FakeOutput::class, $output);
         self::assertSame('transport', $output->value);
         self::assertSame(
             'input:substituted',
@@ -354,18 +314,7 @@ final class AbstractClientTest extends TestCase
     {
         $http = (new MockHttpClient())->fallbackResponse('result');
         $alternate = new FakeProtocol(requestPrefix: 'alternate:');
-        $plugin = new class($alternate) extends AbstractPlugin {
-            public function __construct(
-                private readonly FakeProtocol $protocol
-            ) {}
-
-            public function configure(
-                AbstractClientConfig $config
-            ): AbstractClientConfig
-            {
-                return $config->withProtocol($this->protocol);
-            }
-        };
+        $plugin = new ProtocolSwitchingPluginFixture($alternate);
         $client = new TestClientFixture($this->config(http: $http));
 
         $client->executeOperation(
@@ -392,18 +341,7 @@ final class AbstractClientTest extends TestCase
     {
         $http = (new MockHttpClient())->willReturn('result');
         $alternate = new FakeProtocol(requestPrefix: 'modified:');
-        $interceptor = new class($alternate) extends AbstractInterceptor {
-            public function __construct(
-                private readonly FakeProtocol $protocol
-            ) {}
-
-            public function modifyBeforeCall(
-                CallContext $ctx
-            ): ClientConfig
-            {
-                return $ctx->config->withProtocol($this->protocol);
-            }
-        };
+        $interceptor = new ProtocolSwitchingInterceptorFixture($alternate);
         $client = new TestClientFixture(
             $this->config(
                 http: $http,
@@ -424,43 +362,8 @@ final class AbstractClientTest extends TestCase
 
     public function testModifyBeforeCallCanInstallCallWrapper(): void
     {
-        $wrapper = new class extends AbstractInterceptor {
-            public int $modifyCalls = 0;
-
-            public function modifyBeforeCall(
-                CallContext $ctx
-            ): ClientConfig
-            {
-                ++$this->modifyCalls;
-
-                return $ctx->config;
-            }
-
-            public function interceptCalls(): bool
-            {
-                return true;
-            }
-
-            public function interceptCall(
-                InputContext $ctx,
-                callable $next
-            ): SerializableStructInterface
-            {
-                return new FakeOutput('wrapped');
-            }
-        };
-        $installer = new class($wrapper) extends AbstractInterceptor {
-            public function __construct(
-                private readonly AbstractInterceptor $wrapper
-            ) {}
-
-            public function modifyBeforeCall(
-                CallContext $ctx
-            ): ClientConfig
-            {
-                return $ctx->config->withInterceptor($this->wrapper);
-            }
-        };
+        $wrapper = new WrappingCallInterceptorFixture();
+        $installer = new InterceptorInstallingInterceptorFixture($wrapper);
         $client = new TestClientFixture(
             $this->config(
                 interceptors: new InterceptorChain($installer)
@@ -472,6 +375,7 @@ final class AbstractClientTest extends TestCase
             new FakeInput()
         );
 
+        self::assertInstanceOf(FakeOutput::class, $output);
         self::assertSame('wrapped', $output->value);
         self::assertSame(0, $wrapper->modifyCalls);
     }

@@ -10,18 +10,24 @@ declare(strict_types=1);
 namespace Smithy\Tests\Client\Waiter\Generated\Waiter\Operation;
 
 use Smithy\Core\Serde\Schema;
-use Smithy\Core\Shape\ShapeType;
+use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
+use Smithy\Core\Shape\ShapeType;
+use Smithy\Tests\Client\Waiter\Generated\Waiter\Exception\WaiterException;
 use Smithy\Tests\Client\Waiter\Generated\Waiter\Input\GetThingInput;
 use Smithy\Tests\Client\Waiter\Generated\Waiter\Output\GetThingOutput;
+
 final class GetThingOperation implements OperationInterface
 {
     public const NAME = 'GetThing';
     public const ID = 'smithy.waiter#GetThing';
+    public const SERVICE_ID = 'smithy.waiter#Waiter';
     public const INPUT_CLASS = GetThingInput::class;
     public const OUTPUT_CLASS = GetThingOutput::class;
+    public const AUTH_SCHEMES = [
+        'smithy.api#noAuth'
+    ];
     public const ERRORS = [];
-    public const TARGET = 'Waiter.GetThing';
 
     private static ?self $INSTANCE = null;
     private static ?Schema $SCHEMA = null;
@@ -43,14 +49,14 @@ final class GetThingOperation implements OperationInterface
         return self::ID;
     }
 
-    public function getServiceId(): ?string
+    public function getServiceId(): string
     {
-        return 'smithy.waiters#Waiter';
+        return self::SERVICE_ID;
     }
 
     public function getServiceExceptionClass(): string
     {
-        return \Smithy\Core\Exception\ApiException::class;
+        return WaiterException::class;
     }
 
     public function getRuntimeIdentity(): string
@@ -58,54 +64,14 @@ final class GetThingOperation implements OperationInterface
         return self::class;
     }
 
-    public function getInputClass(): string
+    public function getEffectiveAuthSchemes(): array
     {
-        return self::INPUT_CLASS;
-    }
-
-    public function getOutputClass(): string
-    {
-        return self::OUTPUT_CLASS;
-    }
-
-    public function getErrors(): array
-    {
-        return self::ERRORS;
+        return self::AUTH_SCHEMES;
     }
 
     /**
      * Get the shape schema.
      */
-
-    public function getErrorSchemas(): array
-    {
-        return [];
-    }
-
-    public function createInput(array $members): \Smithy\Core\Serde\SerializableStructInterface
-    {
-        $inputClass = $this->getInputClass();
-
-        return new $inputClass(...$members);
-    }
-
-    public function createOutput(array $members): \Smithy\Core\Serde\SerializableStructInterface
-    {
-        $outputClass = $this->getOutputClass();
-
-        return $outputClass::fromMembers($members);
-    }
-
-    public function getEffectiveAuthSchemes(): array
-    {
-        return ['smithy.api#noAuth'];
-    }
-
-    public function getSchema(): Schema
-    {
-        return self::schema();
-    }
-
     public static function schema(): Schema
     {
         return self::$SCHEMA ??= new Schema(
@@ -146,9 +112,9 @@ final class GetThingOperation implements OperationInterface
         );
     }
 
-    public function getInputSchema(): Schema
+    public function getSchema(): Schema
     {
-        return self::inputSchema();
+        return self::schema();
     }
 
     public static function inputSchema(): Schema
@@ -156,9 +122,9 @@ final class GetThingOperation implements OperationInterface
         return GetThingInput::schema();
     }
 
-    public function getOutputSchema(): Schema
+    public function getInputSchema(): Schema
     {
-        return self::outputSchema();
+        return self::inputSchema();
     }
 
     public static function outputSchema(): Schema
@@ -166,22 +132,37 @@ final class GetThingOperation implements OperationInterface
         return GetThingOutput::schema();
     }
 
+    public function getOutputSchema(): Schema
+    {
+        return self::outputSchema();
+    }
+
+    /**
+     * @return list<Schema> Modeled error schemas.
+     */
+    public function getErrorSchemas(): array
+    {
+        return [];
+    }
+
+    public function createInput(array $members): SerializableStructInterface
+    {
+        return GetThingInput::fromMembers($members);
+    }
+
+    public function createOutput(array $members): SerializableStructInterface
+    {
+        return GetThingOutput::fromMembers($members);
+    }
+
     public function getRequestTarget(): ?string
     {
-        return \defined(static::class . "::TARGET")
-            ? \constant(static::class . "::TARGET")
-            : null;
+        return null;
     }
 
     public function resolveErrorSchema(string $discriminator): ?Schema
     {
-        $errorMap = $this->getSchema()->getTrait(Schema::T_ERRORS) ?? [];
-        $errorClass = $errorMap[$discriminator] ?? null;
-
-        return \is_string($errorClass)
-            && \method_exists($errorClass, "schema")
-                ? $errorClass::schema()
-                : null;
+        return null;
     }
 
     public function getInputStreamMember(): ?Schema

@@ -13,7 +13,10 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
-use Smithy\Client\ClientConfig;
+use Smithy\Client\{
+    AbstractClientConfig,
+    ClientConfig
+};
 use Smithy\Client\Endpoint\StaticEndpointResolver;
 use Smithy\Client\Interceptor\{
     RequestCompressionInterceptor,
@@ -213,7 +216,7 @@ final class RequestCompressionPluginTest extends TestCase
     private static function requestContext(
         OperationInterface $operation,
         FakeInput $input,
-        ClientConfig $config,
+        AbstractClientConfig $config,
         RequestInterface $request
     ): RequestContext
     {

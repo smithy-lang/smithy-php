@@ -21,6 +21,9 @@ final class PaginationInput implements PageSizePaginatedRequestInterface
 
     private static ?Schema $schema = null;
 
+    /**
+     * @param string|array<array-key, mixed>|null $token
+     */
     public function __construct(
         private string|array|null $token = null,
         private ?int $pageSize = null

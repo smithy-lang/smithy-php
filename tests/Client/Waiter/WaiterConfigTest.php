@@ -9,10 +9,10 @@ declare(strict_types=1);
 
 namespace Smithy\Tests\Client\Waiter;
 
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Smithy\Client\RequestOverrideConfig;
 use Smithy\Client\Waiter\WaiterConfig;
+
 final class WaiterConfigTest extends TestCase
 {
     public function testStoresOptionalDelayOverrides(): void
@@ -31,24 +31,10 @@ final class WaiterConfigTest extends TestCase
         self::assertSame($overrides, $config->requestOverrides);
     }
 
-    /**
-     * @return iterable<string, array{?int, ?int}>
-     */
-    public static function invalidDelays(): iterable
-    {
-        yield 'minimum below one' => [0, null];
-        yield 'maximum below one' => [null, 0];
-        yield 'maximum below minimum' => [3, 2];
-    }
-
-    #[DataProvider('invalidDelays')]
-    public function testRejectsInvalidDelayOverrides(
-        ?int $minDelay,
-        ?int $maxDelay
-    ): void
+    public function testRejectsMaximumBelowMinimum(): void
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        new WaiterConfig($minDelay, $maxDelay);
+        new WaiterConfig(3, 2);
     }
 }

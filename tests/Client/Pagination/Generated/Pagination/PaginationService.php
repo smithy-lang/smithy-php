@@ -13,11 +13,9 @@ use Smithy\Core\Serde\Schema;
 use Smithy\Core\Shape\GeneratedServiceTrait;
 use Smithy\Core\Shape\ServiceInterface;
 use Smithy\Core\Shape\ShapeType;
-use Smithy\Tests\Client\Pagination\Generated\Pagination\Operation\{
-    ListMapsOperation,
-    ListStringsOperation,
-    ListWithoutPageSizeOperation
-};
+use Smithy\Tests\Client\Pagination\Generated\Pagination\Operation\ListMapsOperation;
+use Smithy\Tests\Client\Pagination\Generated\Pagination\Operation\ListStringsOperation;
+use Smithy\Tests\Client\Pagination\Generated\Pagination\Operation\ListWithoutPageSizeOperation;
 
 final class PaginationService implements ServiceInterface
 {
@@ -48,10 +46,15 @@ final class PaginationService implements ServiceInterface
         return self::$SCHEMA ??= new Schema(
             id: 'smithy.pagination#Pagination',
             type: ShapeType::Service,
-            traitsById: ['smithy.protocols#rpcv2Cbor' => true]
+            traitsById: [
+                'smithy.protocols#rpcv2Cbor' => []
+            ]
         );
     }
 
+    /**
+     * @return list<class-string>
+     */
     public static function operations(): array
     {
         return [

@@ -76,6 +76,7 @@ final class IdempotencyTokenInterceptorTest extends TestCase
             $this->context(new IdempotentTestInputFixture(token: ''))
         );
 
+        self::assertInstanceOf(IdempotentTestInputFixture::class, $output);
         self::assertSame('fixed-token', $output->token);
     }
 
@@ -112,6 +113,8 @@ final class IdempotencyTokenInterceptorTest extends TestCase
                 $this->context(new IdempotentTestInputFixture())
             );
 
+        self::assertInstanceOf(IdempotentTestInputFixture::class, $output);
+        self::assertNotNull($output->token);
         self::assertMatchesRegularExpression(
             '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-'
                 . '[89ab][0-9a-f]{3}-[0-9a-f]{12}$/',

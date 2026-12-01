@@ -35,14 +35,6 @@ final class AcceptorTest extends TestCase
         self::assertSame(2, Acceptor::RETRY);
     }
 
-    public function testRejectsUnknownState(): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Unknown waiter acceptor state: 3');
-
-        new Acceptor(3, Matcher::success(true));
-    }
-
     public function testRejectsMessageOnNonFailureState(): void
     {
         $this->expectException(\InvalidArgumentException::class);

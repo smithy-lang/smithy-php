@@ -222,6 +222,7 @@ final class RetrySafetyInterceptorTest extends TestCase
         $output = $pipeline->execute($this->operation([]), new FakeInput());
 
         self::assertSame(2, $http->sendCallCount);
+        self::assertInstanceOf(FakeOutput::class, $output);
         self::assertSame('server-body', $output->value);
     }
 
@@ -265,6 +266,7 @@ final class RetrySafetyInterceptorTest extends TestCase
         );
 
         self::assertSame(2, $http->sendCallCount);
+        self::assertInstanceOf(FakeOutput::class, $output);
         self::assertSame('server-body', $output->value);
     }
 
@@ -302,8 +304,6 @@ final class RetrySafetyInterceptorTest extends TestCase
 
     /**
      * Run the interceptor, then the retry strategy, as the pipeline does.
-     *
-     * @param array<int, mixed> $traits
      */
     private function complete(
         OperationInterface $operation,

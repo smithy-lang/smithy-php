@@ -32,6 +32,7 @@ final class PaginatorTest extends TestCase
             new PaginationOutput('second', new PaginationResult('two')),
             new PaginationOutput('third', new PaginationResult(null))
         ]);
+        /** @var Paginator<PaginationOutput> $paginator */
         $paginator = new Paginator(
             $client,
             PaginationOperation::instance(),
@@ -306,6 +307,7 @@ final class PaginatorTest extends TestCase
             new PaginationOutput('first', new PaginationResult(null)),
             new PaginationOutput('second', new PaginationResult(null))
         ]);
+        /** @var Paginator<PaginationOutput> $paginator */
         $paginator = new Paginator(
             $client,
             PaginationOperation::instance(),

@@ -16,14 +16,16 @@ use Smithy\Client\Dynamic\{
     DynamicClientFactory,
     DynamicClientRuntime
 };
-use Smithy\Client\AbstractClientConfig;
 use Smithy\Client\Endpoint\Bytecode\StdFunctions;
 use Smithy\Client\Endpoint\StaticEndpointResolver;
-use Smithy\Client\Plugin\{AbstractPlugin, PluginCollection};
+use Smithy\Client\Plugin\PluginCollection;
 use Smithy\Core\Endpoint\Endpoint;
 use Smithy\Core\Model\SmithyModel;
 use Smithy\Protocol\RpcV2\RpcV2CborProtocol;
-use Smithy\Tests\Client\Dynamic\Utils\IdentifiedProtocolFixture;
+use Smithy\Tests\Client\Dynamic\Utils\{
+    AuthSchemePluginFixture,
+    IdentifiedProtocolFixture
+};
 use Smithy\Tests\Client\Fake\{
     FakeInput,
     FakeOperation,
@@ -223,16 +225,7 @@ final class DynamicClientFactoryTest extends TestCase
                 'example#Call' => ['type' => 'operation']
             ]
         ]);
-        $plugin = new class extends AbstractPlugin {
-            public function configure(
-                AbstractClientConfig $config
-            ): AbstractClientConfig
-            {
-                return $config->withAddedAuthScheme(
-                    new TestAuthSchemeFixture('vendor.auth#plugin')
-                );
-            }
-        };
+        $plugin = new AuthSchemePluginFixture('vendor.auth#plugin');
 
         $client = DynamicClientFactory::create(
             model: $model,
@@ -267,23 +260,7 @@ final class DynamicClientFactoryTest extends TestCase
                 'example#Call' => ['type' => 'operation']
             ]
         ]);
-        $plugin = new class extends AbstractPlugin {
-            /** @var list<string>|null */
-            public ?array $schemesDuringConfigure = null;
-
-            public function configure(
-                AbstractClientConfig $config
-            ): AbstractClientConfig
-            {
-                $this->schemesDuringConfigure = $config->service
-                    ?->getOperation('Call')
-                    ?->getEffectiveAuthSchemes();
-
-                return $config->withAddedAuthScheme(
-                    new TestAuthSchemeFixture('vendor.auth#plugin')
-                );
-            }
-        };
+        $plugin = new AuthSchemePluginFixture('vendor.auth#plugin');
 
         $client = DynamicClientFactory::create(
             model: $model,

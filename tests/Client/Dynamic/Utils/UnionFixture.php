@@ -33,7 +33,7 @@ final class UnionFixture implements UnionInterface
 
     public function getMemberIndex(): int
     {
-        return $this->schema->getMember($this->tag)?->memberIndex ?? -1;
+        return $this->schema->getMember($this->tag)->memberIndex ?? -1;
     }
 
     public function tag(): string

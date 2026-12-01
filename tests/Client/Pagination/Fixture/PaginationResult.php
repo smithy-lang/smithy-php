@@ -20,7 +20,10 @@ final class PaginationResult implements SerializableStructInterface
     use \Smithy\Core\Shape\WithMemberValueTrait;
     private static ?Schema $schema = null;
 
-    /** @param list<string> $items */
+    /**
+     * @param string|array<array-key, mixed>|null $nextToken
+     * @param list<string> $items
+     */
     public function __construct(
         public readonly string|array|null $nextToken,
         public readonly array $items = []

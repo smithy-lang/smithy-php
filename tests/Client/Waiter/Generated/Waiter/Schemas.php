@@ -11,11 +11,14 @@ namespace Smithy\Tests\Client\Waiter\Generated\Waiter;
 
 use Smithy\Core\Serde\Schema;
 use Smithy\Core\Shape\ShapeType;
+use Smithy\Tests\Client\Waiter\Generated\Waiter\Input\GetThingInput;
+use Smithy\Tests\Client\Waiter\Generated\Waiter\Output\GetThingOutput;
+
 /**
  * Centralized schema registry for all shapes in this service.
  *
- * Contains all Schema objects as public static properties with lazy initialization.
- * Each structure has a dedicated init method that populates its member schemas.
+ * Stores Schema objects as lazy public static properties.
+ * Each structure has a dedicated member initializer.
  */
 final class Schemas
 {
@@ -32,9 +35,9 @@ final class Schemas
             id: 'smithy.waiter#GetThingInput',
             type: ShapeType::Structure,
             members: [
-                new Schema(id: 'smithy.api#String', type: ShapeType::String_, memberName: 'thingId', memberIndex: 0, traits: [null, null, null, null, null, null, null, null, null, null, null, null, null, null, true])
+                new Schema(id: 'smithy.waiter#GetThingInput$thingId', type: ShapeType::String_, memberName: 'thingId', memberIndex: 0, traits: [14 => true])
             ],
-            targetClass: \Smithy\Tests\Client\Waiter\Generated\Waiter\Input\GetThingInput::class
+            targetClass: GetThingInput::class
         );
     }
 
@@ -48,11 +51,22 @@ final class Schemas
             id: 'smithy.waiter#GetThingOutput',
             type: ShapeType::Structure,
             members: [
-                new Schema(id: 'smithy.api#String', type: ShapeType::String_, memberName: 'status', memberIndex: 0),
-                new Schema(id: 'smithy.api#String', type: ShapeType::String_, memberName: 'failureReason', memberIndex: 1)
+                new Schema(id: 'smithy.waiter#GetThingOutput$status', type: ShapeType::String_, memberName: 'status', memberIndex: 0),
+                new Schema(id: 'smithy.waiter#GetThingOutput$failureReason', type: ShapeType::String_, memberName: 'failureReason', memberIndex: 1)
             ],
-            targetClass: \Smithy\Tests\Client\Waiter\Generated\Waiter\Output\GetThingOutput::class
+            targetClass: GetThingOutput::class
         );
     }
 
+}
+
+/**
+ * Shared list and map member schemas for this service, keyed by member ID.
+ *
+ * Held here rather than on Schemas so no generated shape property can collide with it.
+ */
+final class SchemasMembers
+{
+    /** @var array<string, Schema> */
+    public static array $shared = [];
 }
