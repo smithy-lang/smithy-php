@@ -316,6 +316,60 @@ final class CodeGeneratorTest extends TestCase
         );
     }
 
+    public function testUnionVariantDoesNotReplaceAShapeWithTheSameClassName(): void
+    {
+        $model = SmithyModel::fromJson(\json_encode([
+            'smithy' => '2.0',
+            'shapes' => [
+                'smithy.example#PolicyIdentifier' => [
+                    'type' => 'union',
+                    'members' => [
+                        'PolicyType' => [
+                            'target' => 'smithy.example#PolicyIdentifierPolicyType'
+                        ],
+                        'PolicyArn' => ['target' => 'smithy.api#String']
+                    ]
+                ],
+                'smithy.example#PolicyIdentifierPolicyType' => [
+                    'type' => 'enum',
+                    'members' => [
+                        'INLINE' => [
+                            'target' => 'smithy.api#Unit',
+                            'traits' => ['smithy.api#enumValue' => 'INLINE']
+                        ]
+                    ]
+                ]
+            ]
+        ], JSON_THROW_ON_ERROR));
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out',
+            organization: 'flat'
+        );
+
+        $files = (new CodeGenerator($settings, $model))->generate();
+
+        $enumFile = $this->findFile($files, 'PolicyIdentifierPolicyType.php');
+        $this->assertNotNull($enumFile);
+        $this->assertStringContainsString(
+            'final class PolicyIdentifierPolicyType',
+            $enumFile->content
+        );
+        $variantFile = $this->findFile(
+            $files,
+            'PolicyIdentifierPolicyTypeVariant.php'
+        );
+        $this->assertNotNull($variantFile);
+        $this->assertStringContainsString(
+            'final readonly class PolicyIdentifierPolicyTypeVariant extends PolicyIdentifier',
+            $variantFile->content
+        );
+        $this->assertValidPhp($variantFile->content);
+        $this->assertNotNull(
+            $this->findFile($files, 'PolicyIdentifierPolicyArn.php')
+        );
+    }
+
     public function testCategorizedOrganization(): void
     {
         $settings = new CodegenSettings(

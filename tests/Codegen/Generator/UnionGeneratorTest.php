@@ -242,6 +242,77 @@ final class UnionGeneratorTest extends TestCase
         $this->assertSame(\count($paths), \count(\array_unique($paths)));
     }
 
+    public function testVariantClassNamesAvoidOtherShapeClassNames(): void
+    {
+        $model = SmithyModel::fromJson(\json_encode([
+            'smithy' => '2.0',
+            'shapes' => [
+                'smithy.example#Choice' => [
+                    'type' => 'union',
+                    'members' => [
+                        'kind' => ['target' => 'smithy.example#ChoiceKind'],
+                        'shape' => ['target' => 'smithy.api#String'],
+                        'name' => ['target' => 'smithy.api#String']
+                    ]
+                ],
+                'smithy.example#ChoiceKind' => [
+                    'type' => 'enum',
+                    'members' => [
+                        'A' => [
+                            'target' => 'smithy.api#Unit',
+                            'traits' => ['smithy.api#enumValue' => 'A']
+                        ]
+                    ]
+                ],
+                'smithy.example#ChoiceShape' => [
+                    'type' => 'structure',
+                    'members' => []
+                ],
+                'smithy.example#ChoiceShapeVariant' => [
+                    'type' => 'structure',
+                    'members' => []
+                ],
+                'smithy.example#ChoiceName' => ['type' => 'string']
+            ]
+        ], JSON_THROW_ON_ERROR));
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out',
+            organization: 'flat'
+        );
+        $generator = new UnionGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        );
+
+        $files = $generator->generate('smithy.example#Choice');
+        $base = $files[0]->content;
+        $paths = \array_map(
+            static fn(GeneratedFile $file): string => \basename($file->path),
+            $files
+        );
+
+        $this->assertSame(
+            [
+                'Choice.php',
+                'ChoiceKindVariant.php',
+                'ChoiceShapeVariantVariant.php',
+                'ChoiceName.php',
+                'ChoiceUnknown.php'
+            ],
+            $paths
+        );
+        $this->assertStringContainsString(
+            'public static function kind(ChoiceKind $value): self',
+            $base
+        );
+        $this->assertStringContainsString(
+            'return new ChoiceKindVariant($value);',
+            $base
+        );
+    }
+
     public function testSensitiveUnionUsesRedactionTrait(): void
     {
         $model = SmithyModel::fromJson(<<<'JSON'

@@ -46,6 +46,9 @@ final class UnionGenerator
 
     private readonly SensitiveShapeDetector $sensitiveShapeDetector;
 
+    /** @var array<string, true>|null */
+    private ?array $shapeClassNames = null;
+
     /**
      * @internal
      */
@@ -658,6 +661,8 @@ final class UnionGenerator
             $usedMethodNames[\strtolower($methodName)] = true;
         }
 
+        $usedClassNames = $this->shapeClassNames();
+
         $names = [];
         foreach ($this->model->getMembers($shapeId) as $memberName => $_) {
             $factoryName = $this->symbolProvider->toPropertyName($memberName);
@@ -665,13 +670,42 @@ final class UnionGenerator
                 $factoryName .= 'Value';
             }
             $usedMethodNames[\strtolower($factoryName)] = true;
+            $variantClassName = $className . \ucfirst($factoryName);
+            while (isset($usedClassNames[\strtolower($variantClassName)])) {
+                $variantClassName .= 'Variant';
+            }
+            $usedClassNames[\strtolower($variantClassName)] = true;
             $names[$memberName] = [
                 'factory' => $factoryName,
-                'class' => $className . \ucfirst($factoryName)
+                'class' => $variantClassName
             ];
         }
 
         return $names;
+    }
+
+    /**
+     * Return the lowercase short class names of every structure, enum and
+     * union shape in the model, so variant classes get names of their own.
+     *
+     * @return array<string, true>
+     */
+    private function shapeClassNames(): array
+    {
+        if ($this->shapeClassNames !== null) {
+            return $this->shapeClassNames;
+        }
+
+        $names = [];
+        $shapes = $this->model->getStructureShapes()
+            + $this->model->getEnumShapes()
+            + $this->model->getUnionShapes();
+        foreach (\array_keys($shapes) as $shapeId) {
+            $name = $this->symbolProvider->toShortClassName($shapeId);
+            $names[\strtolower($name)] = true;
+        }
+
+        return $this->shapeClassNames = $names;
     }
 
     private function cleanDocumentation(string $text): string
