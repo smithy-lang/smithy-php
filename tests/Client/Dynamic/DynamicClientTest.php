@@ -881,7 +881,9 @@ final class DynamicClientTest extends TestCase
 
         DynamicClient::create(
             model: $this->model(),
-            protocols: $this->invalidProtocols(),
+            protocols: [
+                'example.protocols#invalid' => new RpcV2CborProtocol()
+            ],
             httpClient: $this->httpClient(),
             endpoint: 'https://example.com'
         );
@@ -1228,8 +1230,7 @@ final class DynamicClientTest extends TestCase
         try {
             $client->call('Echo', ['message' => 'hello']);
             self::fail('Expected a modeled document exception.');
-        } catch (\Throwable $error) {
-            self::assertInstanceOf(DocumentException::class, $error);
+        } catch (DocumentException $error) {
             self::assertSame($shapeId, $error->getSchema()->id);
             self::assertSame('modeled failure', $error->getMessage());
             self::assertTrue($error->isClientFault());
@@ -1257,9 +1258,9 @@ final class DynamicClientTest extends TestCase
         try {
             $client->call('Echo', ['message' => 'hello']);
             self::fail('Expected an unmodeled API exception.');
-        } catch (\Throwable $error) {
-            self::assertNotInstanceOf(DocumentException::class, $error);
-            self::assertInstanceOf(ApiException::class, $error);
+        } catch (DocumentException) {
+            self::fail('Expected the generic exception fallback.');
+        } catch (ApiException $error) {
             self::assertSame('unmodeled failure', $error->getMessage());
             self::assertTrue($error->isServerFault());
         }
@@ -1378,16 +1379,6 @@ final class DynamicClientTest extends TestCase
         throw new \InvalidArgumentException(
             'Test CBOR text values must be shorter than 256 bytes.'
         );
-    }
-
-    /**
-     * Provide a protocol map whose value is not a ProtocolInterface.
-     *
-     * @return array<string, mixed>
-     */
-    private function invalidProtocols(): array
-    {
-        return ['example.protocols#invalid' => new \stdClass()];
     }
 
     /**
