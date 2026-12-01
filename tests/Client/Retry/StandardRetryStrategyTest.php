@@ -19,9 +19,13 @@ use Smithy\Client\Retry\{
     TokenAcquisitionFailedException
 };
 use Smithy\Core\Exception\{ApiException, ErrorFault};
-use Smithy\Core\Retry\{RetryInfoInterface, RetrySafety};
+use Smithy\Core\Retry\RetrySafety;
 use Smithy\Http\Client\Exception\NetworkException;
 use Smithy\Http\Message\Request;
+use Smithy\Tests\Client\Retry\Utils\{
+    NonRetryableServerErrorFixture,
+    RetryInfoErrorFixture
+};
 
 #[CoversClass(StandardRetryStrategy::class)]
 #[CoversClass(RetryTokenBucket::class)]
@@ -148,23 +152,7 @@ final class StandardRetryStrategyTest extends TestCase
     public function testRetryInfoOverridesFaultClassification(): void
     {
         $strategy = $this->strategy();
-        $error = new class('x', ErrorFault::Server) extends ApiException
-            implements RetryInfoInterface {
-            public function getRetrySafety(): RetrySafety
-            {
-                return RetrySafety::No;
-            }
-
-            public function isThrottle(): bool
-            {
-                return false;
-            }
-
-            public function getRetryAfter(): ?float
-            {
-                return null;
-            }
-        };
+        $error = new NonRetryableServerErrorFixture('x', ErrorFault::Server);
 
         $this->expectException(TokenAcquisitionFailedException::class);
         $strategy->refresh($strategy->begin('s'), $error);
@@ -391,34 +379,8 @@ final class StandardRetryStrategyTest extends TestCase
         RetrySafety $safety,
         bool $throttle,
         ?float $retryAfter = null
-    ): \RuntimeException&RetryInfoInterface
+    ): RetryInfoErrorFixture
     {
-        return new class($safety, $throttle, $retryAfter)
-            extends \RuntimeException
-            implements RetryInfoInterface {
-            public function __construct(
-                private readonly RetrySafety $safety,
-                private readonly bool $throttle,
-                private readonly ?float $retryAfter
-            )
-            {
-                parent::__construct('info');
-            }
-
-            public function getRetrySafety(): RetrySafety
-            {
-                return $this->safety;
-            }
-
-            public function isThrottle(): bool
-            {
-                return $this->throttle;
-            }
-
-            public function getRetryAfter(): ?float
-            {
-                return $this->retryAfter;
-            }
-        };
+        return new RetryInfoErrorFixture($safety, $throttle, $retryAfter);
     }
 }

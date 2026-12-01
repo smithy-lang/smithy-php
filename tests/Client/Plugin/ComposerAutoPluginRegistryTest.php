@@ -12,13 +12,13 @@ namespace Smithy\Tests\Client\Plugin;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Smithy\Client\Plugin\{
-    AbstractPlugin,
     AutoPluginInterface,
     ComposerAutoPluginRegistry
 };
 use Smithy\Tests\Client\Plugin\Utils\{
     AutoPluginFixture,
     ComposerAutoPluginRegistryFixture,
+    RequiredArgumentAutoPluginFixture,
     SecondaryAutoPluginFixture
 };
 
@@ -115,21 +115,7 @@ final class ComposerAutoPluginRegistryTest extends TestCase
 
     public function testReportsPluginsThatCannotBeConstructed(): void
     {
-        $plugin = new class('required') extends AbstractPlugin implements
-            AutoPluginInterface
-        {
-            public function __construct(
-                public readonly string $required
-            ) {}
-
-            public function configure(
-                \Smithy\Client\AbstractClientConfig $config
-            ): \Smithy\Client\AbstractClientConfig
-            {
-                return $config;
-            }
-        };
-        $class = $plugin::class;
+        $class = RequiredArgumentAutoPluginFixture::class;
         ComposerAutoPluginRegistry::register(
             AutoPluginFixture::class
         );

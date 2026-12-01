@@ -98,6 +98,12 @@ use Smithy\Tests\Client\Fake\{
     RecordingInterceptor,
     TestAuthSchemeFixture
 };
+use Smithy\Tests\Client\Auth\Utils\NullResolverSchemeFixture;
+use Smithy\Tests\Client\Utils\{
+    AttemptObserverFixture,
+    NonApplyingInterceptorFixture,
+    NullExpiryIdentityFixture
+};
 use Smithy\Tests\Http\Client\Curl\Utils\TestStreamFixture;
 use Smithy\Tests\Utils\Http\GenericPsrRequest;
 use Smithy\Tests\Utils\Http\MockHttpClient;
@@ -175,17 +181,7 @@ final class ClientPipelineTest extends TestCase
 
     public function testSkipsInterceptorsThatDoNotApplyToOperation(): void
     {
-        $interceptor = new class extends AbstractInterceptor {
-            public function appliesTo(OperationInterface $operation): bool
-            {
-                return false;
-            }
-
-            public function readBeforeExecution(InputContext $ctx): void
-            {
-                throw new \LogicException('Hook must not run.');
-            }
-        };
+        $interceptor = new NonApplyingInterceptorFixture();
         [$pipeline, $http] = $this->buildPipeline(
             interceptors: [$interceptor]
         );
@@ -898,18 +894,8 @@ final class ClientPipelineTest extends TestCase
 
     public function testAttemptContextTracksEndpointSelectedIdentity(): void
     {
-        $modeledIdentity = new class implements IdentityInterface {
-            public function getExpirationTime(): ?float
-            {
-                return null;
-            }
-        };
-        $endpointIdentity = new class implements IdentityInterface {
-            public function getExpirationTime(): ?float
-            {
-                return null;
-            }
-        };
+        $modeledIdentity = new NullExpiryIdentityFixture();
+        $endpointIdentity = new NullExpiryIdentityFixture();
         $modeledResolver = $this->createMock(
             IdentityResolverInterface::class
         );
@@ -930,17 +916,7 @@ final class ClientPipelineTest extends TestCase
             'smithy.test#endpoint',
             $endpointResolver
         );
-        $observer = new class extends AbstractInterceptor {
-            public ?OutputContext $attempt = null;
-
-            public function readAfterAttempt(
-                OutputContext $ctx,
-                ?\Throwable $error
-            ): void
-            {
-                $this->attempt = $ctx;
-            }
-        };
+        $observer = new AttemptObserverFixture();
         $pipeline = new ClientPipeline(new ClientConfig(
             protocol: new FakeProtocol(),
             transport: new \Smithy\Http\Client\HttpClientTransport(
@@ -973,12 +949,7 @@ final class ClientPipelineTest extends TestCase
             IdentityResolverInterface::class
         );
         $modeledResolver->method('resolveIdentity')->willReturn(
-            IdentityResult::success(new class implements IdentityInterface {
-                public function getExpirationTime(): ?float
-                {
-                    return null;
-                }
-            })
+            IdentityResult::success(new NullExpiryIdentityFixture())
         );
         $endpointResolver = $this->createMock(
             EndpointResolverInterface::class
@@ -986,17 +957,7 @@ final class ClientPipelineTest extends TestCase
         $endpointResolver->method('resolveEndpoint')->willThrowException(
             new \RuntimeException('endpoint failed')
         );
-        $observer = new class extends AbstractInterceptor {
-            public ?OutputContext $attempt = null;
-
-            public function readAfterAttempt(
-                OutputContext $ctx,
-                ?\Throwable $error
-            ): void
-            {
-                $this->attempt ??= $ctx;
-            }
-        };
+        $observer = new AttemptObserverFixture();
         $pipeline = new ClientPipeline(new ClientConfig(
             protocol: new FakeProtocol(),
             transport: new \Smithy\Http\Client\HttpClientTransport(
@@ -1029,29 +990,14 @@ final class ClientPipelineTest extends TestCase
 
     public function testFailedEndpointIdentityDoesNotKeepModeledIdentity(): void
     {
-        $modeledIdentity = new class implements IdentityInterface {
-            public function getExpirationTime(): ?float
-            {
-                return null;
-            }
-        };
+        $modeledIdentity = new NullExpiryIdentityFixture();
         $modeledResolver = $this->createMock(
             IdentityResolverInterface::class
         );
         $modeledResolver->method('resolveIdentity')->willReturn(
             IdentityResult::success($modeledIdentity)
         );
-        $observer = new class extends AbstractInterceptor {
-            public ?OutputContext $attempt = null;
-
-            public function readAfterAttempt(
-                OutputContext $ctx,
-                ?\Throwable $error
-            ): void
-            {
-                $this->attempt ??= $ctx;
-            }
-        };
+        $observer = new AttemptObserverFixture();
         $pipeline = new ClientPipeline(new ClientConfig(
             protocol: new FakeProtocol(),
             transport: new \Smithy\Http\Client\HttpClientTransport(
@@ -1132,37 +1078,9 @@ final class ClientPipelineTest extends TestCase
     public function testNoUsableSchemeFailsWhenEveryResolverIsNull(): void
     {
         $http = (new MockHttpClient())->willReturn('body');
-        $nullResolverScheme = new class implements AuthSchemeInterface {
-            public function getSchemeId(): string
-            {
-                return 'smithy.api#httpBearerAuth';
-            }
-
-            public function getIdentityProperties(array $context): array
-            {
-                return [];
-            }
-
-            public function getIdentityResolver(
-                \Smithy\Auth\IdentityResolversInterface $resolvers
-            ): ?IdentityResolverInterface
-            {
-                return null;
-            }
-
-            public function getSignerProperties(
-                array $context,
-                ?\Smithy\Core\Shape\OperationInterface $operation = null
-            ): array
-            {
-                return [];
-            }
-
-            public function getSigner(): SignerInterface
-            {
-                return \Smithy\Auth\NullSigner::instance();
-            }
-        };
+        $nullResolverScheme = new NullResolverSchemeFixture(
+            'smithy.api#httpBearerAuth'
+        );
         $pipeline = new ClientPipeline(new ClientConfig(
             protocol: new FakeProtocol(),
             transport: new \Smithy\Http\Client\HttpClientTransport(
@@ -1194,37 +1112,9 @@ final class ClientPipelineTest extends TestCase
     {
         $seen = (object) ['selectedScheme' => null];
         $http = (new MockHttpClient())->willReturn('body');
-        $nullResolverScheme = new class implements AuthSchemeInterface {
-            public function getSchemeId(): string
-            {
-                return 'smithy.api#httpBearerAuth';
-            }
-
-            public function getIdentityProperties(array $context): array
-            {
-                return [];
-            }
-
-            public function getIdentityResolver(
-                \Smithy\Auth\IdentityResolversInterface $resolvers
-            ): ?IdentityResolverInterface
-            {
-                return null;
-            }
-
-            public function getSignerProperties(
-                array $context,
-                ?\Smithy\Core\Shape\OperationInterface $operation = null
-            ): array
-            {
-                return [];
-            }
-
-            public function getSigner(): SignerInterface
-            {
-                return \Smithy\Auth\NullSigner::instance();
-            }
-        };
+        $nullResolverScheme = new NullResolverSchemeFixture(
+            'smithy.api#httpBearerAuth'
+        );
         $pipeline = new ClientPipeline(new ClientConfig(
             protocol: new FakeProtocol(),
             transport: new \Smithy\Http\Client\HttpClientTransport(

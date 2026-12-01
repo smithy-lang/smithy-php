@@ -17,10 +17,7 @@ use Psr\Http\Message\{
     RequestInterface,
     ResponseInterface
 };
-use Smithy\Client\{
-    AbstractClientConfig,
-    ClientConfig
-};
+use Smithy\Client\ClientConfig;
 use Smithy\Client\Endpoint\StaticEndpointResolver;
 use Smithy\Client\Interceptor\{
     AbstractInterceptor,
@@ -40,7 +37,6 @@ use Smithy\Core\Transport\{
     TransportRequestInterface,
     TransportResponseInterface
 };
-use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Http\Message\{
     HttpTransportRequest,
@@ -53,6 +49,12 @@ use Smithy\Tests\Client\Fake\{
     FakeProtocol,
     RecordingInterceptor
 };
+use Smithy\Tests\Client\Interceptor\Utils\{
+    ContextFlagInterceptorFixture,
+    DuplicatingCallInterceptorFixture,
+    FlagCheckingProtocolInterceptorFixture,
+    NamedCallWrapperFixture
+};
 use Smithy\Tests\Utils\Http\MockHttpClient;
 
 #[CoversClass(InterceptorChain::class)]
@@ -61,30 +63,8 @@ final class InterceptorChainTest extends TestCase
     public function testModifyBeforeCallThreadsConfiguration(): void
     {
         $alternate = new FakeProtocol(requestPrefix: 'alternate:');
-        $first = new class extends AbstractInterceptor {
-            public function modifyBeforeCall(
-                CallContext $ctx
-            ): AbstractClientConfig
-            {
-                return $ctx->config->withContext('first', true);
-            }
-        };
-        $second = new class($alternate) extends AbstractInterceptor {
-            public function __construct(
-                private readonly FakeProtocol $protocol
-            ) {}
-
-            public function modifyBeforeCall(
-                CallContext $ctx
-            ): AbstractClientConfig
-            {
-                \PHPUnit\Framework\Assert::assertTrue(
-                    $ctx->config->context['first']
-                );
-
-                return $ctx->config->withProtocol($this->protocol);
-            }
-        };
+        $first = new ContextFlagInterceptorFixture();
+        $second = new FlagCheckingProtocolInterceptorFixture($alternate);
         $config = $this->inputContext()->config;
 
         $result = (new InterceptorChain($first, $second))
@@ -134,22 +114,7 @@ final class InterceptorChainTest extends TestCase
     {
         /** @var \ArrayObject<int, string> $calls */
         $calls = new \ArrayObject();
-        $duplicator = new class extends AbstractInterceptor {
-            public function interceptCalls(): bool
-            {
-                return true;
-            }
-
-            public function interceptCall(
-                InputContext $ctx,
-                callable $next
-            ): SerializableStructInterface
-            {
-                $next($ctx);
-
-                return $next($ctx);
-            }
-        };
+        $duplicator = new DuplicatingCallInterceptorFixture();
         $inner = $this->callWrapper('inner', $calls);
         $terminal = function (InputContext $ctx) use ($calls) {
             $calls[] = 'call';
@@ -868,36 +833,9 @@ final class InterceptorChainTest extends TestCase
     private function callWrapper(
         string $name,
         \ArrayObject $calls
-    ): AbstractInterceptor
+    ): NamedCallWrapperFixture
     {
-        return new class($name, $calls) extends AbstractInterceptor {
-            /**
-             * @param \ArrayObject<int, string> $calls
-             */
-            public function __construct(
-                private readonly string $name,
-                private readonly \ArrayObject $calls
-            ) {}
-
-            public function interceptCalls(): bool
-            {
-                return true;
-            }
-
-            public function interceptCall(
-                InputContext $ctx,
-                callable $next
-            ): SerializableStructInterface
-            {
-                $this->calls[] = "{$this->name}-before";
-
-                try {
-                    return $next($ctx);
-                } finally {
-                    $this->calls[] = "{$this->name}-after";
-                }
-            }
-        };
+        return new NamedCallWrapperFixture($name, $calls);
     }
 
     private function requestContext(

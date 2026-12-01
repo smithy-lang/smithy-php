@@ -12,17 +12,12 @@ namespace Smithy\Tests\Client\Protocol;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Smithy\Client\Protocol\ProtocolResolver;
-use Smithy\Core\Serde\Schema;
-use Smithy\Core\Shape\{
-    OperationInterface,
-    ServiceInterface,
-    ShapeType
-};
 use Smithy\Protocol\RpcV2\{
     RpcV2CborProtocol,
     RpcV2JsonProtocol
 };
 use Smithy\Tests\Client\Dynamic\Utils\IdentifiedProtocolFixture;
+use Smithy\Tests\Client\Protocol\Utils\ProtocolServiceFixture;
 
 #[CoversClass(ProtocolResolver::class)]
 final class ProtocolResolverTest extends TestCase
@@ -239,45 +234,5 @@ final class ProtocolResolverTest extends TestCase
             $replacement,
             $resolver->getProtocols()[$first->getId()]
         );
-    }
-}
-
-final readonly class ProtocolServiceFixture implements ServiceInterface
-{
-    /** @param array<string, mixed> $traits */
-    public function __construct(private array $traits) {}
-
-    public function getName(): string
-    {
-        return 'Service';
-    }
-
-    public function getId(): string
-    {
-        return 'example#Service';
-    }
-
-    public function getVersion(): string
-    {
-        return '1';
-    }
-
-    public function getSchema(): Schema
-    {
-        return new Schema(
-            id: $this->getId(),
-            type: ShapeType::Service,
-            traitsById: $this->traits
-        );
-    }
-
-    public function getOperations(): array
-    {
-        return [];
-    }
-
-    public function getOperation(string $name): ?OperationInterface
-    {
-        return null;
     }
 }
