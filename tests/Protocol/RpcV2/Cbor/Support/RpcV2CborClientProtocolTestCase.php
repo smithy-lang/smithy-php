@@ -24,7 +24,6 @@ use Smithy\Core\Shape\Document\{
     IntegerDocument,
     ListDocument,
     MapDocument,
-    NullDocument,
     StringDocument
 };
 use Smithy\Core\Shape\{
@@ -45,6 +44,9 @@ abstract class RpcV2CborClientProtocolTestCase extends TestCase
     protected const MODEL_PATH = __DIR__
         . '/../../../../../tools/codegen-output/models/rpcv2-cbor.json';
 
+    /**
+     * @param array<string, mixed> $test
+     */
     #[DataProvider('requestCases')]
     final public function testRequestSerialization(
         string $operationId,
@@ -71,7 +73,7 @@ abstract class RpcV2CborClientProtocolTestCase extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string, array}>
+     * @return iterable<string, array{string, array<string, mixed>}>
      */
     final public static function requestCases(): iterable
     {
@@ -83,6 +85,10 @@ abstract class RpcV2CborClientProtocolTestCase extends TestCase
         }
     }
 
+    /**
+     * @param array<string, mixed> $test
+     * @param array<string, mixed> $inputParams
+     */
     #[DataProvider('responseCases')]
     final public function testResponseDeserialization(
         string $operationId,
@@ -122,7 +128,7 @@ abstract class RpcV2CborClientProtocolTestCase extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string, array, array}>
+     * @return iterable<string, array{string, array<string, mixed>, array<string, mixed>}>
      */
     final public static function responseCases(): iterable
     {
@@ -146,6 +152,10 @@ abstract class RpcV2CborClientProtocolTestCase extends TestCase
         }
     }
 
+    /**
+     * @param array<string, mixed> $test
+     * @param array<string, mixed> $inputParams
+     */
     #[DataProvider('errorResponseCases')]
     final public function testErrorResponseDeserialization(
         string $operationId,
@@ -194,7 +204,7 @@ abstract class RpcV2CborClientProtocolTestCase extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string, array, array}>
+     * @return iterable<string, array{string, array<string, mixed>, array<string, mixed>}>
      */
     final public static function errorResponseCases(): iterable
     {
@@ -224,6 +234,9 @@ abstract class RpcV2CborClientProtocolTestCase extends TestCase
         string $operationId
     ): OperationInterface;
 
+    /**
+     * @param array<string, mixed> $params
+     */
     abstract protected function createInput(
         OperationInterface $operation,
         array $params
@@ -245,6 +258,9 @@ abstract class RpcV2CborClientProtocolTestCase extends TestCase
         );
     }
 
+    /**
+     * @param array<string, mixed> $test
+     */
     private function assertRequestMatches(
         RequestInterface $request,
         array $test
@@ -354,7 +370,6 @@ abstract class RpcV2CborClientProtocolTestCase extends TestCase
             $document instanceof BooleanDocument => $document->value,
             $document instanceof IntegerDocument => $document->value,
             $document instanceof FloatDocument => $document->value,
-            $document instanceof NullDocument => null,
             default => $document
         };
     }
@@ -396,6 +411,9 @@ abstract class RpcV2CborClientProtocolTestCase extends TestCase
         return $client->executeOperation($operation, $input);
     }
 
+    /**
+     * @param array<string, string|list<string>> $headers
+     */
     private static function response(
         int $status,
         array $headers,
@@ -422,6 +440,9 @@ abstract class RpcV2CborClientProtocolTestCase extends TestCase
         return $loader ??= new ProtocolTestLoader(self::MODEL_PATH);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private static function defaultInputParams(
         ProtocolTestLoader $loader,
         string $operationId
@@ -434,8 +455,17 @@ abstract class RpcV2CborClientProtocolTestCase extends TestCase
 
     private static function decodeBody(?string $body): ?string
     {
-        return $body === null || $body === ''
-            ? $body
-            : \base64_decode($body, true);
+        if ($body === null || $body === '') {
+            return $body;
+        }
+
+        $decoded = \base64_decode($body, true);
+        if ($decoded === false) {
+            throw new \UnexpectedValueException(
+                'Protocol test body is not valid base64.'
+            );
+        }
+
+        return $decoded;
     }
 }

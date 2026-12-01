@@ -41,10 +41,13 @@ final class AwsDocumentExceptionTest extends TestCase
             ErrorFault::Client
         );
 
+        $detail = $schema->getMember('detail');
+        $this->assertNotNull($detail);
+
         $this->assertSame($schema, $error->getSchema());
         $this->assertSame(
             'modeled detail',
-            $error->getMemberValue($schema->getMember('detail'))
+            $error->getMemberValue($detail)
         );
         $this->assertSame('wire message', $error->getMessage());
         $this->assertTrue($error->isClientFault());
@@ -97,13 +100,13 @@ final class AwsDocumentExceptionTest extends TestCase
         $error->setExtendedRequestId('host-id');
         $error->setRetryAfter(2.5);
 
-        $copy = $error->withMemberValue($schema->getMember('detail'), 'new');
+        $detail = $schema->getMember('detail');
+        $this->assertNotNull($detail);
+
+        $copy = $error->withMemberValue($detail, 'new');
 
         $this->assertNotSame($error, $copy);
-        $this->assertSame(
-            'new',
-            $copy->getMemberValue($schema->getMember('detail'))
-        );
+        $this->assertSame('new', $copy->getMemberValue($detail));
         $this->assertSame('NoSuchKey', $copy->getAwsErrorCode());
         $this->assertSame('req-3', $copy->getAwsRequestId());
         $this->assertSame(404, $copy->getHttpStatusCode());

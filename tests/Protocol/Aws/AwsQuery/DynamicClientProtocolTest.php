@@ -14,7 +14,6 @@ use Smithy\Client\Auth\StaticAuthSchemeResolver;
 use Smithy\Client\ClientInterface;
 use Smithy\Client\Dynamic\{
     DynamicClient,
-    DynamicClientRuntime,
     DynamicOperation
 };
 use Smithy\Client\Plugin\{
@@ -37,6 +36,7 @@ use Smithy\Core\Shape\{
 };
 use Smithy\Protocol\Aws\AwsQueryProtocol;
 use Smithy\Tests\Protocol\Aws\AwsQuery\Support\AwsQueryClientProtocolTestCase;
+use Smithy\Tests\Protocol\Aws\AwsQuery\Utils\AwsQueryDynamicClient;
 use Smithy\Tests\Utils\Http\MockHttpClient;
 
 /**
@@ -243,22 +243,5 @@ final class DynamicClientProtocolTest extends AwsQueryClientProtocolTestCase
         return $separator === false
             ? $shapeId
             : \substr($shapeId, $separator + 1);
-    }
-}
-
-/**
- * Register AWS Query's custom error discriminator for the generic client.
- */
-final class AwsQueryDynamicClient extends DynamicClient
-{
-    protected static function getDefaultRuntime(): DynamicClientRuntime
-    {
-        return parent::getDefaultRuntime()->merge(
-            new DynamicClientRuntime(
-                errorDiscriminatorTraits: [
-                    'aws.protocols#awsQueryError' => 'code'
-                ]
-            )
-        );
     }
 }

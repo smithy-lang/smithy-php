@@ -40,7 +40,7 @@ final class RpcV2CborOperationFixture implements OperationInterface
         return 'smithy.example#GetThing';
     }
 
-    public function getServiceId(): ?string
+    public function getServiceId(): string
     {
         return 'smithy.example#ExampleService';
     }

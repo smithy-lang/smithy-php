@@ -227,10 +227,9 @@ final class RpcV2CborProtocolTest extends TestCase
             ))
         );
 
-        self::assertSame(
-            'ok',
-            $output->getMemberValue($outputSchema->getMember('message'))
-        );
+        $messageMember = $outputSchema->getMember('message');
+        self::assertNotNull($messageMember);
+        self::assertSame('ok', $output->getMemberValue($messageMember));
     }
 
     public function testContentLengthZeroDoesNotReadSuccessBody(): void
@@ -277,10 +276,9 @@ final class RpcV2CborProtocolTest extends TestCase
             ))
         );
 
-        self::assertSame(
-            'ok',
-            $output->getMemberValue($outputSchema->getMember('message'))
-        );
+        $messageMember = $outputSchema->getMember('message');
+        self::assertNotNull($messageMember);
+        self::assertSame('ok', $output->getMemberValue($messageMember));
     }
 
     public function testRejectsSuccessResponseWithWrongProtocolHeader(): void
@@ -435,6 +433,7 @@ final class RpcV2CborProtocolTest extends TestCase
 
     /**
      * @param array<string, Schema> $errorSchemas
+     * @param class-string<ApiException> $serviceExceptionClass
      */
     private static function operation(
         Schema $inputSchema,

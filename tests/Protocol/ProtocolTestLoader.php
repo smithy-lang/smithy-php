@@ -14,6 +14,7 @@ namespace Smithy\Tests\Protocol;
  */
 final class ProtocolTestLoader
 {
+    /** @var array<string, mixed> */
     private array $model;
 
     public function __construct(string $modelPath)
@@ -128,6 +129,9 @@ final class ProtocolTestLoader
         ));
     }
 
+    /**
+     * @param array<string, mixed> $test
+     */
     private function appliesToClient(array $test): bool
     {
         $appliesTo = $test['appliesTo'] ?? null;

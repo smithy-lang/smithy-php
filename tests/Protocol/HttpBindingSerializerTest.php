@@ -103,7 +103,7 @@ final class HttpBindingSerializerTest extends TestCase
         $serializer = new HttpBindingSerializer(new JsonCodec(), $bindingInfo);
 
         $serializer->serializeString(
-            $schema->getMemberByIndex(0),
+            $schema->getMembersByIndex()[0],
             'payload body',
             0
         );
@@ -121,7 +121,7 @@ final class HttpBindingSerializerTest extends TestCase
         $serializer = new HttpBindingSerializer(new JsonCodec(), $bindingInfo);
 
         $serializer->serializeBlob(
-            $schema->getMemberByIndex(0),
+            $schema->getMembersByIndex()[0],
             new StringRequestStream('streamed body'),
             0
         );
@@ -334,7 +334,7 @@ final class HttpBindingSerializerTest extends TestCase
         );
 
         $serializer->serializeString(
-            $schema->getMemberByIndex(0),
+            $schema->getMembersByIndex()[0],
             "value\r\nX-Injected: yes",
             0
         );
@@ -354,7 +354,7 @@ final class HttpBindingSerializerTest extends TestCase
         );
 
         $serializer->serializeList(
-            $schema->getMemberByIndex(0),
+            $schema->getMembersByIndex()[0],
             ["open\r\nX-Injected: yes"],
             0
         );
@@ -374,7 +374,7 @@ final class HttpBindingSerializerTest extends TestCase
         );
 
         $serializer->serializeMap(
-            $schema->getMemberByIndex(3),
+            $schema->getMembersByIndex()[3],
             ['owner' => "value\r\nX-Injected: yes"],
             3
         );
@@ -394,7 +394,7 @@ final class HttpBindingSerializerTest extends TestCase
         );
 
         $serializer->serializeMap(
-            $schema->getMemberByIndex(3),
+            $schema->getMembersByIndex()[3],
             ["owner\r\nX-Injected" => 'yes'],
             3
         );
@@ -431,7 +431,7 @@ final class HttpBindingSerializerTest extends TestCase
         $serializer = new HttpBindingSerializer(new JsonCodec(), $bindingInfo);
 
         $serializer->serializeString(
-            $schema->getMemberByIndex(0),
+            $schema->getMembersByIndex()[0],
             'payload body',
             0
         );
@@ -450,7 +450,7 @@ final class HttpBindingSerializerTest extends TestCase
         $payload = new HttpBindingPayloadShapeFixture('nested');
 
         $serializer->serializeStruct(
-            $schema->getMemberByIndex(0),
+            $schema->getMembersByIndex()[0],
             $payload,
             0
         );
@@ -509,7 +509,7 @@ final class HttpBindingSerializerTest extends TestCase
         );
 
         $serializer->serializeTimestamp(
-            $schema->getMemberByIndex(0),
+            $schema->getMembersByIndex()[0],
             100.0,
             0
         );

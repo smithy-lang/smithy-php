@@ -78,6 +78,8 @@ final class HttpBindingOperationFixture implements OperationInterface
 
     /**
      * Get the operation input class.
+     *
+     * @return class-string<HttpBindingInputShapeFixture>
      */
     public function getInputClass(): string
     {
@@ -86,6 +88,8 @@ final class HttpBindingOperationFixture implements OperationInterface
 
     /**
      * Get the operation output class.
+     *
+     * @return class-string<HttpBindingOutputShapeFixture>
      */
     public function getOutputClass(): string
     {
@@ -94,6 +98,8 @@ final class HttpBindingOperationFixture implements OperationInterface
 
     /**
      * Get the modeled operation error classes.
+     *
+     * @return array<string, class-string>
      */
     public function getErrors(): array
     {

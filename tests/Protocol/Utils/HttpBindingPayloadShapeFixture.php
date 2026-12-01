@@ -34,9 +34,7 @@ final class HttpBindingPayloadShapeFixture implements SerializableStructInterfac
     }
 
     /**
-     * Serialize the shape to the desired wire format.
-     *
-     * @return void
+     * Get the shape schema.
      */
     public function getSchema(): Schema
     {
@@ -57,7 +55,7 @@ final class HttpBindingPayloadShapeFixture implements SerializableStructInterfac
     {
         if ($this->value !== null) {
             $serializer->serializeString(
-                self::schema()->getMemberByIndex(0),
+                self::schema()->getMembersByIndex()[0],
                 $this->value,
                 0
             );
