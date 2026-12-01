@@ -46,8 +46,8 @@ final class UnionGenerator
 
     private readonly SensitiveShapeDetector $sensitiveShapeDetector;
 
-    /** @var array<string, true>|null */
-    private ?array $shapeClassNames = null;
+    /** @var array<string, array<string, array{factory: string, class: string}>>|null */
+    private ?array $variantNames = null;
 
     /**
      * @internal
@@ -655,13 +655,61 @@ final class UnionGenerator
     /** @return array<string, array{factory: string, class: string}> */
     private function allocateVariantNames(string $shapeId): array
     {
+        return $this->allVariantNames()[$shapeId] ?? [];
+    }
+
+    /**
+     * Name the variants of every union in the model once, in sorted shape
+     * ID order, so each variant class name is unique across the model and
+     * the same whichever union is generated first.
+     *
+     * A variant class name avoids every structure, enum and union class
+     * name, every union's `Unknown` variant, and every variant named
+     * before it. On a clash it gains a `Variant` suffix.
+     *
+     * @return array<string, array<string, array{factory: string, class: string}>>
+     */
+    private function allVariantNames(): array
+    {
+        if ($this->variantNames !== null) {
+            return $this->variantNames;
+        }
+
+        $unionIds = \array_keys($this->model->getUnionShapes());
+        \sort($unionIds);
+
+        $usedClassNames = $this->shapeClassNames();
+        foreach ($unionIds as $unionId) {
+            $name = $this->symbolProvider->toShortClassName($unionId) . 'Unknown';
+            $usedClassNames[\strtolower($name)] = true;
+        }
+
+        $variantNames = [];
+        foreach ($unionIds as $unionId) {
+            $variantNames[$unionId] = $this->allocateUnionVariantNames(
+                $unionId,
+                $usedClassNames
+            );
+        }
+
+        return $this->variantNames = $variantNames;
+    }
+
+    /**
+     * @param array<string, true> $usedClassNames Lowercase class names
+     *     already taken. Each allocated variant class name is added.
+     * @return array<string, array{factory: string, class: string}>
+     */
+    private function allocateUnionVariantNames(
+        string $shapeId,
+        array &$usedClassNames
+    ): array
+    {
         $className = $this->symbolProvider->toShortClassName($shapeId);
         $usedMethodNames = [];
         foreach (self::RESERVED_FACTORY_METHODS as $methodName) {
             $usedMethodNames[\strtolower($methodName)] = true;
         }
-
-        $usedClassNames = $this->shapeClassNames();
 
         $names = [];
         foreach ($this->model->getMembers($shapeId) as $memberName => $_) {
@@ -686,16 +734,12 @@ final class UnionGenerator
 
     /**
      * Return the lowercase short class names of every structure, enum and
-     * union shape in the model, so variant classes get names of their own.
+     * union shape in the model.
      *
      * @return array<string, true>
      */
     private function shapeClassNames(): array
     {
-        if ($this->shapeClassNames !== null) {
-            return $this->shapeClassNames;
-        }
-
         $names = [];
         $shapes = $this->model->getStructureShapes()
             + $this->model->getEnumShapes()
@@ -705,7 +749,7 @@ final class UnionGenerator
             $names[\strtolower($name)] = true;
         }
 
-        return $this->shapeClassNames = $names;
+        return $names;
     }
 
     private function cleanDocumentation(string $text): string

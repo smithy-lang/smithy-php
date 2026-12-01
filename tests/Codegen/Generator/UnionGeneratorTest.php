@@ -313,6 +313,61 @@ final class UnionGeneratorTest extends TestCase
         );
     }
 
+    public function testVariantClassNamesAvoidOtherUnionsVariantsInAnyOrder(): void
+    {
+        $model = SmithyModel::fromJson(\json_encode([
+            'smithy' => '2.0',
+            'shapes' => [
+                'smithy.example#AB' => [
+                    'type' => 'union',
+                    'members' => ['C' => ['target' => 'smithy.api#String']]
+                ],
+                'smithy.example#A' => [
+                    'type' => 'union',
+                    'members' => [
+                        'BC' => ['target' => 'smithy.api#String'],
+                        'BUnknown' => ['target' => 'smithy.api#String']
+                    ]
+                ]
+            ]
+        ], JSON_THROW_ON_ERROR));
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out',
+            organization: 'flat'
+        );
+        $expected = [
+            'smithy.example#A' => [
+                'A.php',
+                'ABC.php',
+                'ABUnknownVariant.php',
+                'AUnknown.php'
+            ],
+            'smithy.example#AB' => ['AB.php', 'ABCVariant.php', 'ABUnknown.php']
+        ];
+
+        foreach ([
+            ['smithy.example#A', 'smithy.example#AB'],
+            ['smithy.example#AB', 'smithy.example#A']
+        ] as $order) {
+            $generator = new UnionGenerator(
+                $model,
+                new PhpSymbolProvider($model, $settings),
+                $settings
+            );
+            $actual = [];
+            foreach ($order as $shapeId) {
+                $actual[$shapeId] = \array_map(
+                    static fn(GeneratedFile $file): string => \basename($file->path),
+                    $generator->generate($shapeId)
+                );
+            }
+            \ksort($actual);
+
+            $this->assertSame($expected, $actual);
+        }
+    }
+
     public function testSensitiveUnionUsesRedactionTrait(): void
     {
         $model = SmithyModel::fromJson(<<<'JSON'
