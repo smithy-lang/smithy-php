@@ -59,6 +59,9 @@
             "Smithy\\ProtocolTests\\RpcV2Json\\": "codegen-output/rpcv2-json/src/",
             "Smithy\\ProtocolTests\\RestJson\\": "codegen-output/rest-json/src/",
             "Smithy\\ProtocolTests\\RestXml\\": "codegen-output/rest-xml/src/",
+            "Smithy\\Benchmarks\\Serde\\Support\\": "benchmarks/serde/support/",
+            "Smithy\\Tools\\CodegenOutput\\": "tools/codegen-output/",
+            "Smithy\\Tools\\PackageManifests\\": "tools/package-manifests/",
             "Smithy\\Tests\\": "tests/"
         }
     },

@@ -15,11 +15,19 @@ use Smithy\Codegen\CodeGenerator;
 use Smithy\Codegen\CodegenContext;
 use Smithy\Codegen\CodegenSettings;
 use Smithy\Codegen\Generator\GeneratedFile;
-use Smithy\Codegen\Integration\AbstractCodegenIntegration;
 use Smithy\Codegen\Model\SmithyModel;
-use Smithy\Codegen\PhpSymbolProviderInterface;
-use Smithy\Codegen\PhpType;
+use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\Utils\ArrayShapeSerializer;
+use Smithy\Tests\Codegen\Integration\Utils\{
+    CollidingIntegration,
+    LifecycleIntegration,
+    NamespaceChangingIntegration,
+    NormalizedCollidingIntegration,
+    PosixDistinctPathIntegration,
+    PropertyNameIntegration,
+    SchemaAccessorCollisionIntegration,
+    UnitNameIntegration
+};
 
 #[CoversClass(CodeGenerator::class)]
 #[CoversClass(CodegenContext::class)]
@@ -259,13 +267,19 @@ final class CodegenIntegrationTest extends TestCase
             eval($this->evalSource($filesByName[$fileName]->content));
         }
 
-        $className = $namespace . '\\Human';
+        $className = self::generatedClass($namespace, 'Human');
+        self::assertTrue(\is_a(
+            $className,
+            SerializableStructInterface::class,
+            true
+        ));
         $human = ArrayShapeSerializer::fromArray(
             $className,
             ['name' => 'Sam']
         );
 
-        $this->assertSame('Sam', $human->integratedName);
+        $this->assertSame('Sam', \get_object_vars($human)['integratedName']);
+        $this->assertInstanceOf(\ArrayAccess::class, $human);
         $this->assertTrue(isset($human['name']));
         $this->assertSame('Sam', $human['name']);
     }
@@ -305,7 +319,7 @@ final class CodegenIntegrationTest extends TestCase
         eval($this->evalSource($filesByName['EmptyShape.php']->content));
         eval($this->evalSource($filesByName['PingOperation.php']->content));
 
-        $unitClass = $namespace . '\\EmptyShape';
+        $unitClass = self::generatedClass($namespace, 'EmptyShape');
         $operationClass = $namespace . '\\PingOperation';
         $operation = $operationClass::instance();
 
@@ -388,10 +402,30 @@ final class CodegenIntegrationTest extends TestCase
         eval($this->evalSource($filesByName['Schemas.php']->content));
         eval($this->evalSource($filesByName['BadRequestException.php']->content));
 
-        $className = $namespace . '\\BadRequestException';
+        $className = self::generatedClass($namespace, 'BadRequestException');
         $error = new $className(errorMessage: 'Invalid request');
 
+        $this->assertInstanceOf(\Throwable::class, $error);
         $this->assertSame('Invalid request', $error->getMessage());
+    }
+
+    /**
+     * Name a class that an earlier eval() declared.
+     *
+     * @return class-string
+     */
+    /**
+     * @return class-string
+     */
+    private static function generatedClass(
+        string $namespace,
+        string $name
+    ): string
+    {
+        $class = $namespace . '\\' . $name;
+        self::assertTrue(\class_exists($class));
+
+        return $class;
     }
 
     private function evalSource(string $source): string
@@ -402,335 +436,5 @@ final class CodegenIntegrationTest extends TestCase
             '',
             $source
         );
-    }
-}
-
-final class LifecycleIntegration extends AbstractCodegenIntegration
-{
-    public function preprocessModel(
-        SmithyModel $model,
-        CodegenSettings $settings
-    ): SmithyModel
-    {
-        $data = $model->toArray();
-        $data['shapes']['smithy.example#Human']['traits'][
-            'smithy.api#documentation'
-        ] = 'Integration documentation';
-
-        return SmithyModel::fromArray($data);
-    }
-
-    public function customizeSettings(
-        CodegenSettings $settings,
-        SmithyModel $model
-    ): CodegenSettings
-    {
-        return $settings->copyWith([
-            'namespace' => 'Smithy\\Integrated'
-        ]);
-    }
-
-    public function decorateSymbolProvider(
-        PhpSymbolProviderInterface $symbolProvider,
-        SmithyModel $model,
-        CodegenSettings $settings
-    ): PhpSymbolProviderInterface
-    {
-        return new PropertyNameSymbolProvider($symbolProvider);
-    }
-
-    public function generateAdditionalFiles(CodegenContext $context): iterable
-    {
-        yield new GeneratedFile(
-            $context->settings->outputDir
-                . DIRECTORY_SEPARATOR
-                . 'IntegrationMetadata.php',
-            "<?php\n// built-in files: "
-                . \count($context->generatedFiles)
-                . "\n"
-        );
-    }
-}
-
-final class CollidingIntegration extends AbstractCodegenIntegration
-{
-    public function generateAdditionalFiles(CodegenContext $context): iterable
-    {
-        yield new GeneratedFile(
-            $context->settings->outputDir
-                . DIRECTORY_SEPARATOR
-                . 'Human.php',
-            "<?php\n"
-        );
-    }
-}
-
-final class NormalizedCollidingIntegration extends AbstractCodegenIntegration
-{
-    public function generateAdditionalFiles(CodegenContext $context): iterable
-    {
-        yield new GeneratedFile(
-            $context->settings->outputDir
-                . DIRECTORY_SEPARATOR
-                . '.'
-                . DIRECTORY_SEPARATOR
-                . 'Human.php',
-            "<?php\n"
-        );
-    }
-}
-
-final class PosixDistinctPathIntegration extends AbstractCodegenIntegration
-{
-    public function generateAdditionalFiles(CodegenContext $context): iterable
-    {
-        yield new GeneratedFile(
-            $context->settings->outputDir
-                . DIRECTORY_SEPARATOR
-                . 'meta\\index.php',
-            "<?php\n"
-        );
-        yield new GeneratedFile(
-            $context->settings->outputDir
-                . DIRECTORY_SEPARATOR
-                . 'meta'
-                . DIRECTORY_SEPARATOR
-                . 'index.php',
-            "<?php\n"
-        );
-    }
-}
-
-final class NamespaceChangingIntegration extends AbstractCodegenIntegration
-{
-    public function decorateSymbolProvider(
-        PhpSymbolProviderInterface $symbolProvider,
-        SmithyModel $model,
-        CodegenSettings $settings
-    ): PhpSymbolProviderInterface
-    {
-        return new NamespaceChangingSymbolProvider($symbolProvider);
-    }
-}
-
-final class SchemaAccessorCollisionIntegration extends
-    AbstractCodegenIntegration
-{
-    public function decorateSymbolProvider(
-        PhpSymbolProviderInterface $symbolProvider,
-        SmithyModel $model,
-        CodegenSettings $settings
-    ): PhpSymbolProviderInterface
-    {
-        return new SchemaAccessorCollisionSymbolProvider($symbolProvider);
-    }
-}
-
-final class PropertyNameIntegration extends AbstractCodegenIntegration
-{
-    public function decorateSymbolProvider(
-        PhpSymbolProviderInterface $symbolProvider,
-        SmithyModel $model,
-        CodegenSettings $settings
-    ): PhpSymbolProviderInterface
-    {
-        return new PropertyNameSymbolProvider($symbolProvider);
-    }
-}
-
-final class UnitNameIntegration extends AbstractCodegenIntegration
-{
-    public function decorateSymbolProvider(
-        PhpSymbolProviderInterface $symbolProvider,
-        SmithyModel $model,
-        CodegenSettings $settings
-    ): PhpSymbolProviderInterface
-    {
-        return new UnitNameSymbolProvider($symbolProvider);
-    }
-}
-
-final readonly class PropertyNameSymbolProvider implements
-    PhpSymbolProviderInterface
-{
-    public function __construct(
-        private PhpSymbolProviderInterface $delegate
-    ) {}
-
-    public function toPhpType(string $shapeId): PhpType
-    {
-        return $this->delegate->toPhpType($shapeId);
-    }
-
-    public function toMemberType(
-        string $parentShapeId,
-        string $memberName
-    ): PhpType
-    {
-        return $this->delegate->toMemberType($parentShapeId, $memberName);
-    }
-
-    public function toPropertyName(string $memberName): string
-    {
-        return match ($memberName) {
-            'name' => 'integratedName',
-            'Message' => 'errorMessage',
-            default => $this->delegate->toPropertyName($memberName)
-        };
-    }
-
-    public function toClassName(string $shapeId): string
-    {
-        return $this->delegate->toClassName($shapeId);
-    }
-
-    public function toShortClassName(string $shapeId): string
-    {
-        return $this->delegate->toShortClassName($shapeId);
-    }
-}
-
-final readonly class UnitNameSymbolProvider implements
-    PhpSymbolProviderInterface
-{
-    public function __construct(
-        private PhpSymbolProviderInterface $delegate
-    ) {}
-
-    public function toPhpType(string $shapeId): PhpType
-    {
-        return $shapeId === 'smithy.api#Unit'
-            ? new PhpType(
-                typeHint: 'EmptyShape',
-                fqcn: $this->toClassName($shapeId)
-            )
-            : $this->delegate->toPhpType($shapeId);
-    }
-
-    public function toMemberType(
-        string $parentShapeId,
-        string $memberName
-    ): PhpType
-    {
-        return $this->delegate->toMemberType($parentShapeId, $memberName);
-    }
-
-    public function toPropertyName(string $memberName): string
-    {
-        return $this->delegate->toPropertyName($memberName);
-    }
-
-    public function toClassName(string $shapeId): string
-    {
-        if ($shapeId !== 'smithy.api#Unit') {
-            return $this->delegate->toClassName($shapeId);
-        }
-
-        return (string) \preg_replace(
-            '/\\\\Unit$/',
-            '\\\\EmptyShape',
-            $this->delegate->toClassName($shapeId)
-        );
-    }
-
-    public function toShortClassName(string $shapeId): string
-    {
-        return $shapeId === 'smithy.api#Unit'
-            ? 'EmptyShape'
-            : $this->delegate->toShortClassName($shapeId);
-    }
-}
-
-final readonly class SchemaAccessorCollisionSymbolProvider implements
-    PhpSymbolProviderInterface
-{
-    private const SHAPE_IDS = [
-        'smithy.example#GetRecordInput' => true,
-        'smithy.example#GetRecordOutput' => true
-    ];
-
-    public function __construct(
-        private PhpSymbolProviderInterface $delegate
-    ) {}
-
-    public function toPhpType(string $shapeId): PhpType
-    {
-        return isset(self::SHAPE_IDS[$shapeId])
-            ? new PhpType(
-                typeHint: 'Record',
-                fqcn: $this->toClassName($shapeId)
-            )
-            : $this->delegate->toPhpType($shapeId);
-    }
-
-    public function toMemberType(
-        string $parentShapeId,
-        string $memberName
-    ): PhpType
-    {
-        return $this->delegate->toMemberType($parentShapeId, $memberName);
-    }
-
-    public function toPropertyName(string $memberName): string
-    {
-        return $this->delegate->toPropertyName($memberName);
-    }
-
-    public function toClassName(string $shapeId): string
-    {
-        if (!isset(self::SHAPE_IDS[$shapeId])) {
-            return $this->delegate->toClassName($shapeId);
-        }
-
-        return (string) \preg_replace(
-            '/\\\\GetRecord(?:Input|Output)$/',
-            '\\\\Record',
-            $this->delegate->toClassName($shapeId)
-        );
-    }
-
-    public function toShortClassName(string $shapeId): string
-    {
-        return isset(self::SHAPE_IDS[$shapeId])
-            ? 'Record'
-            : $this->delegate->toShortClassName($shapeId);
-    }
-}
-
-final readonly class NamespaceChangingSymbolProvider implements
-    PhpSymbolProviderInterface
-{
-    public function __construct(
-        private PhpSymbolProviderInterface $delegate
-    ) {}
-
-    public function toPhpType(string $shapeId): PhpType
-    {
-        return $this->delegate->toPhpType($shapeId);
-    }
-
-    public function toMemberType(
-        string $parentShapeId,
-        string $memberName
-    ): PhpType
-    {
-        return $this->delegate->toMemberType($parentShapeId, $memberName);
-    }
-
-    public function toPropertyName(string $memberName): string
-    {
-        return $this->delegate->toPropertyName($memberName);
-    }
-
-    public function toClassName(string $shapeId): string
-    {
-        return $shapeId === 'smithy.example#Human'
-            ? 'Vendor\\Dto\\Human'
-            : $this->delegate->toClassName($shapeId);
-    }
-
-    public function toShortClassName(string $shapeId): string
-    {
-        return $this->delegate->toShortClassName($shapeId);
     }
 }

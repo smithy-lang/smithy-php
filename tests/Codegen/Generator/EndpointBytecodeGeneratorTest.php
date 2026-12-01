@@ -64,7 +64,7 @@ final class EndpointBytecodeGeneratorTest extends TestCase
                     ]
                 ]
             ]
-        ]));
+        ], JSON_THROW_ON_ERROR));
         $settings = new CodegenSettings(
             namespace: 'Smithy\\Example',
             outputDir: '/tmp/out',

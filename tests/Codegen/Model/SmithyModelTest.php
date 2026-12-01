@@ -77,6 +77,9 @@ final class SmithyModelTest extends TestCase
         $this->assertSame([], $model->getMetadata());
     }
 
+    /**
+     * @param array<string, mixed> $model
+     */
     #[DataProvider('invalidIdentifierModels')]
     public function testFromJsonRejectsInvalidIdentifiers(array $model): void
     {
@@ -228,7 +231,7 @@ final class SmithyModelTest extends TestCase
             'smithy' => '2.0',
             'metadata' => ['authors' => ['alice']],
             'shapes' => []
-        ]));
+        ], JSON_THROW_ON_ERROR));
 
         $this->assertSame(['authors' => ['alice']], $model->getMetadata());
     }
@@ -409,7 +412,7 @@ final class SmithyModelTest extends TestCase
                     ]
                 ]
             ]
-        ]);
+        ], JSON_THROW_ON_ERROR);
         $model = SmithyModel::fromJson($json);
 
         $this->assertFalse(
@@ -570,7 +573,7 @@ final class SmithyModelTest extends TestCase
                     ]
                 ]
             ]
-        ]);
+        ], JSON_THROW_ON_ERROR);
         $model = SmithyModel::fromJson($json);
 
         $this->assertFalse(
@@ -616,7 +619,7 @@ final class SmithyModelTest extends TestCase
                     'traits' => ['smithy.api#error' => 'client']
                 ]
             ]
-        ]);
+        ], JSON_THROW_ON_ERROR);
         $model = SmithyModel::fromJson($json);
 
         $this->assertSame(
@@ -674,7 +677,7 @@ final class SmithyModelTest extends TestCase
                     'members' => []
                 ]
             ]
-        ]);
+        ], JSON_THROW_ON_ERROR);
         $model = SmithyModel::fromJson($json);
 
         $this->assertSame(
@@ -729,7 +732,7 @@ final class SmithyModelTest extends TestCase
                     'members' => ['a' => ['target' => 'smithy.api#String']]
                 ]
             ]
-        ]);
+        ], JSON_THROW_ON_ERROR);
         $model = SmithyModel::fromJson($json);
 
         // Direct operation input.
@@ -763,7 +766,7 @@ final class SmithyModelTest extends TestCase
                     'members' => []
                 ]
             ]
-        ]);
+        ], JSON_THROW_ON_ERROR);
         $model = SmithyModel::fromJson($json);
 
         $this->assertFalse($model->isUsedAsInput('smithy.example#SomeOutput'));

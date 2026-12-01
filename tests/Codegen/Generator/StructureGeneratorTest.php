@@ -892,14 +892,14 @@ JSON);
             $class = $namespace . '\\SensitiveContainer';
             $value = new $class('structure-secret');
 
-            $this->assertTrue(
-                $value->getSchema()->hasTrait(Schema::T_SENSITIVE)
-            );
+            $schema = self::invoke($value, 'getSchema');
+            $this->assertInstanceOf(Schema::class, $schema);
+            $this->assertTrue($schema->hasTrait(Schema::T_SENSITIVE));
             $this->assertInstanceOf(\JsonSerializable::class, $value);
 
             $output = \print_r($value, true)
                 . $this->dumpValue($value)
-                . (string) $value
+                . self::stringify($value)
                 . \json_encode($value, JSON_THROW_ON_ERROR)
                 . \serialize($value);
             $this->assertStringContainsString('***REDACTED***', $output);
@@ -989,7 +989,10 @@ JSON);
                 $member = new $memberClass();
                 $value = new $containerClass($member);
 
-                $this->assertSame($member, $value->value);
+                $this->assertSame(
+                    $member,
+                    \get_object_vars($value)['value']
+                );
                 $this->assertInstanceOf(\JsonSerializable::class, $value);
             } finally {
                 foreach ($files as $file) {
@@ -1078,6 +1081,7 @@ PHP, $parentNamespace)
             );
             $error = new $errorClass('secret');
 
+            $this->assertTrue(\class_exists($parentClass));
             $this->assertInstanceOf($parentClass, $error);
             $this->assertInstanceOf(\JsonSerializable::class, $error);
         } finally {
@@ -1215,10 +1219,10 @@ JSON);
                 'visible' => 'public-value',
                 'secret' => '***REDACTED***'
             ],
-            $value->__debugInfo()
+            self::invoke($value, '__debugInfo')
         );
         foreach ([
-            (string) $value,
+            self::stringify($value),
             \print_r($value, true),
             $this->dumpValue($value),
             \json_encode($value, JSON_THROW_ON_ERROR),
@@ -1319,15 +1323,15 @@ JSON);
                 'first' => '***REDACTED***',
                 'second' => '***REDACTED***'
             ],
-            $value->__debugInfo()
+            self::invoke($value, '__debugInfo')
         );
         $this->assertStringNotContainsString(
             'first-secret',
-            (string) $value
+            self::stringify($value)
         );
         $this->assertStringNotContainsString(
             'second-secret',
-            (string) $value
+            self::stringify($value)
         );
     }
 
@@ -1485,6 +1489,24 @@ JSON);
         }
 
         return $namespace;
+    }
+
+    /**
+     * Call a method on an object whose class was generated at runtime.
+     */
+    private static function invoke(object $value, string $method): mixed
+    {
+        return $value->$method();
+    }
+
+    /**
+     * Cast a runtime-generated object to string.
+     */
+    private static function stringify(object $value): string
+    {
+        self::assertInstanceOf(\Stringable::class, $value);
+
+        return (string) $value;
     }
 
     private function dumpValue(mixed $value): string

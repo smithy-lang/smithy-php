@@ -19,6 +19,7 @@ use Smithy\Benchmarks\Serde\Support\PipelineBenchmarkInterceptor;
 use Smithy\Benchmarks\Serde\Support\PipelineBenchmarkPlugin;
 use Smithy\Client\Auth\StaticAuthSchemeResolver;
 use Smithy\Client\ClientConfig;
+use Smithy\Client\ClientInterface;
 use Smithy\Client\Endpoint\StaticEndpointResolver;
 use Smithy\Client\Plugin\{
     PluginCollection,
@@ -28,6 +29,7 @@ use Smithy\Codegen\CodeGenerator;
 use Smithy\Codegen\CodegenSettings;
 use Smithy\Codegen\Model\SmithyModel;
 use Smithy\Core\Endpoint\Endpoint;
+use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Core\Shape\Utils\ArrayShapeSerializer;
 use Smithy\Http\Message\{
@@ -83,8 +85,9 @@ final class BenchmarkSmokeTest extends TestCase
             'PutItemRequest_Baseline'
         )[0];
         $requestOperation = $this->operation($loader, $requestCase);
-        $input = ArrayShapeSerializer::fromArray(
-            $requestOperation::INPUT_CLASS,
+        $input = self::hydrate(
+            $requestOperation,
+            'INPUT_CLASS',
             $requestCase['params']
         );
         $request = $protocol->serializeRequest(
@@ -108,19 +111,19 @@ final class BenchmarkSmokeTest extends TestCase
             new HttpTransportResponse(new Response(
                 status: $responseCase['code'],
                 headers: $responseCase['headers'],
-                body: \base64_decode($responseCase['body'], true)
+                body: self::decodeBody($responseCase['body'])
             ))
         );
 
         self::assertInstanceOf(
-            $responseOperation::OUTPUT_CLASS,
+            self::shapeClass($responseOperation, 'OUTPUT_CLASS'),
             $output
         );
 
         $http = new FixedResponseHttpClient(new Response(
             status: $responseCase['code'],
             headers: $responseCase['headers'],
-            body: \base64_decode($responseCase['body'], true)
+            body: self::decodeBody($responseCase['body'])
         ));
         $config = new ClientConfig(
             protocol: $protocol,
@@ -135,7 +138,9 @@ final class BenchmarkSmokeTest extends TestCase
             static fn(PluginInterface $plugin): bool =>
                 $plugin instanceof PipelineBenchmarkPlugin
         );
-        $clientClass = 'Smithy\\BenchmarkSmoke\\BenchmarkSmokeClient';
+        $clientClass = self::clientClass(
+            'Smithy\\BenchmarkSmoke\\BenchmarkSmokeClient'
+        );
         $fastPathClient = new $clientClass($config);
         self::assertTrue(
             $fastPathClient->getConfig()->interceptorChain->isEmpty()
@@ -159,20 +164,24 @@ final class BenchmarkSmokeTest extends TestCase
         $pipelineHttp = new FixedResponseHttpClient(new Response(
             status: $pipelineResponseCase['code'],
             headers: $pipelineResponseCase['headers'],
-            body: \base64_decode($pipelineResponseCase['body'], true)
+            body: self::decodeBody($pipelineResponseCase['body'])
         ));
         $pipelineClient = new $clientClass(
             $config->withTransport(
                 new \Smithy\Http\Client\HttpClientTransport($pipelineHttp)
             )
         );
+        $pipelineOperation = $this->operation($loader, $pipelineRequestCase);
         $pipelineInput = ArrayShapeSerializer::fromArray(
-            'Smithy\\BenchmarkSmoke\\Input\\WideTypesInput',
+            self::shapeClass($pipelineOperation, 'INPUT_CLASS'),
             $pipelineRequestCase['params']
         );
-        $pipelineOutput = $pipelineClient->wideTypes($pipelineInput);
+        $pipelineOutput = $pipelineClient->executeOperation(
+            $pipelineOperation,
+            $pipelineInput
+        );
         self::assertInstanceOf(
-            'Smithy\\BenchmarkSmoke\\Output\\WideTypesOutput',
+            self::shapeClass($pipelineOperation, 'OUTPUT_CLASS'),
             $pipelineOutput
         );
 
@@ -210,8 +219,9 @@ final class BenchmarkSmokeTest extends TestCase
             'WideTypesRequest_S'
         )[0];
         $requestOperation = $this->operation($loader, $requestCase);
-        $input = ArrayShapeSerializer::fromArray(
-            $requestOperation::INPUT_CLASS,
+        $input = self::hydrate(
+            $requestOperation,
+            'INPUT_CLASS',
             $requestCase['params']
         );
         $request = $protocol->serializeRequest(
@@ -247,8 +257,9 @@ final class BenchmarkSmokeTest extends TestCase
                 body: $responseCase['body']
             ))
         );
-        $expected = ArrayShapeSerializer::fromArray(
-            $responseOperation::OUTPUT_CLASS,
+        $expected = self::hydrate(
+            $responseOperation,
+            'OUTPUT_CLASS',
             $responseCase['params']
         );
 
@@ -301,5 +312,55 @@ final class BenchmarkSmokeTest extends TestCase
         $class = $loader->operationClass($case['operation']);
 
         return $class::instance();
+    }
+
+    /**
+     * Read the input or output class a generated operation declares.
+     *
+     * @return class-string<SerializableStructInterface>
+     */
+    private static function shapeClass(
+        OperationInterface $operation,
+        string $constant
+    ): string
+    {
+        $class = \constant($operation::class . '::' . $constant);
+        self::assertIsString($class);
+        self::assertTrue(\is_a($class, SerializableStructInterface::class, true));
+
+        return $class;
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    private static function hydrate(
+        OperationInterface $operation,
+        string $constant,
+        array $params
+    ): SerializableStructInterface
+    {
+        return ArrayShapeSerializer::fromArray(
+            self::shapeClass($operation, $constant),
+            $params
+        );
+    }
+
+    private static function decodeBody(string $encoded): string
+    {
+        $decoded = \base64_decode($encoded, true);
+        self::assertIsString($decoded);
+
+        return $decoded;
+    }
+
+    /**
+     * @return class-string<ClientInterface>
+     */
+    private static function clientClass(string $class): string
+    {
+        self::assertTrue(\is_a($class, ClientInterface::class, true));
+
+        return $class;
     }
 }

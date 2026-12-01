@@ -119,7 +119,7 @@ final class PhpSymbolProviderTest extends TestCase
                     'traits' => ['smithy.api#error' => 'client']
                 ]
             ]
-        ]));
+        ], JSON_THROW_ON_ERROR));
         $provider = new PhpSymbolProvider(
             $model,
             new CodegenSettings(namespace: 'Aws\\S3', outputDir: '/tmp/out')
@@ -150,7 +150,7 @@ final class PhpSymbolProviderTest extends TestCase
                     'traits' => ['smithy.api#error' => 'client']
                 ]
             ]
-        ]));
+        ], JSON_THROW_ON_ERROR));
         $provider = new PhpSymbolProvider(
             $model,
             new CodegenSettings(namespace: 'Aws\\S3', outputDir: '/tmp/out')
@@ -173,7 +173,7 @@ final class PhpSymbolProviderTest extends TestCase
             'shapes' => [
                 'com.amazonaws.s3#PlainStruct' => ['type' => 'structure']
             ]
-        ]));
+        ], JSON_THROW_ON_ERROR));
         $provider = new PhpSymbolProvider(
             $model,
             new CodegenSettings(namespace: 'Aws\\S3', outputDir: '/tmp/out')
@@ -195,7 +195,7 @@ final class PhpSymbolProviderTest extends TestCase
                 'com.amazonaws.s3#Object' => ['type' => 'structure'],
                 'com.amazonaws.s3.sub#Object' => ['type' => 'structure']
             ]
-        ]));
+        ], JSON_THROW_ON_ERROR));
         $settings = new CodegenSettings(
             namespace: 'Aws\\S3',
             outputDir: '/tmp/out'
@@ -345,7 +345,7 @@ JSON);
         $model = SmithyModel::fromJson(\json_encode([
             'smithy' => '2.0',
             'shapes' => $shapes
-        ]));
+        ], JSON_THROW_ON_ERROR));
         $settings = new CodegenSettings(
             namespace: 'Aws\\S3',
             outputDir: '/tmp/out'

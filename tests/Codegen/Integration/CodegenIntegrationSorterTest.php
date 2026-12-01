@@ -11,8 +11,9 @@ namespace Smithy\Tests\Codegen\Integration;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use Smithy\Codegen\Integration\AbstractCodegenIntegration;
+use Smithy\Codegen\Integration\CodegenIntegrationInterface;
 use Smithy\Codegen\Integration\CodegenIntegrationSorter;
+use Smithy\Tests\Codegen\Integration\Utils\SortableIntegration;
 
 #[CoversClass(CodegenIntegrationSorter::class)]
 final class CodegenIntegrationSorterTest extends TestCase
@@ -28,7 +29,7 @@ final class CodegenIntegrationSorterTest extends TestCase
         $this->assertSame(
             ['middle', 'first', 'last'],
             \array_map(
-                static fn(SortableIntegration $integration): string =>
+                static fn(CodegenIntegrationInterface $integration): string =>
                     $integration->name(),
                 $ordered
             )
@@ -71,44 +72,10 @@ final class CodegenIntegrationSorterTest extends TestCase
         $this->assertSame(
             ['1', '2'],
             \array_map(
-                static fn(SortableIntegration $integration): string =>
+                static fn(CodegenIntegrationInterface $integration): string =>
                     $integration->name(),
                 $ordered
             )
         );
-    }
-}
-
-final class SortableIntegration extends AbstractCodegenIntegration
-{
-    /**
-     * @param list<string> $before
-     * @param list<string> $after
-     */
-    public function __construct(
-        private readonly string $integrationName,
-        private readonly int $integrationPriority = 0,
-        private readonly array $before = [],
-        private readonly array $after = []
-    ) {}
-
-    public function name(): string
-    {
-        return $this->integrationName;
-    }
-
-    public function priority(): int
-    {
-        return $this->integrationPriority;
-    }
-
-    public function runBefore(): array
-    {
-        return $this->before;
-    }
-
-    public function runAfter(): array
-    {
-        return $this->after;
     }
 }
