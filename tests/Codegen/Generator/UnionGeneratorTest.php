@@ -242,6 +242,175 @@ final class UnionGeneratorTest extends TestCase
         $this->assertSame(\count($paths), \count(\array_unique($paths)));
     }
 
+    public function testVariantClassNamesAvoidOtherShapeClassNames(): void
+    {
+        $model = SmithyModel::fromJson(\json_encode([
+            'smithy' => '2.0',
+            'shapes' => [
+                'smithy.example#Choice' => [
+                    'type' => 'union',
+                    'members' => [
+                        'kind' => ['target' => 'smithy.example#ChoiceKind'],
+                        'shape' => ['target' => 'smithy.api#String'],
+                        'name' => ['target' => 'smithy.api#String']
+                    ]
+                ],
+                'smithy.example#ChoiceKind' => [
+                    'type' => 'enum',
+                    'members' => [
+                        'A' => [
+                            'target' => 'smithy.api#Unit',
+                            'traits' => ['smithy.api#enumValue' => 'A']
+                        ]
+                    ]
+                ],
+                'smithy.example#ChoiceShape' => [
+                    'type' => 'structure',
+                    'members' => []
+                ],
+                'smithy.example#ChoiceName' => ['type' => 'string']
+            ]
+        ], JSON_THROW_ON_ERROR));
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out',
+            organization: 'flat'
+        );
+        $generator = new UnionGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        );
+
+        $files = $generator->generate('smithy.example#Choice');
+        $base = $files[0]->content;
+        $paths = \array_map(
+            static fn(GeneratedFile $file): string => \basename($file->path),
+            $files
+        );
+
+        $this->assertSame(
+            [
+                'Choice.php',
+                'ChoiceKindVariant.php',
+                'ChoiceShapeVariant.php',
+                'ChoiceName.php',
+                'ChoiceUnknown.php'
+            ],
+            $paths
+        );
+        $this->assertStringContainsString(
+            'public static function kind(ChoiceKind $value): self',
+            $base
+        );
+        $this->assertStringContainsString(
+            'return new ChoiceKindVariant($value);',
+            $base
+        );
+    }
+
+    public function testVariantClassNameRepeatsVariantWhileTaken(): void
+    {
+        $model = SmithyModel::fromJson(\json_encode([
+            'smithy' => '2.0',
+            'shapes' => [
+                'smithy.example#Choice' => [
+                    'type' => 'union',
+                    'members' => [
+                        'shape' => ['target' => 'smithy.api#String']
+                    ]
+                ],
+                'smithy.example#ChoiceShape' => [
+                    'type' => 'structure',
+                    'members' => []
+                ],
+                'smithy.example#ChoiceShapeVariant' => [
+                    'type' => 'structure',
+                    'members' => []
+                ]
+            ]
+        ], JSON_THROW_ON_ERROR));
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out',
+            organization: 'flat'
+        );
+        $generator = new UnionGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        );
+
+        $paths = \array_map(
+            static fn(GeneratedFile $file): string => \basename($file->path),
+            $generator->generate('smithy.example#Choice')
+        );
+
+        $this->assertSame(
+            [
+                'Choice.php',
+                'ChoiceShapeVariantVariant.php',
+                'ChoiceUnknown.php'
+            ],
+            $paths
+        );
+    }
+
+    public function testVariantClassNamesAvoidOtherUnionsVariantsInAnyOrder(): void
+    {
+        $model = SmithyModel::fromJson(\json_encode([
+            'smithy' => '2.0',
+            'shapes' => [
+                'smithy.example#AB' => [
+                    'type' => 'union',
+                    'members' => ['C' => ['target' => 'smithy.api#String']]
+                ],
+                'smithy.example#A' => [
+                    'type' => 'union',
+                    'members' => [
+                        'BC' => ['target' => 'smithy.api#String'],
+                        'BUnknown' => ['target' => 'smithy.api#String']
+                    ]
+                ]
+            ]
+        ], JSON_THROW_ON_ERROR));
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out',
+            organization: 'flat'
+        );
+        $expected = [
+            'smithy.example#A' => [
+                'A.php',
+                'ABC.php',
+                'ABUnknownVariant.php',
+                'AUnknown.php'
+            ],
+            'smithy.example#AB' => ['AB.php', 'ABCVariant.php', 'ABUnknown.php']
+        ];
+
+        foreach ([
+            ['smithy.example#A', 'smithy.example#AB'],
+            ['smithy.example#AB', 'smithy.example#A']
+        ] as $order) {
+            $generator = new UnionGenerator(
+                $model,
+                new PhpSymbolProvider($model, $settings),
+                $settings
+            );
+            $actual = [];
+            foreach ($order as $shapeId) {
+                $actual[$shapeId] = \array_map(
+                    static fn(GeneratedFile $file): string => \basename($file->path),
+                    $generator->generate($shapeId)
+                );
+            }
+            \ksort($actual);
+
+            $this->assertSame($expected, $actual);
+        }
+    }
+
     public function testSensitiveUnionUsesRedactionTrait(): void
     {
         $model = SmithyModel::fromJson(<<<'JSON'
