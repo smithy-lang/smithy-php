@@ -38,6 +38,7 @@ use Smithy\Tests\Core\Shape\Utils\Utils\{
     ArrayShapeSerializerUnionFixture,
     ArrayShapeSerializerUnionHolderFixture,
     ArrayShapeSerializerUnionTextFixture,
+    SamStringableFixture,
     ArrayShapeSerializerV3CompatFixture
 };
 
@@ -384,12 +385,7 @@ final class ArrayShapeSerializerTest extends TestCase
 
     public function testFromArrayCoercesStringableObjectIntoStringMember(): void
     {
-        $stringable = new class () {
-            public function __toString(): string
-            {
-                return 'sam';
-            }
-        };
+        $stringable = new SamStringableFixture();
         /** @var ArrayShapeSerializerV3CompatFixture $obj */
         $obj = ArrayShapeSerializer::fromArray(
             ArrayShapeSerializerV3CompatFixture::class,

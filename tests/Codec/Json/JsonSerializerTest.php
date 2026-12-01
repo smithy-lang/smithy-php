@@ -30,6 +30,7 @@ use Smithy\Codec\Json\{
 };
 use Smithy\Tests\Codec\Json\Fixture\{
     JsonBigNumberStructFixture,
+    JsonObjectUnionFixture,
     JsonRecursiveUnionFixture,
     SampleStruct
 };
@@ -396,16 +397,9 @@ final class JsonSerializerTest extends TestCase
                 )
             ]
         );
-        $value = new class (
+        $value = new JsonObjectUnionFixture(
             new JsonBigNumberStructFixture('2.5', new SampleStruct(name: 'x'))
-        ) implements \Smithy\Core\Shape\UnionInterface {
-            public function __construct(private readonly object $v) {}
-            public function getSchema(): Schema { return JsonBigNumberStructFixture::schema(); }
-            public function serialize(\Smithy\Core\Serde\ShapeSerializerInterface $s, int $idx): void {}
-            public function getMemberIndex(): int { return 0; }
-            public function tag(): string { return 'outer'; }
-            public function value(): mixed { return $this->v; }
-        };
+        );
 
         $serializer = new JsonSerializer();
         $serializer->serializeUnion($union, $value, 0);

@@ -11,8 +11,6 @@ namespace Smithy\Tests\Auth;
 
 use PHPUnit\Framework\TestCase;
 use Smithy\Auth\{
-    ChainIdentityProviderInterface,
-    ChainSetup,
     IdentityChain,
     IdentityInterface,
     IdentityNotFoundException,
@@ -25,6 +23,8 @@ use Smithy\Tests\Auth\Utils\{
     CountingResolverFixture,
     CountingThrowingResolverFixture,
     NotFoundResolverFixture,
+    PropertyReaderProviderFixture,
+    PropertyWriterProviderFixture,
     SeenValueFixture,
     SequenceResolverFixture,
     StaticResolverFixture,
@@ -106,66 +106,8 @@ final class IdentityChainTest extends TestCase
 
         new IdentityChain(
             providers: [
-                new class($log) implements ChainIdentityProviderInterface {
-                    public function __construct(
-                        private readonly CallLogFixture $log
-                    ) {}
-
-                    public function name(): string
-                    {
-                        return 'writer';
-                    }
-
-                    public function ordering(): OrderingConstraint
-                    {
-                        return OrderingConstraint::standard('slot-a');
-                    }
-
-                    public function featureIds(): array
-                    {
-                        return [];
-                    }
-
-                    public function setup(
-                        ChainSetup $setup
-                    ): void
-                    {
-                        $this->log->calls[] = 'writer';
-                        $setup->setProperty('region', 'test-region');
-                    }
-                },
-                new class(
-                    $log,
-                    $seen
-                ) implements ChainIdentityProviderInterface {
-                    public function __construct(
-                        private readonly CallLogFixture $log,
-                        private readonly SeenValueFixture $seen
-                    ) {}
-
-                    public function name(): string
-                    {
-                        return 'reader';
-                    }
-
-                    public function ordering(): OrderingConstraint
-                    {
-                        return OrderingConstraint::standard('slot-b');
-                    }
-
-                    public function featureIds(): array
-                    {
-                        return [];
-                    }
-
-                    public function setup(
-                        ChainSetup $setup
-                    ): void
-                    {
-                        $this->log->calls[] = 'reader';
-                        $this->seen->value = $setup->getProperty('region');
-                    }
-                }
+                new PropertyWriterProviderFixture($log),
+                new PropertyReaderProviderFixture($log, $seen)
             ],
             slotOrder: ['slot-a', 'slot-b']
         );

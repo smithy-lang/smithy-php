@@ -564,13 +564,6 @@ final class CachingIdentityResolverTest extends TestCase
         ?float $expiration
     ): IdentityInterface
     {
-        return new class($expiration) implements IdentityInterface {
-            public function __construct(private readonly ?float $expiration) {}
-
-            public function getExpirationTime(): ?float
-            {
-                return $this->expiration;
-            }
-        };
+        return new ExpiringIdentityFixture('AKID', $expiration);
     }
 }

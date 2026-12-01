@@ -16,12 +16,12 @@ use Smithy\Codec\Json\JsonDocumentReader;
 use Smithy\Core\Serde\CompositeTypeRegistry;
 use Smithy\Core\Serde\Schema;
 use Smithy\Core\Serde\TimestampFormat;
-use Smithy\Core\Serde\TypeRegistryDeserializeTrait;
 use Smithy\Core\Serde\TypeRegistryInterface;
 use Smithy\Core\Shape\Document\AbstractDocument;
 use Smithy\Core\Shape\ShapeType;
 use Smithy\Http\Message\StringRequestStream;
 use Smithy\Tests\Codec\Json\Fixture\JsonSampleUnionFixture;
+use Smithy\Tests\Core\Serde\Utils\ClassMapTypeRegistryFixture;
 use Smithy\Tests\Core\Shape\Document\Fixture\WidgetBoxFixture;
 use Smithy\Tests\Core\Shape\Document\Fixture\WidgetFixture;
 
@@ -157,23 +157,6 @@ final class DocumentShapeEndToEndTest extends TestCase
             'smithy.test#SampleUnion' => JsonSampleUnionFixture::class
         ];
 
-        return new class($classes) implements TypeRegistryInterface {
-            use TypeRegistryDeserializeTrait;
-
-            /** @param array<string, class-string> $classes */
-            public function __construct(private readonly array $classes) {}
-
-            public function schemaFor(string $shapeId): ?Schema
-            {
-                $class = $this->classes[$shapeId] ?? null;
-
-                return $class !== null ? $class::schema() : null;
-            }
-
-            public function classFor(string $shapeId): ?string
-            {
-                return $this->classes[$shapeId] ?? null;
-            }
-        };
+        return new ClassMapTypeRegistryFixture($classes);
     }
 }
