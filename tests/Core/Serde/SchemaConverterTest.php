@@ -21,6 +21,7 @@ use Smithy\Core\Serde\{
 use Smithy\Core\Shape\Document\StructDocument;
 use Smithy\Core\Shape\ShapeType;
 use Smithy\Http\Message\StringRequestStream;
+use Smithy\Tests\Core\Serde\Utils\SchemaMemberFixture;
 
 #[CoversClass(SchemaConverter::class)]
 final class SchemaConverterTest extends TestCase
@@ -301,27 +302,27 @@ final class SchemaConverterTest extends TestCase
         $container = $converter->getSchema('example#Container');
         self::assertSame(
             ['value'],
-            \array_keys($container->getMember('nested')->getMembers())
+            \array_keys(SchemaMemberFixture::get($container, 'nested')->getMembers())
         );
         self::assertSame(
             ['text'],
-            \array_keys($container->getMember('choice')->getMembers())
+            \array_keys(SchemaMemberFixture::get($container, 'choice')->getMembers())
         );
         self::assertSame(
             'example#Items$member',
-            $container->getMember('items')->getListMember()?->id
+            SchemaMemberFixture::get($container, 'items')->getListMember()?->id
         );
         self::assertSame(
             'example#Attributes$key',
-            $container->getMember('attributes')->getMapKey()?->id
+            SchemaMemberFixture::get($container, 'attributes')->getMapKey()?->id
         );
         self::assertSame(
             'example#Attributes$value',
-            $container->getMember('attributes')->getMapValue()?->id
+            SchemaMemberFixture::get($container, 'attributes')->getMapValue()?->id
         );
         self::assertSame(
             ['red' => 'red'],
-            $container->getMember('color')->enumValues
+            SchemaMemberFixture::get($container, 'color')->enumValues
         );
     }
 
@@ -494,7 +495,7 @@ final class SchemaConverterTest extends TestCase
         self::assertNotNull($childGroups->getListMember());
         self::assertSame(
             $group,
-            $childGroups->getListMember()?->resolveTarget()
+            $childGroups->getListMember()->resolveTarget()
         );
 
         $mapConverter = new SchemaConverter($this->recursiveCollectionModel());
@@ -512,7 +513,7 @@ final class SchemaConverterTest extends TestCase
         self::assertNotNull($childMap->getMapValue());
         self::assertSame(
             $mappedGroup,
-            $childMap->getMapValue()?->resolveTarget()
+            $childMap->getMapValue()->resolveTarget()
         );
     }
 
@@ -542,15 +543,17 @@ final class SchemaConverterTest extends TestCase
         $document = StructDocument::fromMembers($node, $members);
         self::assertSame(
             'Root',
-            $document->getMemberValue($node->getMember('name'))
+            $document->getMemberValue(SchemaMemberFixture::get($node, 'name'))
         );
 
-        $next = $document->getMemberValue($node->getMember('next'));
+        $next = $document->getMemberValue(
+            SchemaMemberFixture::get($node, 'next')
+        );
         self::assertInstanceOf(StructDocument::class, $next);
         self::assertSame(
             'Child',
             $next->getMemberValue(
-                $next->getSchema()->getMember('name')
+                SchemaMemberFixture::get($next->getSchema(), 'name')
             )
         );
     }

@@ -27,10 +27,9 @@ final class HttpBearerAuthSchemeTest extends TestCase
         $provider = new StaticTokenProvider('token', 123.0);
         $scheme = new HttpBearerAuthScheme($provider);
 
-        $identity = $scheme
-            ->getIdentityResolver(new IdentityResolvers())
-            ->resolveIdentity()
-            ->unwrap();
+        $resolver = $scheme->getIdentityResolver(new IdentityResolvers());
+        self::assertNotNull($resolver);
+        $identity = $resolver->resolveIdentity()->unwrap();
 
         self::assertSame(HttpBearerAuthScheme::ID, $scheme->getSchemeId());
         self::assertInstanceOf(BearerToken::class, $identity);

@@ -169,7 +169,15 @@ final class HttpConfigurationTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage("TLS {$parameter} must not be empty.");
 
-        new TLSConfiguration(...[$parameter => '']);
+        new TLSConfiguration(...self::emptyTlsArgument($parameter));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function emptyTlsArgument(string $parameter): array
+    {
+        return [$parameter => ''];
     }
 
     /**

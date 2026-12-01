@@ -33,6 +33,7 @@ final class UnionDocumentTest extends TestCase
         $this->assertSame('value', $doc->tag());
         $this->assertSame('hello', $doc->value());
         $member = $doc->getMember('value');
+        $this->assertNotNull($member);
         $this->assertSame('hello', $member->asString());
         $this->assertSame($member, $doc->getMember('value'));
         $this->assertNull($doc->getMember('other'));

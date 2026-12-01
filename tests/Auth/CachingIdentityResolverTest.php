@@ -62,18 +62,13 @@ final class CachingIdentityResolverTest extends TestCase
         $inner = new SequenceResolverFixture([$first, $second]);
         $resolver = new CachingIdentityResolver($inner);
 
-        $this->assertSame($first, $resolver->resolveIdentity([
-            'scope' => 'one'
-        ])->unwrap());
-        $this->assertSame($first, $resolver->resolveIdentity([
-            'scope' => 'one'
-        ])->unwrap());
-        $this->assertSame($second, $resolver->resolveIdentity([
-            'scope' => 'two'
-        ])->unwrap());
-        $this->assertSame($second, $resolver->resolveIdentity([
-            'scope' => 'two'
-        ])->unwrap());
+        $resolved = [];
+        foreach (['one', 'one', 'two', 'two'] as $scope) {
+            $resolved[] = $resolver->resolveIdentity(['scope' => $scope])
+                ->unwrap();
+        }
+
+        $this->assertSame([$first, $first, $second, $second], $resolved);
         $this->assertSame(2, $inner->calls);
     }
 
@@ -100,9 +95,12 @@ final class CachingIdentityResolverTest extends TestCase
         $inner = new SequenceResolverFixture([$expiring, $fresh, $fresh]);
         $resolver = new CachingIdentityResolver($inner);
 
-        $this->assertSame($expiring, $resolver->resolveIdentity()->unwrap());
-        $this->assertSame($fresh, $resolver->resolveIdentity()->unwrap());
-        $this->assertSame($fresh, $resolver->resolveIdentity()->unwrap());
+        $resolved = [];
+        for ($i = 0; $i < 3; $i++) {
+            $resolved[] = $resolver->resolveIdentity()->unwrap();
+        }
+
+        $this->assertSame([$expiring, $fresh, $fresh], $resolved);
         $this->assertSame(2, $inner->calls);
     }
 
@@ -237,7 +235,7 @@ final class CachingIdentityResolverTest extends TestCase
         $identity = self::identityExpiring(null);
         $inner = new FlakyResolverFixture([
             IdentityResult::notFound(self::class, 'not configured'),
-            $identity
+            IdentityResult::success($identity)
         ]);
         $resolver = new CachingIdentityResolver($inner);
 
@@ -275,8 +273,12 @@ final class CachingIdentityResolverTest extends TestCase
         $resolver->resolveIdentity();
         $inner->push(IdentityResult::notFound(self::class, 'gone'));
 
-        $this->assertSame($cached, $resolver->resolveIdentity()->unwrap());
-        $this->assertSame($cached, $resolver->resolveIdentity()->unwrap());
+        $resolved = [];
+        for ($i = 0; $i < 2; $i++) {
+            $resolved[] = $resolver->resolveIdentity()->unwrap();
+        }
+
+        $this->assertSame([$cached, $cached], $resolved);
         $this->assertSame(2, $inner->calls);
     }
 
@@ -380,6 +382,9 @@ final class CachingIdentityResolverTest extends TestCase
                 'advisory' => self::SPECIFICATION_SEED_LIFETIME - 1800,
                 'mandatory' => self::SPECIFICATION_SEED_LIFETIME - 30,
                 'expired' => self::SPECIFICATION_SEED_LIFETIME + 60,
+                default => throw new \InvalidArgumentException(
+                    'Unknown cachedCredentials value.'
+                ),
             });
         }
 
@@ -410,6 +415,8 @@ final class CachingIdentityResolverTest extends TestCase
 
     /**
      * @param array<string, mixed> $step
+     * @param CachingIdentityResolver<IdentityInterface> $resolver
+     * @param ScriptedResolverFixture<IdentityInterface> $inner
      * @param array<string, mixed> $case
      */
     private function runSpecificationGetCredentials(
@@ -526,6 +533,11 @@ final class CachingIdentityResolverTest extends TestCase
         $this->assertSame(2, $inner->calls, 'did not refresh inside the window');
     }
 
+    /**
+     * @param ScriptedResolverFixture<IdentityInterface> $inner
+     *
+     * @return CachingIdentityResolver<IdentityInterface>
+     */
     private static function specificationResolver(
         ScriptedResolverFixture $inner,
         ClockFixture $clock,
@@ -537,9 +549,11 @@ final class CachingIdentityResolverTest extends TestCase
             $inner,
             refreshWindowSeconds: $advisoryWindow,
             identityMatcher: static fn(
-                ExpiringIdentityFixture $cached,
-                ExpiringIdentityFixture $rejected
-            ): bool => $cached->accessKeyId === $rejected->accessKeyId,
+                IdentityInterface $cached,
+                IdentityInterface $rejected
+            ): bool => $cached instanceof ExpiringIdentityFixture
+                && $rejected instanceof ExpiringIdentityFixture
+                && $cached->accessKeyId === $rejected->accessKeyId,
             clock: $clock,
             backoffJitter: static fn(): float => $backoff,
             errorCacheJitter: static fn(): float => 5.0

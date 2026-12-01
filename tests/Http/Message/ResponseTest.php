@@ -278,19 +278,24 @@ final class ResponseTest extends TestCase
 
         $this->expectException(\InvalidArgumentException::class);
 
-        $response->withAddedHeader('X-Test', 1);
+        $response->withAddedHeader('X-Test', self::mixedValue(1));
+    }
+
+    private static function mixedValue(mixed $value): mixed
+    {
+        return $value;
     }
 
     public function testRegularConstructorRejectsNormalizedHeaders(): void
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        new Response(headers: [
+        new Response(headers: self::mixedValue([
             'x-test' => [
                 'X-Test',
                 ["value\r\nX-Injected: true"]
             ]
-        ]);
+        ]));
     }
 
     public function testRejectsInvalidProtocolVersionDuringMutation(): void

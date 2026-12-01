@@ -200,14 +200,10 @@ final class IdentityChainTest extends TestCase
         $identity = $chain->resolveIdentity()->unwrap();
 
         $this->assertInstanceOf(TestIdentityFixture::class, $identity);
-        $this->assertSame(
-            'second',
-            $chain->getLastResolvedMetadata()?->providerName
-        );
-        $this->assertSame(
-            ['x', 'y'],
-            $chain->getLastResolvedMetadata()?->featureIds
-        );
+        $metadata = $chain->getLastResolvedMetadata();
+        $this->assertNotNull($metadata);
+        $this->assertSame('second', $metadata->providerName);
+        $this->assertSame(['x', 'y'], $metadata->featureIds);
     }
 
     public function testResolveIdentityCachesWinningResolver(): void
@@ -263,18 +259,13 @@ final class IdentityChainTest extends TestCase
             slotOrder: ['slot-a']
         );
 
-        $this->assertSame($first, $chain->resolveIdentity([
-            'scope' => 'one'
-        ])->unwrap());
-        $this->assertSame($first, $chain->resolveIdentity([
-            'scope' => 'one'
-        ])->unwrap());
-        $this->assertSame($second, $chain->resolveIdentity([
-            'scope' => 'two'
-        ])->unwrap());
-        $this->assertSame($second, $chain->resolveIdentity([
-            'scope' => 'two'
-        ])->unwrap());
+        $resolved = [];
+        foreach (['one', 'one', 'two', 'two'] as $scope) {
+            $resolved[] = $chain->resolveIdentity(['scope' => $scope])
+                ->unwrap();
+        }
+
+        $this->assertSame([$first, $first, $second, $second], $resolved);
         $this->assertSame(2, $resolver->calls);
     }
 

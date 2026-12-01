@@ -113,9 +113,10 @@ final class JsonSerializerTest extends TestCase
         // Filtering a list leaves gaps in its keys.
         $items = \array_filter(['a', 'b', 'c'], static fn ($v) => $v !== 'b');
 
+        // The gap in the keys makes this array a non-list at runtime.
         $serializer->serializeList(
             new Schema(id: 'smithy.test#UntypedList', type: ShapeType::List_),
-            $items,
+            self::mixedValue($items),
             0
         );
 
@@ -766,5 +767,10 @@ final class JsonSerializerTest extends TestCase
 
         return (new \ReflectionProperty(JsonSerializer::class, 'bigNumberPrefix'))
             ->getValue();
+    }
+
+    private static function mixedValue(mixed $value): mixed
+    {
+        return $value;
     }
 }

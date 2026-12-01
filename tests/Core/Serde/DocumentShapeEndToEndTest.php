@@ -77,6 +77,7 @@ final class DocumentShapeEndToEndTest extends TestCase
             new JsonCodecSettings(TimestampFormat::DateTime)
         );
 
+        self::assertNotNull($document);
         $union = $this->registry()->deserialize($document);
 
         self::assertInstanceOf(JsonSampleUnionFixture::class, $union);

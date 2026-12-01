@@ -8,6 +8,7 @@ parameters:
         # Generated clients use the runtime shape traits; analysing them
         # checks those traits and the code the generator emits.
         - codegen-output
+        - tests
     ignoreErrors:
         # phpstan types the CURLOPT_READFUNCTION return as string only.
         # Remove once https://github.com/phpstan/phpstan-src/pull/7202 is released.

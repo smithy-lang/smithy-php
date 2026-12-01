@@ -15,7 +15,6 @@ use Smithy\Core\Serde\{
     ShapeSerializerInterface
 };
 use Smithy\Core\Shape\ShapeType;
-use Smithy\Core\Shape\FromMembersTrait;
 
 /**
  * Provide a sparse-aggregate fixture for CBOR deserializer tests.
@@ -23,8 +22,6 @@ use Smithy\Core\Shape\FromMembersTrait;
 final class CborDeserializerSparseStructFixture
     implements SerializableStructInterface
 {
-    use FromMembersTrait;
-
     private static ?Schema $SCHEMA = null;
 
     /**
@@ -101,6 +98,12 @@ final class CborDeserializerSparseStructFixture
     public function getMemberValue(Schema $member): mixed
     {
         return null;
+    }
+
+    /** @inheritDoc */
+    public function withMemberValue(Schema $member, mixed $value): static
+    {
+        return new self();
     }
 
     /**

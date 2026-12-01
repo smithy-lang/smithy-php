@@ -42,6 +42,7 @@ class BigIntegerTest extends TestCase
         new BigInteger($invalid);
     }
 
+    /** @return iterable<string, array{string}> */
     public static function invalidValues(): iterable
     {
         yield 'empty string' => [''];

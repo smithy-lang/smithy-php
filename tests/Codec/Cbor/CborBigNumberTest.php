@@ -12,6 +12,7 @@ namespace Smithy\Tests\Codec\Cbor;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Smithy\Codec\Cbor\CborBigNumber;
+use Smithy\Tests\Codec\Cbor\Utils\HexFixture;
 
 /**
  * Cover CBOR bignum conversion.
@@ -40,19 +41,19 @@ final class CborBigNumberTest extends TestCase
         yield 'one' => ["\x01", '1'];
         yield 'two bytes' => ["\x01\x00", '256'];
         yield 'uint32 maximum' => [
-            \hex2bin('ffffffff'),
+            HexFixture::decode('ffffffff'),
             '4294967295'
         ];
         yield 'uint64 maximum' => [
-            \hex2bin('ffffffffffffffff'),
+            HexFixture::decode('ffffffffffffffff'),
             '18446744073709551615'
         ];
         yield 'uint128 maximum' => [
-            \hex2bin('ffffffffffffffffffffffffffffffff'),
+            HexFixture::decode('ffffffffffffffffffffffffffffffff'),
             '340282366920938463463374607431768211455'
         ];
         yield 'leading zeroes' => [
-            \hex2bin('0000ffffffff'),
+            HexFixture::decode('0000ffffffff'),
             '4294967295'
         ];
     }
@@ -126,7 +127,7 @@ final class CborBigNumberTest extends TestCase
     {
         self::assertSame("\x00", CborBigNumber::toUnsignedBytes('0'));
         self::assertSame(
-            \hex2bin('ffffffffffffffff'),
+            HexFixture::decode('ffffffffffffffff'),
             CborBigNumber::toUnsignedBytes('18446744073709551615')
         );
     }

@@ -17,6 +17,9 @@ final class H2ServerFixture
     /** @var array<int, resource> */
     private array $pipes;
 
+    /**
+     * @param array<int, resource> $pipes
+     */
     private function __construct(
         private readonly string $dir,
         private readonly string $portFile,
@@ -111,11 +114,19 @@ final class H2ServerFixture
     {
         $capture = LocalServerFixture::readCapture($this->captureFile);
 
-        if (!isset($capture['body']) || !\is_string($capture['body'])) {
-            throw new \RuntimeException('Invalid captured H2 body.');
+        $protocol = $capture['protocol'] ?? null;
+        $streamId = $capture['streamId'] ?? null;
+        $body = $capture['body'] ?? null;
+
+        if (!\is_string($protocol) || !\is_int($streamId) || !\is_string($body)) {
+            throw new \RuntimeException('Invalid captured H2 request.');
         }
 
-        return $capture;
+        return [
+            'protocol' => $protocol,
+            'streamId' => $streamId,
+            'body' => $body
+        ];
     }
 
     public function stop(): void
@@ -166,6 +177,10 @@ final class H2ServerFixture
 
         $csr = \openssl_csr_new(['commonName' => '127.0.0.1'], $key);
         if ($csr === false) {
+            throw new \RuntimeException('Unable to create test TLS CSR.');
+        }
+
+        if ($csr === true) {
             throw new \RuntimeException('Unable to create test TLS CSR.');
         }
 

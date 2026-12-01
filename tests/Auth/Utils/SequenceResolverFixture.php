@@ -36,7 +36,7 @@ final class SequenceResolverFixture implements IdentityResolverInterface
     public function resolveIdentity(array $properties = []): IdentityResult
     {
         $identity = $this->sequence[$this->calls]
-            ?? $this->sequence[\array_key_last($this->sequence)];
+            ?? $this->sequence[\count($this->sequence) - 1];
         $this->calls++;
 
         return IdentityResult::success($identity);

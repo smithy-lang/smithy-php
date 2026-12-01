@@ -130,6 +130,10 @@ final class HttpMessageValidatorTest extends TestCase
         HttpMessageValidator::validateHeaderValue($value);
     }
 
+    /**
+     * @param string|list<string> $value
+     * @param list<string> $expected
+     */
     #[DataProvider('headerValueProvider')]
     public function testNormalizesHeaderValues(
         string|array $value,
@@ -240,7 +244,7 @@ final class HttpMessageValidatorTest extends TestCase
         yield 'delete' => ["value\x7f"];
     }
 
-    /** @return iterable<string, array{string|array, list<string>}> */
+    /** @return iterable<string, array{string|list<string>, list<string>}> */
     public static function headerValueProvider(): iterable
     {
         yield 'string' => [' value ', ['value']];

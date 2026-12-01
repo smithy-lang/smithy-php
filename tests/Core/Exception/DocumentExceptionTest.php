@@ -14,6 +14,7 @@ use Smithy\Core\Shape\Exception\DocumentException;
 use Smithy\Core\Exception\ErrorFault;
 use Smithy\Core\Serde\Schema;
 use Smithy\Core\Shape\ShapeType;
+use Smithy\Tests\Core\Serde\Utils\SchemaMemberFixture;
 
 final class DocumentExceptionTest extends TestCase
 {
@@ -31,7 +32,7 @@ final class DocumentExceptionTest extends TestCase
                 )
             ]
         );
-        $member = $schema->getMember('detail');
+        $member = SchemaMemberFixture::get($schema, 'detail');
 
         $exception = new DocumentException(
             $schema,
@@ -63,7 +64,7 @@ final class DocumentExceptionTest extends TestCase
                 )
             ]
         );
-        $member = $schema->getMember('detail');
+        $member = SchemaMemberFixture::get($schema, 'detail');
         $previous = new \RuntimeException('previous');
         $exception = new DocumentException(
             $schema,
