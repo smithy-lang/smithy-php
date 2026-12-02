@@ -25,7 +25,7 @@ use Smithy\Core\Shape\Utils\ArrayShapeSerializer;
 use Smithy\Http\Message\Response;
 use Smithy\Protocol\Aws\{
     AwsDocumentException,
-    AwsRpcV2CborProtocol
+    AwsRpcV2CborClientProtocol
 };
 use Smithy\Tests\Protocol\ProtocolTestLoader;
 use Smithy\Tests\Utils\Http\MockHttpClient;
@@ -163,10 +163,10 @@ final class DynamicClientProtocolTest extends TestCase
             model: SmithyModel::fromFile(self::MODEL_PATH),
             serviceId: self::NAMESPACE . $service,
             protocols: [
-                AwsRpcV2CborProtocol::ID =>
-                    AwsRpcV2CborProtocol::class
+                AwsRpcV2CborClientProtocol::ID =>
+                    AwsRpcV2CborClientProtocol::class
             ],
-            protocolPreference: [AwsRpcV2CborProtocol::ID],
+            protocolPreference: [AwsRpcV2CborClientProtocol::ID],
             httpClient: $http,
             endpoint: 'https://example.amazonaws.com',
             supportedAuthSchemes: [NoAuthScheme::instance()],

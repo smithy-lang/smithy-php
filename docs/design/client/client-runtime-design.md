@@ -186,7 +186,7 @@ Each attempt then:
 2. Resolves the endpoint using the operation, input, and call configuration.
 3. Reconciles the modeled auth scheme with endpoint-provided auth options.
 4. Resolves another identity if the endpoint selects another scheme.
-5. Calls `ProtocolInterface::setServiceEndpoint()` to bind the service
+5. Calls `ClientProtocolInterface::setServiceEndpoint()` to bind the service
    endpoint and endpoint headers to the relative request.
 6. Reapplies request override headers so explicit call values win.
 

@@ -32,7 +32,7 @@ use Smithy\Core\Endpoint\Endpoint;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\Utils\ArrayShapeSerializer;
 use Smithy\Http\Message\Response;
-use Smithy\Protocol\RpcV2\RpcV2CborProtocol;
+use Smithy\Protocol\RpcV2\RpcV2CborClientProtocol;
 
 require \dirname(__DIR__) . '/serde/bootstrap.php';
 
@@ -254,7 +254,7 @@ function createClient(
         body: $body
     ));
     $config = new ClientConfig(
-        protocol: RpcV2CborProtocol::class,
+        protocol: RpcV2CborClientProtocol::class,
         transport: new \Smithy\Http\Client\HttpClientTransport(
             $httpClient
         ),

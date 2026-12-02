@@ -13,13 +13,13 @@ use Smithy\Codec\Xml\XmlCodec;
 use Smithy\Codec\Xml\XmlCodecSettings;
 use Smithy\Core\Serde\TimestampFormat;
 use Smithy\Core\Shape\ServiceInterface;
-use Smithy\Protocol\AbstractHttpBindingProtocol;
+use Smithy\Protocol\AbstractHttpBindingClientProtocol;
 use Smithy\Protocol\ProtocolSettings;
 
 /**
  * Implement the AWS Rest XML protocol.
  */
-final class RestXmlProtocol extends AbstractHttpBindingProtocol
+final class RestXmlClientProtocol extends AbstractHttpBindingClientProtocol
 {
     public const ID = 'aws.protocols#restXml';
 

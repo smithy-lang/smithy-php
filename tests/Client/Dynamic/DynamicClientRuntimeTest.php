@@ -13,7 +13,7 @@ use PHPUnit\Framework\Attributes\{CoversClass, DataProvider};
 use PHPUnit\Framework\TestCase;
 use Smithy\Client\Dynamic\DynamicClientRuntime;
 use Smithy\Core\Serde\SchemaTraitRegistry;
-use Smithy\Protocol\RpcV2\RpcV2CborProtocol;
+use Smithy\Protocol\RpcV2\RpcV2CborClientProtocol;
 use Smithy\Tests\Client\Endpoint\Bytecode\Fixture\VariadicFunctionFixture;
 use Smithy\Tests\Client\Protocol\Utils\ServiceProtocolFixture;
 use Smithy\Tests\Client\Fake\TestAuthSchemeFixture;
@@ -81,7 +81,7 @@ final class DynamicClientRuntimeTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(
-            'mapped to ProtocolInterface class names'
+            'mapped to ClientProtocolInterface class names'
         );
 
         new DynamicClientRuntime(protocols: $protocols);
@@ -122,7 +122,7 @@ final class DynamicClientRuntimeTest extends TestCase
         yield 'protocol ID' => [
             'Protocol mappings must contain protocol shape IDs',
             static fn(): DynamicClientRuntime => new DynamicClientRuntime(
-                protocols: ['' => RpcV2CborProtocol::class]
+                protocols: ['' => RpcV2CborClientProtocol::class]
             )
         ];
         yield 'authentication scheme ID' => [

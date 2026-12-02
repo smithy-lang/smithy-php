@@ -27,7 +27,7 @@ contain wire-format rules. Protocols select a codec and apply protocol framing.
 Client pipeline
     |
     v
-ProtocolInterface
+ClientProtocolInterface
     |
     +-> HTTP binding routing
     |
@@ -150,7 +150,7 @@ extensions.
 
 ## Protocol Families
 
-All protocols implement `ProtocolInterface`.
+All protocols implement `ClientProtocolInterface`.
 
 | Protocol | Framing | Body codec |
 |---|---|---|

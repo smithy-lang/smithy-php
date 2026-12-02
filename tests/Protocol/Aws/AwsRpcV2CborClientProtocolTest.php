@@ -16,22 +16,22 @@ use Smithy\Core\Serde\Schema;
 use Smithy\Core\Shape\Document\StructDocument;
 use Smithy\Core\Shape\ShapeType;
 use Smithy\Http\Message\HttpTransportRequest;
-use Smithy\Protocol\Aws\AwsRpcV2CborProtocol;
-use Smithy\Protocol\RpcV2\RpcV2CborProtocol;
+use Smithy\Protocol\Aws\AwsRpcV2CborClientProtocol;
+use Smithy\Protocol\RpcV2\RpcV2CborClientProtocol;
 use Smithy\Tests\Client\Protocol\Utils\ProtocolServiceFixture;
 use Smithy\Tests\Protocol\RpcV2\Cbor\Fixtures\RpcV2CborOperationFixture;
 
-#[CoversClass(AwsRpcV2CborProtocol::class)]
-final class AwsRpcV2CborProtocolTest extends TestCase
+#[CoversClass(AwsRpcV2CborClientProtocol::class)]
+final class AwsRpcV2CborClientProtocolTest extends TestCase
 {
     public function testExtendsRpcV2CborProtocolWithItsId(): void
     {
-        $protocol = new AwsRpcV2CborProtocol(
+        $protocol = new AwsRpcV2CborClientProtocol(
             new ProtocolServiceFixture([])
         );
 
-        self::assertInstanceOf(RpcV2CborProtocol::class, $protocol);
-        self::assertSame(RpcV2CborProtocol::ID, $protocol->getId());
+        self::assertInstanceOf(RpcV2CborClientProtocol::class, $protocol);
+        self::assertSame(RpcV2CborClientProtocol::ID, $protocol->getId());
     }
 
     public function testOmitsQueryModeHeaderForOtherServices(): void
@@ -66,7 +66,7 @@ final class AwsRpcV2CborProtocolTest extends TestCase
         );
 
         return HttpTransportRequest::expect(
-            (new AwsRpcV2CborProtocol($service))
+            (new AwsRpcV2CborClientProtocol($service))
                 ->serializeRequest(
                     new RpcV2CborOperationFixture($schema, $schema),
                     StructDocument::fromMembers($schema, [])

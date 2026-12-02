@@ -23,7 +23,7 @@ use Smithy\Http\Client\HttpClientTransport;
 use Smithy\Http\Message\Response;
 use Smithy\Protocol\Aws\{
     AwsProtocolException,
-    RestXmlProtocol
+    RestXmlClientProtocol
 };
 use Smithy\ProtocolTests\RestXml\{
     RestXmlClient,
@@ -42,8 +42,8 @@ final class GeneratedClientProtocolTest extends RestXmlClientProtocolTestCase
     public function testReportsProtocolId(): void
     {
         self::assertSame(
-            RestXmlProtocol::ID,
-            (new RestXmlProtocol(RestXmlService::instance()))->getId()
+            RestXmlClientProtocol::ID,
+            (new RestXmlClientProtocol(RestXmlService::instance()))->getId()
         );
     }
 
@@ -105,7 +105,7 @@ XML
                 endpointResolver: new StaticEndpointResolver(
                     new Endpoint($endpoint)
                 ),
-                protocol: RestXmlProtocol::class,
+                protocol: RestXmlClientProtocol::class,
                 supportedAuthSchemes: [NoAuthScheme::instance()],
                 authSchemeResolver: StaticAuthSchemeResolver::noAuth(),
                 context: [

@@ -22,7 +22,7 @@ use Smithy\Client\Protocol\ProtocolResolverInterface;
 use Smithy\Client\Retry\RetryStrategyInterface;
 use Smithy\Core\Transport\TransportInterface;
 use Smithy\Core\Shape\ServiceInterface;
-use Smithy\Protocol\ProtocolInterface;
+use Smithy\Protocol\ClientProtocolInterface;
 
 /**
  * Client config fixture with one subclass-owned field.
@@ -30,7 +30,7 @@ use Smithy\Protocol\ProtocolInterface;
 final class RegionalClientConfigFixture extends ClientConfig
 {
     /**
-     * @param ProtocolInterface|class-string<ProtocolInterface>|null $protocol
+     * @param ClientProtocolInterface|class-string<ClientProtocolInterface>|null $protocol
      * @param list<AuthSchemeInterface> $supportedAuthSchemes
      * @param list<string> $authSchemePreference
      * @param array<string, mixed> $context
@@ -39,7 +39,7 @@ final class RegionalClientConfigFixture extends ClientConfig
     public function __construct(
         TransportInterface $transport,
         ?EndpointResolverInterface $endpointResolver = null,
-        ProtocolInterface|string|null $protocol = null,
+        ClientProtocolInterface|string|null $protocol = null,
         ?ProtocolResolverInterface $protocolResolver = null,
         ?string $protocolId = null,
         InterceptorChain $interceptors = new InterceptorChain(),

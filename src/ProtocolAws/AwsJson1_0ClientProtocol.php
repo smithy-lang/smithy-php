@@ -12,7 +12,7 @@ namespace Smithy\Protocol\Aws;
 /**
  * Implement the AWS JSON 1.0 protocol.
  */
-final class AwsJson1_0Protocol extends AbstractAwsJsonProtocol
+final class AwsJson1_0ClientProtocol extends AbstractAwsJsonClientProtocol
 {
     public const ID = 'aws.protocols#awsJson1_0';
 

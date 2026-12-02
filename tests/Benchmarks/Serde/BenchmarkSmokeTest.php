@@ -38,8 +38,8 @@ use Smithy\Http\Message\{
     Response
 };
 use Smithy\Protocol\RpcV2\{
-    RpcV2CborProtocol,
-    RpcV2JsonProtocol
+    RpcV2CborClientProtocol,
+    RpcV2JsonClientProtocol
 };
 
 require_once __DIR__
@@ -79,7 +79,7 @@ final class BenchmarkSmokeTest extends TestCase
         );
         $loader->register();
         $repository = new BenchmarkCaseRepository($modelPath);
-        $protocol = new RpcV2CborProtocol($repository->service());
+        $protocol = new RpcV2CborClientProtocol($repository->service());
 
         $requestCase = $repository->requests(
             'PutItemRequest_Baseline'
@@ -211,9 +211,9 @@ final class BenchmarkSmokeTest extends TestCase
         $loader->register();
         $repository = new BenchmarkCaseRepository(
             $modelPath,
-            RpcV2JsonProtocol::ID
+            RpcV2JsonClientProtocol::ID
         );
-        $protocol = new RpcV2JsonProtocol($repository->service());
+        $protocol = new RpcV2JsonClientProtocol($repository->service());
 
         $requestCase = $repository->requests(
             'WideTypesRequest_S'

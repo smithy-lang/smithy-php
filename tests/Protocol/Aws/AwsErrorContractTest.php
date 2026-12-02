@@ -21,16 +21,16 @@ use Smithy\Http\Message\{
     Response
 };
 use Smithy\Protocol\Aws\{
-    AwsJson1_0Protocol,
-    AwsJson1_1Protocol,
+    AwsJson1_0ClientProtocol,
+    AwsJson1_1ClientProtocol,
     AwsProtocolException,
-    AwsQueryProtocol,
-    Ec2QueryProtocol,
+    AwsQueryClientProtocol,
+    Ec2QueryClientProtocol,
     RestJsonErrorDeserializer,
-    RestJsonProtocol,
-    RestXmlProtocol
+    RestJsonClientProtocol,
+    RestXmlClientProtocol
 };
-use Smithy\Protocol\ProtocolInterface;
+use Smithy\Protocol\ClientProtocolInterface;
 use Smithy\ProtocolTests\AwsJson1_0;
 use Smithy\ProtocolTests\AwsJson1_1;
 use Smithy\ProtocolTests\AwsQuery;
@@ -51,7 +51,7 @@ final class AwsErrorContractTest extends TestCase
 
     /**
      * @return iterable<string, array{
-     *     ProtocolInterface,
+     *     ClientProtocolInterface,
      *     OperationInterface,
      *     string,
      *     array<string, class-string>,
@@ -94,7 +94,7 @@ final class AwsErrorContractTest extends TestCase
         ];
 
         yield 'awsJson1_0' => [
-            new AwsJson1_0Protocol(AwsJson1_0\AwsJson1_0Service::instance()),
+            new AwsJson1_0ClientProtocol(AwsJson1_0\AwsJson1_0Service::instance()),
             AwsJson1_0\Operation\GreetingWithErrorsOperation::instance(),
             AwsJson1_0\Exception\AwsJson1_0Exception::class,
             [
@@ -107,7 +107,7 @@ final class AwsErrorContractTest extends TestCase
             '{"__type":'
         ];
         yield 'awsJson1_1' => [
-            new AwsJson1_1Protocol(AwsJson1_1\AwsJson1_1Service::instance()),
+            new AwsJson1_1ClientProtocol(AwsJson1_1\AwsJson1_1Service::instance()),
             AwsJson1_1\Operation\GreetingWithErrorsOperation::instance(),
             AwsJson1_1\Exception\AwsJson1_1Exception::class,
             [
@@ -120,7 +120,7 @@ final class AwsErrorContractTest extends TestCase
             '{"__type":'
         ];
         yield 'restJson1' => [
-            new RestJsonProtocol(RestJson\RestJsonService::instance()),
+            new RestJsonClientProtocol(RestJson\RestJsonService::instance()),
             RestJson\Operation\GreetingWithErrorsOperation::instance(),
             RestJson\Exception\RestJsonException::class,
             [
@@ -133,7 +133,7 @@ final class AwsErrorContractTest extends TestCase
             '{"message":'
         ];
         yield 'restXml' => [
-            new RestXmlProtocol(RestXml\RestXmlService::instance()),
+            new RestXmlClientProtocol(RestXml\RestXmlService::instance()),
             RestXml\Operation\GreetingWithErrorsOperation::instance(),
             RestXml\Exception\RestXmlException::class,
             [
@@ -146,7 +146,7 @@ final class AwsErrorContractTest extends TestCase
             '<ErrorResponse><Error>'
         ];
         yield 'awsQuery' => [
-            new AwsQueryProtocol(AwsQuery\AwsQueryService::instance()),
+            new AwsQueryClientProtocol(AwsQuery\AwsQueryService::instance()),
             AwsQuery\Operation\GreetingWithErrorsOperation::instance(),
             AwsQuery\Exception\AwsQueryException::class,
             [
@@ -159,7 +159,7 @@ final class AwsErrorContractTest extends TestCase
             '<ErrorResponse><Error>'
         ];
         yield 'ec2Query' => [
-            new Ec2QueryProtocol(Ec2Query\Ec2QueryService::instance()),
+            new Ec2QueryClientProtocol(Ec2Query\Ec2QueryService::instance()),
             Ec2Query\Operation\GreetingWithErrorsOperation::instance(),
             Ec2Query\Exception\Ec2QueryException::class,
             [
@@ -178,7 +178,7 @@ final class AwsErrorContractTest extends TestCase
      */
     #[DataProvider('protocolProvider')]
     public function testModeledErrorWithMessage(
-        ProtocolInterface $protocol,
+        ClientProtocolInterface $protocol,
         OperationInterface $operation,
         string $serviceException,
         array $modeled,
@@ -208,7 +208,7 @@ final class AwsErrorContractTest extends TestCase
      */
     #[DataProvider('protocolProvider')]
     public function testModeledErrorWithoutMessageMember(
-        ProtocolInterface $protocol,
+        ClientProtocolInterface $protocol,
         OperationInterface $operation,
         string $serviceException,
         array $modeled,
@@ -238,7 +238,7 @@ final class AwsErrorContractTest extends TestCase
      */
     #[DataProvider('protocolProvider')]
     public function testModeledErrorWithoutAnyMessage(
-        ProtocolInterface $protocol,
+        ClientProtocolInterface $protocol,
         OperationInterface $operation,
         string $serviceException,
         array $modeled,
@@ -267,7 +267,7 @@ final class AwsErrorContractTest extends TestCase
      */
     #[DataProvider('protocolProvider')]
     public function testUnmodeledErrorCode(
-        ProtocolInterface $protocol,
+        ClientProtocolInterface $protocol,
         OperationInterface $operation,
         string $serviceException,
         array $modeled,
@@ -297,7 +297,7 @@ final class AwsErrorContractTest extends TestCase
      */
     #[DataProvider('protocolProvider')]
     public function testMalformedBody(
-        ProtocolInterface $protocol,
+        ClientProtocolInterface $protocol,
         OperationInterface $operation,
         string $serviceException,
         array $modeled,
@@ -326,7 +326,7 @@ final class AwsErrorContractTest extends TestCase
      */
     #[DataProvider('protocolProvider')]
     public function testRetryAfterOnModeledError(
-        ProtocolInterface $protocol,
+        ClientProtocolInterface $protocol,
         OperationInterface $operation,
         string $serviceException,
         array $modeled,
@@ -358,7 +358,7 @@ final class AwsErrorContractTest extends TestCase
      */
     #[DataProvider('protocolProvider')]
     public function testRetryAfterOnUnmodeledError(
-        ProtocolInterface $protocol,
+        ClientProtocolInterface $protocol,
         OperationInterface $operation,
         string $serviceException,
         array $modeled,
@@ -390,7 +390,7 @@ final class AwsErrorContractTest extends TestCase
      */
     #[DataProvider('protocolProvider')]
     public function testHttpRetryAfterGivesNoHint(
-        ProtocolInterface $protocol,
+        ClientProtocolInterface $protocol,
         OperationInterface $operation,
         string $serviceException,
         array $modeled,
@@ -415,7 +415,7 @@ final class AwsErrorContractTest extends TestCase
      */
     #[DataProvider('protocolProvider')]
     public function testAmzRetryAfterIsUsedWithHttpRetryAfter(
-        ProtocolInterface $protocol,
+        ClientProtocolInterface $protocol,
         OperationInterface $operation,
         string $serviceException,
         array $modeled,
@@ -503,7 +503,7 @@ final class AwsErrorContractTest extends TestCase
      * @param array{array<string, string>, string} $response
      */
     private function deserialize(
-        ProtocolInterface $protocol,
+        ClientProtocolInterface $protocol,
         OperationInterface $operation,
         int $status,
         array $response

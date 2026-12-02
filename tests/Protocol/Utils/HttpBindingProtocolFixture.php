@@ -9,12 +9,12 @@ declare(strict_types=1);
 
 namespace Smithy\Tests\Protocol\Utils;
 
-use Smithy\Protocol\AbstractHttpBindingProtocol;
+use Smithy\Protocol\AbstractHttpBindingClientProtocol;
 
 /**
  * Minimal JSON HTTP binding protocol for binding tests.
  */
-final class HttpBindingProtocolFixture extends AbstractHttpBindingProtocol
+final class HttpBindingProtocolFixture extends AbstractHttpBindingClientProtocol
 {
     protected static string $defaultContentType = 'application/json';
 

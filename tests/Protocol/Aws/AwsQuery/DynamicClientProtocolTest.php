@@ -34,7 +34,7 @@ use Smithy\Core\Shape\{
     OperationInterface,
     ShapeType
 };
-use Smithy\Protocol\Aws\AwsQueryProtocol;
+use Smithy\Protocol\Aws\AwsQueryClientProtocol;
 use Smithy\Tests\Protocol\Aws\AwsQuery\Support\AwsQueryClientProtocolTestCase;
 use Smithy\Tests\Protocol\Aws\AwsQuery\Utils\AwsQueryDynamicClient;
 use Smithy\Tests\Utils\Http\MockHttpClient;
@@ -56,9 +56,9 @@ final class DynamicClientProtocolTest extends AwsQueryClientProtocolTestCase
                 self::MODEL_PATH
             ),
             protocols: [
-                AwsQueryProtocol::ID => AwsQueryProtocol::class
+                AwsQueryClientProtocol::ID => AwsQueryClientProtocol::class
             ],
-            protocolPreference: [AwsQueryProtocol::ID],
+            protocolPreference: [AwsQueryClientProtocol::ID],
             httpClient: $http,
             endpoint: $endpoint,
             supportedAuthSchemes: [NoAuthScheme::instance()],

@@ -16,18 +16,18 @@ use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Http\Message\HttpTransportRequest;
 use Smithy\Protocol\Aws\{
-    AbstractAwsJsonProtocol,
-    AwsJson1_0Protocol
+    AbstractAwsJsonClientProtocol,
+    AwsJson1_0ClientProtocol
 };
 use Smithy\Tests\Client\Protocol\Utils\ProtocolServiceFixture;
 
-#[CoversClass(AbstractAwsJsonProtocol::class)]
-#[CoversClass(AwsJson1_0Protocol::class)]
-final class AwsJson1_0ProtocolTest extends TestCase
+#[CoversClass(AbstractAwsJsonClientProtocol::class)]
+#[CoversClass(AwsJson1_0ClientProtocol::class)]
+final class AwsJson1_0ClientProtocolTest extends TestCase
 {
     public function testOmitsQueryModeHeaderForOtherServices(): void
     {
-        $request = $this->serialize(new AwsJson1_0Protocol(
+        $request = $this->serialize(new AwsJson1_0ClientProtocol(
             new ProtocolServiceFixture([])
         ));
 
@@ -40,7 +40,7 @@ final class AwsJson1_0ProtocolTest extends TestCase
 
     public function testSendsQueryModeHeaderForQueryCompatibleServices(): void
     {
-        $request = $this->serialize(new AwsJson1_0Protocol(
+        $request = $this->serialize(new AwsJson1_0ClientProtocol(
             new ProtocolServiceFixture([
                 'aws.protocols#awsQueryCompatible' => []
             ])
@@ -51,7 +51,7 @@ final class AwsJson1_0ProtocolTest extends TestCase
 
     public function testTargetPrefixDefaultsToTheServiceShapeName(): void
     {
-        $request = $this->serialize(new AwsJson1_0Protocol(
+        $request = $this->serialize(new AwsJson1_0ClientProtocol(
             new ProtocolServiceFixture([])
         ));
 
@@ -60,7 +60,7 @@ final class AwsJson1_0ProtocolTest extends TestCase
 
     public function testUsesConfiguredTargetPrefix(): void
     {
-        $request = $this->serialize(new AwsJson1_0Protocol(
+        $request = $this->serialize(new AwsJson1_0ClientProtocol(
             new ProtocolServiceFixture([]),
             'Prefix'
         ));
@@ -72,10 +72,10 @@ final class AwsJson1_0ProtocolTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        new AwsJson1_0Protocol(new ProtocolServiceFixture([]), '');
+        new AwsJson1_0ClientProtocol(new ProtocolServiceFixture([]), '');
     }
 
-    private function serialize(AwsJson1_0Protocol $protocol): RequestInterface
+    private function serialize(AwsJson1_0ClientProtocol $protocol): RequestInterface
     {
         $operation = $this->createStub(OperationInterface::class);
         $operation->method('getName')->willReturn('Op');

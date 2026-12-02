@@ -30,7 +30,7 @@ use Smithy\Http\Message\{
 };
 use Smithy\Protocol\Aws\{
     AwsProtocolException,
-    Ec2QueryProtocol
+    Ec2QueryClientProtocol
 };
 use Smithy\ProtocolTests\Ec2Query\{
     Ec2QueryClient,
@@ -51,15 +51,15 @@ final class GeneratedClientProtocolTest extends Ec2QueryClientProtocolTestCase
     public function testReportsProtocolId(): void
     {
         self::assertSame(
-            Ec2QueryProtocol::ID,
-            (new Ec2QueryProtocol(Ec2QueryService::instance()))->getId()
+            Ec2QueryClientProtocol::ID,
+            (new Ec2QueryClientProtocol(Ec2QueryService::instance()))->getId()
         );
     }
 
     public function testFramesActionAndVersionParameters(): void
     {
         $request = HttpTransportRequest::expect(
-            (new Ec2QueryProtocol(
+            (new Ec2QueryClientProtocol(
                 Ec2QueryService::instance()
             ))->serializeRequest(
                 EmptyInputAndEmptyOutputOperation::instance(),
@@ -139,7 +139,7 @@ XML
                 endpointResolver: new StaticEndpointResolver(
                     new Endpoint($endpoint)
                 ),
-                protocol: Ec2QueryProtocol::class,
+                protocol: Ec2QueryClientProtocol::class,
                 supportedAuthSchemes: [NoAuthScheme::instance()],
                 authSchemeResolver: StaticAuthSchemeResolver::noAuth(),
                 context: [

@@ -21,12 +21,12 @@ use Smithy\Core\Transport\{
     TransportResponseInterface
 };
 use Smithy\Http\Message\HttpMessageExchange;
-use Smithy\Protocol\ProtocolInterface;
+use Smithy\Protocol\ClientProtocolInterface;
 
 /**
  * Protocol that records the service it was built for.
  */
-class ServiceProtocolFixture implements ProtocolInterface
+class ServiceProtocolFixture implements ClientProtocolInterface
 {
     public const ID = 'example#protocol';
 

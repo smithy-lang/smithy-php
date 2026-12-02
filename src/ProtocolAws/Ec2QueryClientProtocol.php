@@ -16,7 +16,7 @@ use Smithy\Core\Shape\OperationInterface;
 /**
  * Implement the EC2 Query protocol.
  */
-final class Ec2QueryProtocol extends AbstractQueryProtocol
+final class Ec2QueryClientProtocol extends AbstractQueryClientProtocol
 {
     public const ID = 'aws.protocols#ec2Query';
 

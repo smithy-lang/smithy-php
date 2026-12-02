@@ -13,13 +13,13 @@ use Smithy\Codec\Json\JsonCodec;
 use Smithy\Codec\Json\JsonCodecSettings;
 use Smithy\Core\Serde\TimestampFormat;
 use Smithy\Core\Shape\ServiceInterface;
-use Smithy\Protocol\AbstractHttpBindingProtocol;
+use Smithy\Protocol\AbstractHttpBindingClientProtocol;
 use Smithy\Protocol\ProtocolSettings;
 
 /**
  * Implement the AWS Rest JSON protocol.
  */
-final class RestJsonProtocol extends AbstractHttpBindingProtocol
+final class RestJsonClientProtocol extends AbstractHttpBindingClientProtocol
 {
     public const ID = 'aws.protocols#restJson1';
 

@@ -29,7 +29,7 @@ use Smithy\Http\Message\{
     Response
 };
 use Smithy\Protocol\Aws\{
-    AwsJson1_1Protocol,
+    AwsJson1_1ClientProtocol,
     AwsProtocolException
 };
 use Smithy\ProtocolTests\AwsJson1_1\{
@@ -51,15 +51,15 @@ final class GeneratedClientProtocolTest extends AwsJson1_1ClientProtocolTestCase
     public function testReportsProtocolId(): void
     {
         self::assertSame(
-            AwsJson1_1Protocol::ID,
-            (new AwsJson1_1Protocol(AwsJson1_1Service::instance()))->getId()
+            AwsJson1_1ClientProtocol::ID,
+            (new AwsJson1_1ClientProtocol(AwsJson1_1Service::instance()))->getId()
         );
     }
 
     public function testUsesConfiguredTargetPrefix(): void
     {
         $request = HttpTransportRequest::expect(
-            (new AwsJson1_1Protocol(
+            (new AwsJson1_1ClientProtocol(
                 AwsJson1_1Service::instance(),
                 'CustomService'
             ))->serializeRequest(
@@ -128,7 +128,7 @@ final class GeneratedClientProtocolTest extends AwsJson1_1ClientProtocolTestCase
                 endpointResolver: new StaticEndpointResolver(
                     new Endpoint($endpoint)
                 ),
-                protocol: AwsJson1_1Protocol::class,
+                protocol: AwsJson1_1ClientProtocol::class,
                 supportedAuthSchemes: [NoAuthScheme::instance()],
                 retryStrategy: NoRetryStrategy::instance(),
                 authSchemeResolver: StaticAuthSchemeResolver::noAuth()

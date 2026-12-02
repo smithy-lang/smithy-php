@@ -36,7 +36,7 @@ use Smithy\Core\Shape\{
     OperationInterface,
     ShapeType
 };
-use Smithy\Protocol\Aws\RestJsonProtocol;
+use Smithy\Protocol\Aws\RestJsonClientProtocol;
 use Smithy\Tests\Protocol\Aws\RestJson\Support\RestJsonClientProtocolTestCase;
 use Smithy\Tests\Utils\Http\MockHttpClient;
 
@@ -57,9 +57,9 @@ final class DynamicClientProtocolTest extends RestJsonClientProtocolTestCase
                 self::MODEL_PATH
             ),
             protocols: [
-                RestJsonProtocol::ID => RestJsonProtocol::class
+                RestJsonClientProtocol::ID => RestJsonClientProtocol::class
             ],
-            protocolPreference: [RestJsonProtocol::ID],
+            protocolPreference: [RestJsonClientProtocol::ID],
             httpClient: $http,
             endpoint: $endpoint,
             supportedAuthSchemes: [NoAuthScheme::instance()],

@@ -10,10 +10,10 @@ Protocols convert an operation and input shape into a transport request, then
 convert a transport response into an output shape or service exception.
 HTTP protocols retain PSR-7 messages inside HTTP-specific transport envelopes.
 
-All protocol implementations satisfy `ProtocolInterface`:
+All protocol implementations satisfy `ClientProtocolInterface`:
 
 ```php
-interface ProtocolInterface
+interface ClientProtocolInterface
 {
     public function getId(): string;
 
@@ -74,7 +74,7 @@ AWS JSON, AWS Rest JSON, AWS Rest XML, AWS Query, and EC2 Query.
 
 ## HTTP Binding Protocols
 
-`AbstractHttpBindingProtocol` implements RestJson and RestXml request and
+`AbstractHttpBindingClientProtocol` implements RestJson and RestXml request and
 response flow.
 
 ### Request flow
@@ -125,9 +125,9 @@ validated before entering trusted normalized message paths.
 
 ## RestJson
 
-`Smithy\Protocol\Aws\RestJsonProtocol` combines:
+`Smithy\Protocol\Aws\RestJsonClientProtocol` combines:
 
-- `AbstractHttpBindingProtocol`
+- `AbstractHttpBindingClientProtocol`
 - `JsonCodec`
 - `RestJsonErrorDeserializer`
 - `application/json`
@@ -144,9 +144,9 @@ body error fields.
 
 ## RestXml
 
-`Smithy\Protocol\Aws\RestXmlProtocol` combines:
+`Smithy\Protocol\Aws\RestXmlClientProtocol` combines:
 
-- `AbstractHttpBindingProtocol`
+- `AbstractHttpBindingClientProtocol`
 - `XmlCodec`
 - `RestXmlErrorDeserializer`
 - `application/xml`
@@ -156,9 +156,9 @@ The client config can supply the service's default XML namespace.
 
 ## AWS JSON
 
-`Smithy\Protocol\Aws\AwsJson1_0Protocol` and
-`Smithy\Protocol\Aws\AwsJson1_1Protocol` extend
-`AbstractAwsJsonProtocol`.
+`Smithy\Protocol\Aws\AwsJson1_0ClientProtocol` and
+`Smithy\Protocol\Aws\AwsJson1_1ClientProtocol` extend
+`AbstractAwsJsonClientProtocol`.
 
 AWS JSON protocols:
 
@@ -178,7 +178,7 @@ uses the `application/x-amz-json-1.1` content type.
 
 ## AWS Query
 
-`AwsQueryProtocol` extends `AbstractQueryProtocol`.
+`AwsQueryClientProtocol` extends `AbstractQueryClientProtocol`.
 
 Requests are form URL encoded and include the action and service version.
 Responses use XML. The XML deserializer descends through the operation result
@@ -186,7 +186,7 @@ wrapper before hydrating the output.
 
 ## EC2 Query
 
-`Ec2QueryProtocol` extends the query base with EC2-specific form settings:
+`Ec2QueryClientProtocol` extends the query base with EC2-specific form settings:
 
 - capitalized resolved wire names
 - flattened lists
@@ -197,7 +197,7 @@ Responses use the `<OperationResponse>` wrapper.
 
 ## RPC v2 CBOR
 
-`RpcV2CborProtocol` extends `AbstractRpcV2Protocol`.
+`RpcV2CborClientProtocol` extends `AbstractRpcV2ClientProtocol`.
 
 The request target is:
 

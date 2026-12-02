@@ -28,19 +28,19 @@ use Smithy\Http\Message\{
 };
 use Smithy\Protocol\Exception\ProtocolException;
 use Smithy\Protocol\HttpErrorDeserializer;
-use Smithy\Protocol\RpcV2\AbstractRpcV2Protocol;
-use Smithy\Protocol\RpcV2\RpcV2CborProtocol;
+use Smithy\Protocol\RpcV2\AbstractRpcV2ClientProtocol;
+use Smithy\Protocol\RpcV2\RpcV2CborClientProtocol;
 use Smithy\Protocol\RpcV2\RpcV2ErrorDeserializer;
 use Smithy\Tests\Client\Protocol\Utils\ProtocolServiceFixture;
 use Smithy\Tests\Http\Message\Utils\GenericStreamFixture;
 use Smithy\Tests\Protocol\RpcV2\Cbor\Fixtures\RpcV2CborOperationFixture;
 use Smithy\Tests\Protocol\RpcV2\Cbor\Fixtures\RpcV2CborServiceExceptionFixture;
 
-#[CoversClass(AbstractRpcV2Protocol::class)]
+#[CoversClass(AbstractRpcV2ClientProtocol::class)]
 #[CoversClass(HttpErrorDeserializer::class)]
-#[CoversClass(RpcV2CborProtocol::class)]
+#[CoversClass(RpcV2CborClientProtocol::class)]
 #[CoversClass(RpcV2ErrorDeserializer::class)]
-final class RpcV2CborProtocolTest extends TestCase
+final class RpcV2CborClientProtocolTest extends TestCase
 {
     public function testSerializesUnitInputRequest(): void
     {
@@ -50,7 +50,7 @@ final class RpcV2CborProtocolTest extends TestCase
             outputSchema: $schema
         );
 
-        $protocol = new RpcV2CborProtocol(new ProtocolServiceFixture([]));
+        $protocol = new RpcV2CborClientProtocol(new ProtocolServiceFixture([]));
         $request = $protocol->serializeRequest(
             $operation,
             StructDocument::fromMembers($schema, [])
@@ -88,7 +88,7 @@ final class RpcV2CborProtocolTest extends TestCase
             inputSchema: $schema,
             outputSchema: $schema
         );
-        $protocol = new RpcV2CborProtocol(new ProtocolServiceFixture([]));
+        $protocol = new RpcV2CborClientProtocol(new ProtocolServiceFixture([]));
         $transportRequest = $protocol->serializeRequest(
             $operation,
             StructDocument::fromMembers($schema, [])
@@ -127,7 +127,7 @@ final class RpcV2CborProtocolTest extends TestCase
             requestTarget: 'CustomService.CustomOperation'
         );
 
-        $protocol = new RpcV2CborProtocol(new ProtocolServiceFixture([]));
+        $protocol = new RpcV2CborClientProtocol(new ProtocolServiceFixture([]));
         $request = $protocol->serializeRequest(
             $operation,
             StructDocument::fromMembers($schema, [])
@@ -162,7 +162,7 @@ final class RpcV2CborProtocolTest extends TestCase
                 . '"<Service>.<Operation>" form.'
         );
 
-        (new RpcV2CborProtocol(new ProtocolServiceFixture([])))->serializeRequest(
+        (new RpcV2CborClientProtocol(new ProtocolServiceFixture([])))->serializeRequest(
             $operation,
             StructDocument::fromMembers($schema, [])
         );
@@ -186,7 +186,7 @@ final class RpcV2CborProtocolTest extends TestCase
             inputSchema: $schema,
             outputSchema: $schema
         );
-        $protocol = new RpcV2CborProtocol(new ProtocolServiceFixture([]));
+        $protocol = new RpcV2CborClientProtocol(new ProtocolServiceFixture([]));
 
         $request = $protocol->serializeRequest(
             $operation,
@@ -216,7 +216,7 @@ final class RpcV2CborProtocolTest extends TestCase
         );
         $body = self::serializeStruct($outputSchema, ['ok']);
 
-        $output = (new RpcV2CborProtocol(new ProtocolServiceFixture([])))->deserializeResponse(
+        $output = (new RpcV2CborClientProtocol(new ProtocolServiceFixture([])))->deserializeResponse(
             $operation,
             new HttpTransportResponse(new Response(
                 status: 200,
@@ -244,7 +244,7 @@ final class RpcV2CborProtocolTest extends TestCase
             'missing body for non-Unit output'
         );
 
-        (new RpcV2CborProtocol(new ProtocolServiceFixture([])))->deserializeResponse(
+        (new RpcV2CborClientProtocol(new ProtocolServiceFixture([])))->deserializeResponse(
             self::operation(
                 inputSchema: self::unitSchema(),
                 outputSchema: self::messageSchema('smithy.example#Output')
@@ -265,7 +265,7 @@ final class RpcV2CborProtocolTest extends TestCase
         $outputSchema = self::messageSchema('smithy.example#Output');
         $body = self::serializeStruct($outputSchema, ['ok']);
 
-        $output = (new RpcV2CborProtocol(new ProtocolServiceFixture([])))->deserializeResponse(
+        $output = (new RpcV2CborClientProtocol(new ProtocolServiceFixture([])))->deserializeResponse(
             self::operation(
                 inputSchema: self::unitSchema(),
                 outputSchema: $outputSchema
@@ -293,7 +293,7 @@ final class RpcV2CborProtocolTest extends TestCase
         $this->expectException(ProtocolException::class);
         $this->expectExceptionMessage('invalid Smithy-Protocol header');
 
-        (new RpcV2CborProtocol(new ProtocolServiceFixture([])))->deserializeResponse(
+        (new RpcV2CborClientProtocol(new ProtocolServiceFixture([])))->deserializeResponse(
             $operation,
             new HttpTransportResponse(new Response(
                 status: 200,
@@ -319,7 +319,7 @@ final class RpcV2CborProtocolTest extends TestCase
         );
 
         try {
-            (new RpcV2CborProtocol(new ProtocolServiceFixture([])))->deserializeResponse(
+            (new RpcV2CborClientProtocol(new ProtocolServiceFixture([])))->deserializeResponse(
                 $operation,
                 new HttpTransportResponse(new Response(
                     status: 400,
@@ -351,7 +351,7 @@ final class RpcV2CborProtocolTest extends TestCase
         );
 
         try {
-            (new RpcV2CborProtocol(new ProtocolServiceFixture([])))->deserializeResponse(
+            (new RpcV2CborClientProtocol(new ProtocolServiceFixture([])))->deserializeResponse(
                 $operation,
                 new HttpTransportResponse(new Response(
                     status: 500,
@@ -379,7 +379,7 @@ final class RpcV2CborProtocolTest extends TestCase
         $this->expectException(ApiException::class);
         $this->expectExceptionMessage('HTTP 400');
 
-        (new RpcV2CborProtocol(new ProtocolServiceFixture([])))->deserializeResponse(
+        (new RpcV2CborClientProtocol(new ProtocolServiceFixture([])))->deserializeResponse(
             self::operation(
                 inputSchema: self::unitSchema(),
                 outputSchema: self::unitSchema()
@@ -403,7 +403,7 @@ final class RpcV2CborProtocolTest extends TestCase
         $body->expects(self::never())->method('getContents');
 
         try {
-            (new RpcV2CborProtocol(new ProtocolServiceFixture([])))->deserializeResponse(
+            (new RpcV2CborClientProtocol(new ProtocolServiceFixture([])))->deserializeResponse(
                 self::operation(
                     inputSchema: self::unitSchema(),
                     outputSchema: self::unitSchema(),

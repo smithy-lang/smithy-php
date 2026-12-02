@@ -38,7 +38,7 @@ use Smithy\Http\Message\{
     HttpTransportResponse,
     Request
 };
-use Smithy\Protocol\ProtocolInterface;
+use Smithy\Protocol\ClientProtocolInterface;
 use Smithy\Protocol\Utils\{
     ComponentUri,
     ResponseBody,
@@ -48,7 +48,7 @@ use Smithy\Protocol\Utils\{
 /**
  * Share request and response behavior for the AWS query protocol family.
  */
-abstract class AbstractQueryProtocol implements ProtocolInterface
+abstract class AbstractQueryClientProtocol implements ClientProtocolInterface
 {
     private const CONTENT_TYPE = 'application/x-www-form-urlencoded';
 

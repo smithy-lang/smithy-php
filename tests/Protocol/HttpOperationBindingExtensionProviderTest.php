@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
 use Smithy\Codec\Json\JsonCodec;
 use Smithy\Core\Endpoint\Endpoint;
 use Smithy\Http\Message\HttpTransportRequest;
-use Smithy\Protocol\AbstractHttpBindingProtocol;
+use Smithy\Protocol\AbstractHttpBindingClientProtocol;
 use Smithy\Protocol\HttpErrorDeserializer;
 use Smithy\Protocol\HttpOperationBindingExtension;
 use Smithy\Protocol\HttpOperationBindingExtensionProvider;
@@ -25,7 +25,7 @@ use Smithy\Tests\Protocol\Utils\HttpBindingInputShapeFixture;
 use Smithy\Tests\Protocol\Utils\HttpBindingProtocolFixture;
 use Smithy\Tests\Protocol\Utils\UnusedErrorDeserializerFixture;
 
-#[CoversClass(AbstractHttpBindingProtocol::class)]
+#[CoversClass(AbstractHttpBindingClientProtocol::class)]
 #[CoversClass(HttpErrorDeserializer::class)]
 #[CoversClass(HttpOperationBindingExtensionProvider::class)]
 final class HttpOperationBindingExtensionProviderTest extends TestCase

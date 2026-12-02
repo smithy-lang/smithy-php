@@ -18,9 +18,9 @@ use Smithy\Core\Transport\{
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Http\Message\HttpMessageExchange;
-use Smithy\Protocol\ProtocolInterface;
+use Smithy\Protocol\ClientProtocolInterface;
 
-final class IdempotentTestProtocolFixture implements ProtocolInterface
+final class IdempotentTestProtocolFixture implements ClientProtocolInterface
 {
     public function getId(): string
     {
