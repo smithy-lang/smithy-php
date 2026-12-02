@@ -76,3 +76,25 @@ The projected JSON AST is written to:
 ```text
 build/codegen-output/smithy/rpcv2-json/model/model.json
 ```
+
+## Query-compatible services
+
+The committed models `models/aws-json-1-0-query-compatible.json` and
+`models/rpcv2-cbor-query-compatible.json` hold the services marked with
+`aws.protocols#awsQueryCompatible`, plus the RPC v2 CBOR service without it.
+They come from Maven artifact
+`software.amazon.smithy:smithy-aws-protocol-tests:1.73.0` and the Smithy CLI.
+No PHP is generated from them. The protocol tests load them through the
+dynamic client.
+
+To update a model, run the projection:
+
+```shell
+smithy build \
+    --config tools/codegen-output/smithy-build.json \
+    --projection aws-json-1-0-query-compatible \
+    --output build/codegen-output/smithy
+```
+
+Use `--projection rpcv2-cbor-query-compatible` for the CBOR model. The projected
+JSON AST is written to `build/codegen-output/smithy/<projection>/model/model.json`.

@@ -17,7 +17,10 @@ use Smithy\Protocol\RpcV2\{
     RpcV2JsonProtocol
 };
 use Smithy\Tests\Client\Dynamic\Utils\IdentifiedProtocolFixture;
-use Smithy\Tests\Client\Protocol\Utils\ProtocolServiceFixture;
+use Smithy\Tests\Client\Protocol\Utils\{
+    ProtocolServiceFixture,
+    ServiceAwareProtocolFixture
+};
 
 #[CoversClass(ProtocolResolver::class)]
 final class ProtocolResolverTest extends TestCase
@@ -98,6 +101,46 @@ final class ProtocolResolverTest extends TestCase
                     $first->getId() => true,
                     $second->getId() => true
                 ])
+            )
+        );
+    }
+
+    public function testAdaptsRegisteredProtocolSelectedByPreference(): void
+    {
+        $protocol = new ServiceAwareProtocolFixture('example#aware');
+        $resolved = (new ProtocolResolver([
+            $protocol->getId() => $protocol
+        ]))->resolveProtocol(
+            new ProtocolServiceFixture([$protocol->getId() => true])
+        );
+
+        self::assertInstanceOf(ServiceAwareProtocolFixture::class, $resolved);
+        self::assertTrue($resolved->forService);
+    }
+
+    public function testAdaptsRegisteredProtocolSelectedById(): void
+    {
+        $protocol = new ServiceAwareProtocolFixture('example#aware');
+        $resolved = (new ProtocolResolver([
+            $protocol->getId() => $protocol
+        ]))->resolveProtocol(
+            new ProtocolServiceFixture([$protocol->getId() => true]),
+            protocolId: $protocol->getId()
+        );
+
+        self::assertInstanceOf(ServiceAwareProtocolFixture::class, $resolved);
+        self::assertTrue($resolved->forService);
+    }
+
+    public function testLeavesExplicitProtocolAsPassed(): void
+    {
+        $protocol = new ServiceAwareProtocolFixture('example#aware');
+
+        self::assertSame(
+            $protocol,
+            (new ProtocolResolver())->resolveProtocol(
+                new ProtocolServiceFixture([$protocol->getId() => true]),
+                protocol: $protocol
             )
         );
     }

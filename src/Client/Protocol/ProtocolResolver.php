@@ -13,7 +13,8 @@ use Smithy\Core\Shape\ServiceInterface;
 use Smithy\Protocol\{
     ProtocolInterface,
     RpcV2\RpcV2CborProtocol,
-    RpcV2\RpcV2JsonProtocol
+    RpcV2\RpcV2JsonProtocol,
+    ServiceAwareProtocolInterface
 };
 
 /**
@@ -101,6 +102,10 @@ final class ProtocolResolver implements ProtocolResolverInterface
             }
             $this->assertModeled($service, $resolvedId);
 
+            // shortcut: an explicit protocol is used as passed, so one that
+            // needs service traits must be configured by its owner. Apply
+            // forService() here once explicit protocols can be swapped
+            // without losing their explicit status.
             return $protocol;
         }
 
@@ -114,12 +119,12 @@ final class ProtocolResolver implements ProtocolResolverInterface
             }
             $this->assertModeled($service, $protocolId);
 
-            return $protocol;
+            return self::forService($service, $protocol);
         }
 
         $applicable = $this->getApplicableProtocols($service);
         if ($applicable !== []) {
-            return \reset($applicable);
+            return self::forService($service, \reset($applicable));
         }
 
         $traits = \array_keys($service->getSchema()->getTraitsById());
@@ -157,6 +162,16 @@ final class ProtocolResolver implements ProtocolResolverInterface
         }
 
         return $applicable;
+    }
+
+    private static function forService(
+        ServiceInterface $service,
+        ProtocolInterface $protocol
+    ): ProtocolInterface
+    {
+        return $protocol instanceof ServiceAwareProtocolInterface
+            ? $protocol->forService($service)
+            : $protocol;
     }
 
     /**

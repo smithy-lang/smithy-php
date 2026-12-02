@@ -24,7 +24,10 @@ use Smithy\Core\Serde\{
     SerializableStructInterface,
     TimestampFormat
 };
-use Smithy\Core\Shape\OperationInterface;
+use Smithy\Core\Shape\{
+    OperationInterface,
+    ServiceInterface
+};
 use Smithy\Http\Message\{
     HttpMessageExchange,
     HttpTransportRequest,
@@ -32,7 +35,10 @@ use Smithy\Http\Message\{
     Request
 };
 use Smithy\Protocol\Exception\ProtocolException;
-use Smithy\Protocol\ProtocolInterface;
+use Smithy\Protocol\{
+    ProtocolInterface,
+    ServiceAwareProtocolInterface
+};
 use Smithy\Protocol\Utils\{
     ComponentUri,
     ResponseBody,
@@ -42,7 +48,7 @@ use Smithy\Protocol\Utils\{
 /**
  * Implement shared AWS JSON RPC request and response behavior.
  */
-abstract class AbstractAwsJsonProtocol implements ProtocolInterface
+abstract class AbstractAwsJsonProtocol implements ServiceAwareProtocolInterface
 {
     protected const HEADER_CONTENT_LENGTH = 'content-length';
     protected const HEADER_CONTENT_TYPE = 'content-type';
@@ -61,8 +67,14 @@ abstract class AbstractAwsJsonProtocol implements ProtocolInterface
      */
     private array $outputByOperation = [];
 
-    public function __construct(
-        private readonly ?string $targetPrefix = null
+    /**
+     * @param bool $awsQueryCompatible Send `x-amzn-query-mode: true` and read
+     *     error codes and faults from `x-amzn-query-error`. The client turns
+     *     this on for services marked `awsQueryCompatible`.
+     */
+    final public function __construct(
+        private readonly ?string $targetPrefix = null,
+        private readonly bool $awsQueryCompatible = false
     )
     {
         if ($targetPrefix === '') {
@@ -75,7 +87,25 @@ abstract class AbstractAwsJsonProtocol implements ProtocolInterface
             defaultTimestampFormat: TimestampFormat::EpochSeconds,
             honorJsonName: false
         ));
-        $this->errorDeserializer = new AwsJsonErrorDeserializer($this->codec);
+        $this->errorDeserializer = new AwsJsonErrorDeserializer(
+            $this->codec,
+            $awsQueryCompatible
+        );
+    }
+
+    /**
+     * Return a query-compatible copy for services marked
+     * `awsQueryCompatible`.
+     */
+    public function forService(ServiceInterface $service): ProtocolInterface
+    {
+        if ($this->awsQueryCompatible
+            || !QueryCompatibleError::appliesTo($service)
+        ) {
+            return $this;
+        }
+
+        return new static($this->targetPrefix, true);
     }
 
     /** @inheritDoc */
@@ -117,6 +147,13 @@ abstract class AbstractAwsJsonProtocol implements ProtocolInterface
                 [$target]
             ]
         ];
+
+        if ($this->awsQueryCompatible) {
+            $headers[QueryCompatibleError::MODE_HEADER] = [
+                'x-amzn-query-mode',
+                ['true']
+            ];
+        }
 
         return new HttpTransportRequest(
             Request::fromNormalized(
