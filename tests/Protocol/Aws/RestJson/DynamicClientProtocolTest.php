@@ -57,7 +57,7 @@ final class DynamicClientProtocolTest extends RestJsonClientProtocolTestCase
                 self::MODEL_PATH
             ),
             protocols: [
-                RestJsonProtocol::ID => new RestJsonProtocol()
+                RestJsonProtocol::ID => RestJsonProtocol::class
             ],
             protocolPreference: [RestJsonProtocol::ID],
             httpClient: $http,

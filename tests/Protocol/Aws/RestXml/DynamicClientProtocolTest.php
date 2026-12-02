@@ -51,7 +51,7 @@ final class DynamicClientProtocolTest extends RestXmlClientProtocolTestCase
                 self::MODEL_PATH
             ),
             protocols: [
-                RestXmlProtocol::ID => new RestXmlProtocol()
+                RestXmlProtocol::ID => RestXmlProtocol::class
             ],
             protocolPreference: [RestXmlProtocol::ID],
             httpClient: $http,

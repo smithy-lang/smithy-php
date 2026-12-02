@@ -27,7 +27,10 @@ use Smithy\Client\ClientConfig;
 use Smithy\Client\ExplicitClientConfigField;
 use Smithy\Client\Endpoint\StaticEndpointResolver;
 use Smithy\Client\Interceptor\IdempotencyTokenInterceptor;
-use Smithy\Client\Protocol\ProtocolResolver;
+use Smithy\Client\Protocol\{
+    ProtocolResolver,
+    ProtocolResolverInterface
+};
 use Smithy\Client\Retry\{
     NoRetryStrategy,
     RetryStrategyInterface,
@@ -40,15 +43,20 @@ use Smithy\Core\Shape\{
     ShapeType
 };
 use Smithy\Http\Client\HttpClientTransport;
-use Smithy\Tests\Client\Dynamic\Utils\IdentifiedProtocolFixture;
 use Smithy\Tests\Client\Fake\{
     FakeInput,
     FakeOperation,
     FakeProtocol,
     FakeService,
+    FakeServiceProtocolFixture,
+    OtherFakeServiceProtocolFixture,
     RecordingInterceptor,
     RegionalClientConfigFixture,
     TestAuthSchemeFixture
+};
+use Smithy\Tests\Client\Protocol\Utils\{
+    FirstServiceProtocolFixture,
+    SecondServiceProtocolFixture
 };
 use Smithy\Tests\Utils\Http\MockHttpClient;
 
@@ -96,7 +104,7 @@ final class ClientConfigTest extends TestCase
                 new Endpoint('https://a.test')
             ),
             protocolResolver: new ProtocolResolver([
-                FakeProtocol::ID => $protocol = new FakeProtocol()
+                FakeProtocol::ID => FakeServiceProtocolFixture::class
             ])
         );
 
@@ -112,14 +120,16 @@ final class ClientConfigTest extends TestCase
                 new Endpoint('https://a.test')
             ),
             protocolResolver: new ProtocolResolver([
-                FakeProtocol::ID => $protocol = new FakeProtocol()
+                FakeProtocol::ID => FakeServiceProtocolFixture::class
             ])
         );
         $resolved = $config
             ->withService(FakeService::instance())
             ->resolveProtocol();
 
-        self::assertSame($protocol, $resolved->getProtocol());
+        $protocol = $resolved->getProtocol();
+        self::assertInstanceOf(FakeServiceProtocolFixture::class, $protocol);
+        self::assertSame(FakeService::instance(), $protocol->service);
         self::assertNull($resolved->protocolId);
     }
 
@@ -142,66 +152,73 @@ final class ClientConfigTest extends TestCase
 
     public function testReplacingResolverInvalidatesResolvedProtocol(): void
     {
-        $first = new FakeProtocol();
-        $second = new FakeProtocol();
         $config = new ClientConfig(
             transport: new HttpClientTransport(new MockHttpClient()),
             endpointResolver: new StaticEndpointResolver(
                 new Endpoint('https://a.test')
             ),
             protocolResolver: new ProtocolResolver([
-                FakeProtocol::ID => $first
+                FakeProtocol::ID => FakeServiceProtocolFixture::class
             ]),
             service: FakeService::instance()
         );
         $resolved = $config->resolveProtocol();
 
         $updated = $resolved->withProtocolResolver(new ProtocolResolver([
-            FakeProtocol::ID => $second
+            FakeProtocol::ID => OtherFakeServiceProtocolFixture::class
         ]));
 
-        self::assertSame($second, $updated->getProtocol());
+        self::assertInstanceOf(
+            OtherFakeServiceProtocolFixture::class,
+            $updated->getProtocol()
+        );
     }
 
     public function testChangingServiceInvalidatesResolvedProtocol(): void
     {
-        $first = new IdentifiedProtocolFixture('example#first');
-        $second = new IdentifiedProtocolFixture('example#second');
         $config = new ClientConfig(
             transport: new HttpClientTransport(new MockHttpClient()),
             endpointResolver: new StaticEndpointResolver(
                 new Endpoint('https://a.test')
             ),
             protocolResolver: new ProtocolResolver([
-                $first->getId() => $first,
-                $second->getId() => $second
+                FirstServiceProtocolFixture::ID =>
+                    FirstServiceProtocolFixture::class,
+                SecondServiceProtocolFixture::ID =>
+                    SecondServiceProtocolFixture::class
             ]),
-            service: $this->serviceWithProtocol($first->getId())
+            service: $this->serviceWithProtocol(
+                FirstServiceProtocolFixture::ID
+            )
         );
         $resolved = $config->resolveProtocol();
 
         $updated = $resolved
-            ->withService($this->serviceWithProtocol($second->getId()))
+            ->withService($this->serviceWithProtocol(
+                SecondServiceProtocolFixture::ID
+            ))
             ->resolveProtocol();
 
-        self::assertSame($second, $updated->getProtocol());
+        self::assertInstanceOf(
+            SecondServiceProtocolFixture::class,
+            $updated->getProtocol()
+        );
     }
 
     public function testListsRegisteredAndApplicableProtocols(): void
     {
-        $protocol = new FakeProtocol();
         $config = $this->baseConfig()
             ->withProtocolResolver(new ProtocolResolver([
-                FakeProtocol::ID => $protocol
+                FakeProtocol::ID => FakeServiceProtocolFixture::class
             ]))
             ->withService(FakeService::instance());
 
         self::assertSame(
-            [FakeProtocol::ID => $protocol],
+            [FakeProtocol::ID => FakeServiceProtocolFixture::class],
             $config->getRegisteredProtocols()
         );
         self::assertSame(
-            [FakeProtocol::ID => $protocol],
+            [FakeProtocol::ID => FakeServiceProtocolFixture::class],
             $config->getApplicableProtocols()
         );
     }
@@ -631,7 +648,7 @@ final class ClientConfigTest extends TestCase
                 new Endpoint('https://a.test')
             ),
             protocolResolver: new ProtocolResolver([
-                FakeProtocol::ID => $protocol
+                FakeProtocol::ID => FakeServiceProtocolFixture::class
             ]),
             region: 'test-region'
         );
@@ -643,12 +660,14 @@ final class ClientConfigTest extends TestCase
 
         self::assertInstanceOf(RegionalClientConfigFixture::class, $new);
         self::assertSame('test-region', $new->region);
-        self::assertSame($protocol, $new->getProtocol());
+        self::assertInstanceOf(
+            FakeServiceProtocolFixture::class,
+            $new->getProtocol()
+        );
     }
 
     public function testSubclassFieldsSurviveWithProtocolResolver(): void
     {
-        $protocol = new FakeProtocol();
         $orig = new RegionalClientConfigFixture(
             protocol: null,
             transport: new HttpClientTransport(new MockHttpClient()),
@@ -660,14 +679,17 @@ final class ClientConfigTest extends TestCase
 
         $new = $orig
             ->withProtocolResolver(new ProtocolResolver([
-                FakeProtocol::ID => $protocol
+                FakeProtocol::ID => FakeServiceProtocolFixture::class
             ]))
             ->withService(FakeService::instance())
             ->resolveProtocol();
 
         self::assertInstanceOf(RegionalClientConfigFixture::class, $new);
         self::assertSame('test-region', $new->region);
-        self::assertSame($protocol, $new->getProtocol());
+        self::assertInstanceOf(
+            FakeServiceProtocolFixture::class,
+            $new->getProtocol()
+        );
     }
 
     /**
@@ -688,7 +710,7 @@ final class ClientConfigTest extends TestCase
         yield 'protocolResolver' => [
             ExplicitClientConfigField::ProtocolResolver,
             static fn() => new ProtocolResolver([
-                FakeProtocol::ID => new FakeProtocol()
+                FakeProtocol::ID => FakeServiceProtocolFixture::class
             ]),
             'withProtocolResolver'
         ];
@@ -760,7 +782,7 @@ final class ClientConfigTest extends TestCase
                 new Endpoint('https://a.test')
             ),
             protocolResolver: new ProtocolResolver([
-                FakeProtocol::ID => new FakeProtocol()
+                FakeProtocol::ID => FakeServiceProtocolFixture::class
             ])
         );
         $resolved = $config->withService(FakeService::instance())
@@ -770,6 +792,109 @@ final class ClientConfigTest extends TestCase
         self::assertFalse(
             $resolved->withProtocolId(FakeProtocol::ID)
                 ->isExplicit(ExplicitClientConfigField::Protocol)
+        );
+    }
+
+    public function testProtocolClassSelectsProtocolBuiltFromTheService(): void
+    {
+        $config = new ClientConfig(
+            transport: new HttpClientTransport(new MockHttpClient()),
+            endpointResolver: new StaticEndpointResolver(
+                new Endpoint('https://a.test')
+            ),
+            protocol: FakeServiceProtocolFixture::class,
+            service: FakeService::instance()
+        );
+
+        $resolved = $config->resolveProtocol();
+
+        $protocol = $resolved->getProtocol();
+        self::assertSame(FakeProtocol::ID, $config->protocolId);
+        self::assertInstanceOf(FakeServiceProtocolFixture::class, $protocol);
+        self::assertSame(FakeService::instance(), $protocol->service);
+        self::assertFalse(
+            $resolved->isExplicit(ExplicitClientConfigField::Protocol)
+        );
+    }
+
+    public function testProtocolClassReplacesRegisteredClassWithSameId(): void
+    {
+        $config = new ClientConfig(
+            transport: new HttpClientTransport(new MockHttpClient()),
+            endpointResolver: new StaticEndpointResolver(
+                new Endpoint('https://a.test')
+            ),
+            protocol: OtherFakeServiceProtocolFixture::class,
+            protocolResolver: new ProtocolResolver([
+                FakeProtocol::ID => FakeServiceProtocolFixture::class
+            ]),
+            service: FakeService::instance()
+        );
+
+        self::assertInstanceOf(
+            OtherFakeServiceProtocolFixture::class,
+            $config->resolveProtocol()->getProtocol()
+        );
+    }
+
+    public function testRejectsProtocolClassWithDifferentProtocolId(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'Protocol implementation smithy.tests#fakeProtocol does not '
+            . 'match configured protocol example#other.'
+        );
+
+        new ClientConfig(
+            transport: new HttpClientTransport(new MockHttpClient()),
+            endpointResolver: new StaticEndpointResolver(
+                new Endpoint('https://a.test')
+            ),
+            protocol: FakeServiceProtocolFixture::class,
+            protocolId: 'example#other'
+        );
+    }
+
+    #[DataProvider('invalidProtocolClasses')]
+    public function testRejectsProtocolClassThatIsNotAProtocol(
+        mixed $protocol
+    ): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('A protocol class must implement');
+
+        new ClientConfig(
+            transport: new HttpClientTransport(new MockHttpClient()),
+            endpointResolver: new StaticEndpointResolver(
+                new Endpoint('https://a.test')
+            ),
+            protocol: $protocol
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function invalidProtocolClasses(): iterable
+    {
+        yield 'other class' => [\stdClass::class];
+        yield 'unknown class' => ['Missing\\Protocol'];
+    }
+
+    public function testRejectsProtocolClassWithCustomResolver(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('used with a ProtocolResolver');
+
+        new ClientConfig(
+            transport: new HttpClientTransport(new MockHttpClient()),
+            endpointResolver: new StaticEndpointResolver(
+                new Endpoint('https://a.test')
+            ),
+            protocol: FakeServiceProtocolFixture::class,
+            protocolResolver: $this->createStub(
+                ProtocolResolverInterface::class
+            )
         );
     }
 

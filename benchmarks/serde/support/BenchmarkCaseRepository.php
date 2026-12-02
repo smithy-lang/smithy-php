@@ -23,6 +23,8 @@ final class BenchmarkCaseRepository
     /** @var array<string, array<string, mixed>> */
     private array $responses = [];
 
+    private readonly BenchmarkService $service;
+
     public function __construct(
         string $modelPath,
         private readonly string $protocol = self::PROTOCOL
@@ -36,12 +38,21 @@ final class BenchmarkCaseRepository
         }
 
         $model = self::decodeModel($json);
+        $this->service = self::findService($model['shapes'] ?? []);
         $this->indexCases($model['shapes'] ?? []);
         if ($this->requests === [] && $this->responses === []) {
             throw new \RuntimeException(
                 "Benchmark model has no cases for {$protocol}: {$modelPath}"
             );
         }
+    }
+
+    /**
+     * Return the service of the benchmark model.
+     */
+    public function service(): BenchmarkService
+    {
+        return $this->service;
     }
 
     /**
@@ -112,6 +123,23 @@ final class BenchmarkCaseRepository
             512,
             JSON_BIGINT_AS_STRING | JSON_THROW_ON_ERROR
         );
+    }
+
+    /**
+     * @param array<string, mixed> $shapes
+     */
+    private static function findService(array $shapes): BenchmarkService
+    {
+        foreach ($shapes as $id => $shape) {
+            if (\is_array($shape) && ($shape['type'] ?? null) === 'service') {
+                return new BenchmarkService(
+                    (string) $id,
+                    (string) ($shape['version'] ?? '')
+                );
+            }
+        }
+
+        throw new \RuntimeException('Benchmark model has no service.');
     }
 
     /**

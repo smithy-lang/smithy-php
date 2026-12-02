@@ -79,7 +79,7 @@ final class BenchmarkSmokeTest extends TestCase
         );
         $loader->register();
         $repository = new BenchmarkCaseRepository($modelPath);
-        $protocol = new RpcV2CborProtocol();
+        $protocol = new RpcV2CborProtocol($repository->service());
 
         $requestCase = $repository->requests(
             'PutItemRequest_Baseline'
@@ -213,7 +213,7 @@ final class BenchmarkSmokeTest extends TestCase
             $modelPath,
             RpcV2JsonProtocol::ID
         );
-        $protocol = new RpcV2JsonProtocol();
+        $protocol = new RpcV2JsonProtocol($repository->service());
 
         $requestCase = $repository->requests(
             'WideTypesRequest_S'

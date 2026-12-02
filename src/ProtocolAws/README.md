@@ -41,7 +41,7 @@ envelopes.
 ```php
 use Smithy\Protocol\Aws\AwsJson1_0Protocol;
 
-$protocol = new AwsJson1_0Protocol();
+$protocol = new AwsJson1_0Protocol($service);
 ```
 
 `AwsJson1_1Protocol` implements `aws.protocols#awsJson1_1` with AWS JSON RPC
@@ -51,8 +51,22 @@ envelopes.
 ```php
 use Smithy\Protocol\Aws\AwsJson1_1Protocol;
 
-$protocol = new AwsJson1_1Protocol();
+$protocol = new AwsJson1_1Protocol($service);
 ```
+
+## Query-compatible services
+
+A service marked `aws.protocols#awsQueryCompatible` keeps the error codes of
+the AWS Query protocol. `AwsJson1_0Protocol`, `AwsJson1_1Protocol` and
+`AwsRpcV2CborProtocol` read the trait from the service. For
+these services they send `x-amzn-query-mode: true` and expose the error code
+and fault from the `x-amzn-query-error` response header. The header holds
+`Code;Sender` or `Code;Receiver`. `Sender` is a client fault and `Receiver` is
+a server fault.
+
+`AwsRpcV2CborProtocol` extends `RpcV2CborProtocol` and shares
+its protocol ID, so a registry that holds it serves every AWS `rpcv2Cbor`
+service.
 
 ## AWS Rest JSON
 
@@ -62,7 +76,7 @@ bindings, the JSON codec, and AWS JSON error envelopes.
 ```php
 use Smithy\Protocol\Aws\RestJsonProtocol;
 
-$protocol = new RestJsonProtocol();
+$protocol = new RestJsonProtocol($service);
 ```
 
 ## AWS Rest XML
@@ -73,7 +87,7 @@ the XML codec, and AWS XML error envelopes.
 ```php
 use Smithy\Protocol\Aws\RestXmlProtocol;
 
-$protocol = new RestXmlProtocol();
+$protocol = new RestXmlProtocol($service);
 ```
 
 ## AWS Query
@@ -84,11 +98,11 @@ requests and XML responses.
 ```php
 use Smithy\Protocol\Aws\AwsQueryProtocol;
 
-$protocol = new AwsQueryProtocol('2020-01-08');
+$protocol = new AwsQueryProtocol($service);
 ```
 
-Pass the service version from the Smithy service shape. The protocol sends it
-with the operation action in every request body.
+The protocol reads the service version from the service and sends it with the
+operation action in every request body.
 
 ## EC2 Query
 
@@ -98,10 +112,10 @@ member names, flattened lists, and XML response wrappers.
 ```php
 use Smithy\Protocol\Aws\Ec2QueryProtocol;
 
-$protocol = new Ec2QueryProtocol('2020-01-08');
+$protocol = new Ec2QueryProtocol($service);
 ```
 
-Pass the service version from the Smithy service shape.
+The protocol reads the service version from the service.
 
 ## Dependencies
 

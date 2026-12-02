@@ -19,13 +19,14 @@ use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Protocol\ProtocolInterface;
 use Smithy\Protocol\RpcV2\RpcV2CborProtocol;
+use Smithy\Tests\Client\Protocol\Utils\ProtocolServiceFixture;
 
 final class IdentifiedProtocolFixture implements ProtocolInterface
 {
     public function __construct(
         private readonly string $id,
         private readonly ProtocolInterface $delegate =
-            new RpcV2CborProtocol()
+            new RpcV2CborProtocol(new ProtocolServiceFixture([]))
     ) {}
 
     public function getId(): string

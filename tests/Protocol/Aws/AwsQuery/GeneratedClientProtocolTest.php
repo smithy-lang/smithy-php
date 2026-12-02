@@ -52,7 +52,7 @@ final class GeneratedClientProtocolTest extends AwsQueryClientProtocolTestCase
     {
         self::assertSame(
             AwsQueryProtocol::ID,
-            (new AwsQueryProtocol(AwsQueryService::version()))->getId()
+            (new AwsQueryProtocol(AwsQueryService::instance()))->getId()
         );
     }
 
@@ -60,7 +60,7 @@ final class GeneratedClientProtocolTest extends AwsQueryClientProtocolTestCase
     {
         $request = HttpTransportRequest::expect(
             (new AwsQueryProtocol(
-                AwsQueryService::version()
+                AwsQueryService::instance()
             ))->serializeRequest(
                 NoInputAndNoOutputOperation::instance(),
                 new Unit()
@@ -137,9 +137,7 @@ XML
                 endpointResolver: new StaticEndpointResolver(
                     new Endpoint($endpoint)
                 ),
-                protocol: new AwsQueryProtocol(
-                    AwsQueryService::version()
-                ),
+                protocol: AwsQueryProtocol::class,
                 supportedAuthSchemes: [NoAuthScheme::instance()],
                 authSchemeResolver: StaticAuthSchemeResolver::noAuth(),
                 context: [

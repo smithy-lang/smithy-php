@@ -16,11 +16,14 @@ use Smithy\Core\Shape\OperationInterface;
 use Smithy\Http\Message\HttpTransportRequest;
 use Smithy\Protocol\Aws\RestXmlProtocol;
 use Smithy\ProtocolTests\RestXml\Operation\ConstantQueryStringOperation;
+use Smithy\ProtocolTests\RestXml\RestXmlService;
 use Smithy\ProtocolTests\RestXml\Operation\HttpPayloadTraitsOperation;
 use Smithy\ProtocolTests\RestXml\Operation\HttpPayloadWithStructureOperation;
 use Smithy\ProtocolTests\RestXml\Input\ConstantQueryStringInput;
 use Smithy\ProtocolTests\RestXml\Shape\HttpPayloadTraitsInputOutput;
 use Smithy\ProtocolTests\RestXml\Shape\HttpPayloadWithStructureInputOutput;
+use Smithy\ProtocolTests\RestXml\Shape\NestedPayload;
+use Smithy\Tests\Client\Protocol\Utils\ProtocolServiceFixture;
 
 /**
  * Verify when the HTTP binding protocol sets Content-Length: for any request
@@ -67,6 +70,36 @@ final class RestXmlProtocolTest extends TestCase
         ];
     }
 
+    public function testServiceXmlNamespaceIsTheDefaultNamespace(): void
+    {
+        $body = $this->serializePayloadBody(new ProtocolServiceFixture([
+            'smithy.api#xmlNamespace' => ['uri' => 'http://foo.com']
+        ]));
+
+        self::assertStringContainsString('xmlns="http://foo.com"', $body);
+    }
+
+    public function testOmitsDefaultNamespaceWhenServiceHasNone(): void
+    {
+        $body = $this->serializePayloadBody(new ProtocolServiceFixture([]));
+
+        self::assertStringNotContainsString('xmlns=', $body);
+    }
+
+    private function serializePayloadBody(ProtocolServiceFixture $service): string
+    {
+        $request = HttpTransportRequest::expect(
+            (new RestXmlProtocol($service))->serializeRequest(
+                HttpPayloadWithStructureOperation::instance(),
+                new HttpPayloadWithStructureInputOutput(
+                    new NestedPayload('hello', 'Phreddy')
+                )
+            )
+        )->request;
+
+        return (string) $request->getBody();
+    }
+
     #[DataProvider('contentLengthCases')]
     public function testSetsContentLengthOnlyForARequestWithAPayload(
         OperationInterface $operation,
@@ -76,7 +109,8 @@ final class RestXmlProtocolTest extends TestCase
     ): void
     {
         $request = HttpTransportRequest::expect(
-            (new RestXmlProtocol())->serializeRequest($operation, $input)
+            (new RestXmlProtocol(RestXmlService::instance()))
+                ->serializeRequest($operation, $input)
         )->request;
 
         self::assertSame($method, $request->getMethod());

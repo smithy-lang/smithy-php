@@ -56,9 +56,7 @@ final class DynamicClientProtocolTest extends Ec2QueryClientProtocolTestCase
                 self::MODEL_PATH
             ),
             protocols: [
-                Ec2QueryProtocol::ID => new Ec2QueryProtocol(
-                    self::SERVICE_VERSION
-                )
+                Ec2QueryProtocol::ID => Ec2QueryProtocol::class
             ],
             protocolPreference: [Ec2QueryProtocol::ID],
             httpClient: $http,

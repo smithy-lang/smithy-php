@@ -43,7 +43,7 @@ final class GeneratedClientProtocolTest extends RestXmlClientProtocolTestCase
     {
         self::assertSame(
             RestXmlProtocol::ID,
-            (new RestXmlProtocol())->getId()
+            (new RestXmlProtocol(RestXmlService::instance()))->getId()
         );
     }
 
@@ -105,7 +105,7 @@ XML
                 endpointResolver: new StaticEndpointResolver(
                     new Endpoint($endpoint)
                 ),
-                protocol: new RestXmlProtocol(),
+                protocol: RestXmlProtocol::class,
                 supportedAuthSchemes: [NoAuthScheme::instance()],
                 authSchemeResolver: StaticAuthSchemeResolver::noAuth(),
                 context: [

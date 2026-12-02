@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Smithy\Tests\Client\Protocol;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Smithy\Client\Protocol\ProtocolResolver;
 use Smithy\Protocol\RpcV2\{
@@ -17,7 +18,12 @@ use Smithy\Protocol\RpcV2\{
     RpcV2JsonProtocol
 };
 use Smithy\Tests\Client\Dynamic\Utils\IdentifiedProtocolFixture;
-use Smithy\Tests\Client\Protocol\Utils\ProtocolServiceFixture;
+use Smithy\Tests\Client\Protocol\Utils\{
+    FirstServiceProtocolFixture,
+    ProtocolServiceFixture,
+    SecondServiceProtocolFixture,
+    ServiceProtocolFixture
+};
 
 #[CoversClass(ProtocolResolver::class)]
 final class ProtocolResolverTest extends TestCase
@@ -44,17 +50,27 @@ final class ProtocolResolverTest extends TestCase
         self::assertInstanceOf(RpcV2JsonProtocol::class, $protocol);
     }
 
-    public function testCreateDefaultsReturnsNewProtocolInstances(): void
+    public function testDefaultsRegisterProtocolClasses(): void
+    {
+        self::assertSame(
+            [
+                RpcV2CborProtocol::ID => RpcV2CborProtocol::class,
+                RpcV2JsonProtocol::ID => RpcV2JsonProtocol::class
+            ],
+            ProtocolResolver::defaults()->getProtocols()
+        );
+    }
+
+    public function testBuildsNewProtocolInstanceForEveryResolve(): void
     {
         $service = new ProtocolServiceFixture([
             RpcV2CborProtocol::ID => true
         ]);
-        $shared = ProtocolResolver::defaults();
+        $resolver = ProtocolResolver::defaults();
 
-        self::assertSame($shared, ProtocolResolver::defaults());
         self::assertNotSame(
-            $shared->resolveProtocol($service),
-            ProtocolResolver::createDefaults()->resolveProtocol($service)
+            $resolver->resolveProtocol($service),
+            $resolver->resolveProtocol($service)
         );
     }
 
@@ -81,59 +97,58 @@ final class ProtocolResolverTest extends TestCase
 
     public function testResolvesInPreferenceOrder(): void
     {
-        $first = new IdentifiedProtocolFixture('example#first');
-        $second = new IdentifiedProtocolFixture('example#second');
         $resolver = new ProtocolResolver(
             protocols: [
-                $first->getId() => $first,
-                $second->getId() => $second
+                FirstServiceProtocolFixture::ID =>
+                    FirstServiceProtocolFixture::class,
+                SecondServiceProtocolFixture::ID =>
+                    SecondServiceProtocolFixture::class
             ],
-            preference: [$second->getId()]
+            preference: [SecondServiceProtocolFixture::ID]
+        );
+        $service = new ProtocolServiceFixture([
+            FirstServiceProtocolFixture::ID => true,
+            SecondServiceProtocolFixture::ID => true
+        ]);
+
+        $protocol = $resolver->resolveProtocol($service);
+
+        self::assertInstanceOf(SecondServiceProtocolFixture::class, $protocol);
+        self::assertSame($service, $protocol->service);
+    }
+
+    public function testBuildsRegisteredProtocolFromTheService(): void
+    {
+        $service = new ProtocolServiceFixture([
+            ServiceProtocolFixture::ID => true
+        ]);
+        $resolver = new ProtocolResolver([
+            ServiceProtocolFixture::ID => ServiceProtocolFixture::class
+        ]);
+
+        $protocol = $resolver->resolveProtocol(
+            $service,
+            protocolId: ServiceProtocolFixture::ID
         );
 
-        self::assertSame(
-            $second,
-            $resolver->resolveProtocol(
-                new ProtocolServiceFixture([
-                    $first->getId() => true,
-                    $second->getId() => true
-                ])
-            )
-        );
+        self::assertInstanceOf(ServiceProtocolFixture::class, $protocol);
+        self::assertSame($service, $protocol->service);
     }
 
     public function testExplicitProtocolOverridesPreference(): void
     {
         $first = new IdentifiedProtocolFixture('example#first');
-        $second = new IdentifiedProtocolFixture('example#second');
         $service = new ProtocolServiceFixture([
-            $first->getId() => true,
-            $second->getId() => true
+            FirstServiceProtocolFixture::ID => true,
+            SecondServiceProtocolFixture::ID => true
         ]);
 
         self::assertSame(
             $first,
             (new ProtocolResolver([
-                $second->getId() => $second
+                SecondServiceProtocolFixture::ID =>
+                    SecondServiceProtocolFixture::class
             ]))->resolveProtocol($service, protocol: $first)
-        );
-    }
-
-    public function testExplicitIdSelectsRegisteredProtocol(): void
-    {
-        $protocol = new IdentifiedProtocolFixture('example#protocol');
-        $resolver = new ProtocolResolver([
-            $protocol->getId() => $protocol
-        ]);
-
-        self::assertSame(
-            $protocol,
-            $resolver->resolveProtocol(
-                new ProtocolServiceFixture([
-                    $protocol->getId() => true
-                ]),
-                protocolId: $protocol->getId()
-            )
         );
     }
 
@@ -180,27 +195,72 @@ final class ProtocolResolverTest extends TestCase
         );
     }
 
+    public function testRejectsRegisteredClassWithDifferentProtocolId(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'Protocol implementation example#first does not match '
+            . 'registered protocol example#other.'
+        );
+
+        (new ProtocolResolver([
+            'example#other' => FirstServiceProtocolFixture::class
+        ]))->resolveProtocol(
+            new ProtocolServiceFixture(['example#other' => true]),
+            protocolId: 'example#other'
+        );
+    }
+
+    /**
+     * @param array<mixed> $protocols
+     */
+    #[DataProvider('invalidRegistrations')]
+    public function testRejectsRegistrationThatIsNotAProtocolClass(
+        array $protocols
+    ): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'Protocol mappings must contain protocol shape IDs mapped to '
+            . 'ProtocolInterface class names.'
+        );
+
+        new ProtocolResolver($protocols);
+    }
+
+    /**
+     * @return iterable<string, array{array<mixed>}>
+     */
+    public static function invalidRegistrations(): iterable
+    {
+        yield 'other class' => [['example#protocol' => \stdClass::class]];
+        yield 'unknown class' => [['example#protocol' => 'Missing\\Protocol']];
+        yield 'empty ID' => [['' => FirstServiceProtocolFixture::class]];
+    }
+
     public function testListsApplicableProtocolsInSelectionOrder(): void
     {
-        $first = new IdentifiedProtocolFixture('example#first');
-        $second = new IdentifiedProtocolFixture('example#second');
         $resolver = new ProtocolResolver(
             protocols: [
-                $first->getId() => $first,
-                $second->getId() => $second
+                FirstServiceProtocolFixture::ID =>
+                    FirstServiceProtocolFixture::class,
+                SecondServiceProtocolFixture::ID =>
+                    SecondServiceProtocolFixture::class
             ],
-            preference: [$second->getId()]
+            preference: [SecondServiceProtocolFixture::ID]
         );
 
         self::assertSame(
             [
-                $second->getId() => $second,
-                $first->getId() => $first
+                SecondServiceProtocolFixture::ID =>
+                    SecondServiceProtocolFixture::class,
+                FirstServiceProtocolFixture::ID =>
+                    FirstServiceProtocolFixture::class
             ],
             $resolver->getApplicableProtocols(
                 new ProtocolServiceFixture([
-                    $first->getId() => true,
-                    $second->getId() => true
+                    FirstServiceProtocolFixture::ID => true,
+                    SecondServiceProtocolFixture::ID => true
                 ])
             )
         );
@@ -208,31 +268,31 @@ final class ProtocolResolverTest extends TestCase
 
     public function testMergeUsesNewRegistrationsAndPreferenceFirst(): void
     {
-        $first = new IdentifiedProtocolFixture('example#first');
-        $replacement = new IdentifiedProtocolFixture('example#first');
-        $second = new IdentifiedProtocolFixture('example#second');
         $resolver = (new ProtocolResolver([
-            $first->getId() => $first
+            FirstServiceProtocolFixture::ID =>
+                ServiceProtocolFixture::class
         ]))->merge(new ProtocolResolver(
             protocols: [
-                $replacement->getId() => $replacement,
-                $second->getId() => $second
+                FirstServiceProtocolFixture::ID =>
+                    FirstServiceProtocolFixture::class,
+                SecondServiceProtocolFixture::ID =>
+                    SecondServiceProtocolFixture::class
             ],
-            preference: [$second->getId()]
+            preference: [SecondServiceProtocolFixture::ID]
         ));
 
-        self::assertSame(
-            $second,
+        self::assertInstanceOf(
+            SecondServiceProtocolFixture::class,
             $resolver->resolveProtocol(
                 new ProtocolServiceFixture([
-                    $first->getId() => true,
-                    $second->getId() => true
+                    FirstServiceProtocolFixture::ID => true,
+                    SecondServiceProtocolFixture::ID => true
                 ])
             )
         );
         self::assertSame(
-            $replacement,
-            $resolver->getProtocols()[$first->getId()]
+            FirstServiceProtocolFixture::class,
+            $resolver->getProtocols()[FirstServiceProtocolFixture::ID]
         );
     }
 }

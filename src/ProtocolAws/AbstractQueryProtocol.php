@@ -28,7 +28,10 @@ use Smithy\Core\Serde\{
     SerializableStructInterface,
     TimestampFormat
 };
-use Smithy\Core\Shape\OperationInterface;
+use Smithy\Core\Shape\{
+    OperationInterface,
+    ServiceInterface
+};
 use Smithy\Http\Message\{
     HttpMessageExchange,
     HttpTransportRequest,
@@ -64,9 +67,9 @@ abstract class AbstractQueryProtocol implements ProtocolInterface
     private array $outputByOperation = [];
 
     /**
-     * @param string $version Service version from the Smithy service shape.
+     * Create a query protocol for `$service`, using its service version.
      */
-    public function __construct(string $version)
+    public function __construct(ServiceInterface $service)
     {
         $this->requestCodec = new FormUrlEncodedCodec(
             $this->formUrlEncodedSettings()
@@ -77,7 +80,7 @@ abstract class AbstractQueryProtocol implements ProtocolInterface
         $this->errorDeserializer = new AwsXmlErrorDeserializer(
             $this->responseCodec
         );
-        $this->encodedVersion = \rawurlencode($version);
+        $this->encodedVersion = \rawurlencode($service->getVersion());
     }
 
     /** @inheritDoc */

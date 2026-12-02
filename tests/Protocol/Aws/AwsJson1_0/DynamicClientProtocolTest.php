@@ -55,7 +55,7 @@ final class DynamicClientProtocolTest extends AwsJson1_0ClientProtocolTestCase
                 self::MODEL_PATH
             ),
             protocols: [
-                AwsJson1_0Protocol::ID => new AwsJson1_0Protocol()
+                AwsJson1_0Protocol::ID => AwsJson1_0Protocol::class
             ],
             protocolPreference: [AwsJson1_0Protocol::ID],
             httpClient: $http,

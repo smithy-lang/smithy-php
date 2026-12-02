@@ -24,14 +24,16 @@ use Smithy\Core\Serde\{
     SerializableStructInterface,
     TimestampFormat
 };
-use Smithy\Core\Shape\OperationInterface;
+use Smithy\Core\Shape\{
+    OperationInterface,
+    ServiceInterface
+};
 use Smithy\Http\Message\{
     HttpMessageExchange,
     HttpTransportRequest,
     HttpTransportResponse,
     Request
 };
-use Smithy\Protocol\Exception\ProtocolException;
 use Smithy\Protocol\ProtocolInterface;
 use Smithy\Protocol\Utils\{
     ComponentUri,
@@ -51,6 +53,8 @@ abstract class AbstractAwsJsonProtocol implements ProtocolInterface
     protected static string $contentType;
 
     protected readonly JsonCodec $codec;
+    private readonly string $targetPrefix;
+    private readonly bool $awsQueryCompatible;
     private readonly AwsJsonErrorDeserializer $errorDeserializer;
     /** @var array<string, string> X-Amz-Target values by runtime identity. */
     private array $targetByOperation = [];
@@ -61,8 +65,19 @@ abstract class AbstractAwsJsonProtocol implements ProtocolInterface
      */
     private array $outputByOperation = [];
 
+    /**
+     * Create an AWS JSON protocol for `$service`.
+     *
+     * A service marked `aws.protocols#awsQueryCompatible` gets
+     * `x-amzn-query-mode: true` on requests, and its errors take their code
+     * and fault from `x-amzn-query-error`.
+     *
+     * @param string|null $targetPrefix `X-Amz-Target` prefix. Defaults to the
+     *     service shape name.
+     */
     public function __construct(
-        private readonly ?string $targetPrefix = null
+        ServiceInterface $service,
+        ?string $targetPrefix = null
     )
     {
         if ($targetPrefix === '') {
@@ -71,11 +86,24 @@ abstract class AbstractAwsJsonProtocol implements ProtocolInterface
             );
         }
 
+        $serviceId = $service->getId();
+        $separator = \strrpos($serviceId, '#');
+        $this->targetPrefix = $targetPrefix ?? (
+            $separator === false
+                ? $serviceId
+                : \substr($serviceId, $separator + 1)
+        );
+        $this->awsQueryCompatible = AwsQueryCompatibleError::appliesTo(
+            $service
+        );
         $this->codec = new JsonCodec(new JsonCodecSettings(
             defaultTimestampFormat: TimestampFormat::EpochSeconds,
             honorJsonName: false
         ));
-        $this->errorDeserializer = new AwsJsonErrorDeserializer($this->codec);
+        $this->errorDeserializer = new AwsJsonErrorDeserializer(
+            $this->codec,
+            $this->awsQueryCompatible
+        );
     }
 
     /** @inheritDoc */
@@ -117,6 +145,13 @@ abstract class AbstractAwsJsonProtocol implements ProtocolInterface
                 [$target]
             ]
         ];
+
+        if ($this->awsQueryCompatible) {
+            $headers[AwsQueryCompatibleError::MODE_HEADER] = [
+                'x-amzn-query-mode',
+                ['true']
+            ];
+        }
 
         return new HttpTransportRequest(
             Request::fromNormalized(
@@ -179,22 +214,6 @@ abstract class AbstractAwsJsonProtocol implements ProtocolInterface
             return $target;
         }
 
-        $prefix = $this->targetPrefix;
-        if ($prefix === null) {
-            $serviceId = $operation->getServiceId();
-            if ($serviceId === null || $serviceId === '') {
-                throw new ProtocolException(
-                    'AWS JSON operations require a request target or '
-                        . 'service shape ID.'
-                );
-            }
-
-            $separator = \strrpos($serviceId, '#');
-            $prefix = $separator === false
-                ? $serviceId
-                : \substr($serviceId, $separator + 1);
-        }
-
-        return $prefix . '.' . $operation->getName();
+        return $this->targetPrefix . '.' . $operation->getName();
     }
 }

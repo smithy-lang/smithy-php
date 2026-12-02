@@ -47,7 +47,7 @@ final class DynamicClientProtocolTest extends RpcV2CborClientProtocolTestCase
             model: self::$model ??= SmithyModel::fromFile(
                 self::MODEL_PATH
             ),
-            protocol: new RpcV2CborProtocol(),
+            protocol: RpcV2CborProtocol::class,
             httpClient: $http,
             endpoint: $endpoint,
             supportedAuthSchemes: [NoAuthScheme::instance()],

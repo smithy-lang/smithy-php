@@ -43,6 +43,7 @@ use Smithy\Tests\Client\Fake\{
     FakeOutput,
     FakeProtocol,
     FakeService,
+    FakeServiceProtocolFixture,
     TestClientFixture
 };
 use Smithy\Tests\Client\Waiter\Generated\Waiter\Operation\GetThingOperation;
@@ -91,13 +92,16 @@ final class AbstractClientTest extends TestCase
                 new Endpoint('https://example.test')
             ),
             protocolResolver: new ProtocolResolver([
-                FakeProtocol::ID => $protocol = new FakeProtocol()
+                FakeProtocol::ID => FakeServiceProtocolFixture::class
             ])
         );
 
         $client = new TestClientFixture($config);
 
-        self::assertSame($protocol, $client->getConfig()->getProtocol());
+        self::assertInstanceOf(
+            FakeServiceProtocolFixture::class,
+            $client->getConfig()->getProtocol()
+        );
         self::assertSame(FakeService::instance(), $client->getConfig()->service);
     }
 

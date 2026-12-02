@@ -25,6 +25,7 @@ use Smithy\Http\Message\{
     Response
 };
 use Smithy\Protocol\RpcV2\RpcV2CborProtocol;
+use Smithy\Tests\Client\Protocol\Utils\ProtocolServiceFixture;
 
 #[CoversClass(DynamicOperation::class)]
 final class DynamicOperationTest extends TestCase
@@ -106,7 +107,7 @@ final class DynamicOperationTest extends TestCase
     public function testUsesExistingProtocolImplementations(): void
     {
         $operation = $this->operation();
-        $protocol = new RpcV2CborProtocol();
+        $protocol = new RpcV2CborProtocol(new ProtocolServiceFixture([]));
         $request = $protocol->serializeRequest(
             $operation,
             $operation->createInputFromValue(['message' => 'hello'])
@@ -194,7 +195,7 @@ final class DynamicOperationTest extends TestCase
         );
         self::assertIsString($body);
 
-        $output = (new RpcV2CborProtocol())->deserializeResponse(
+        $output = (new RpcV2CborProtocol(new ProtocolServiceFixture([])))->deserializeResponse(
             $operation,
             new HttpTransportResponse(new Response(
                 headers: ['Smithy-Protocol' => 'rpc-v2-cbor'],
@@ -327,7 +328,7 @@ final class DynamicOperationTest extends TestCase
             $operation->getServiceId()
         );
 
-        $request = (new RpcV2CborProtocol())->serializeRequest(
+        $request = (new RpcV2CborProtocol(new ProtocolServiceFixture([])))->serializeRequest(
             $operation,
             $operation->createInputFromValue(null)
         );
