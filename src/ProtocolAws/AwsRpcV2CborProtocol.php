@@ -19,15 +19,15 @@ use Smithy\Http\Message\HttpTransportRequest;
 use Smithy\Protocol\RpcV2\RpcV2CborProtocol;
 
 /**
- * Implement the Smithy `rpcv2Cbor` protocol for AWS services.
+ * AWS flavor of the Smithy `rpcv2Cbor` protocol.
  *
- * It shares the ID of {@see RpcV2CborProtocol}, so a client registry that
- * holds this class serves AWS services. AWS errors expose their AWS error
- * metadata. A service marked `aws.protocols#awsQueryCompatible` gets
- * `x-amzn-query-mode: true` on requests, and its errors take their code and
- * fault from `x-amzn-query-error`.
+ * It shares the ID of {@see RpcV2CborProtocol}, so a registry that holds this
+ * class serves AWS services. A service marked
+ * `aws.protocols#awsQueryCompatible` gets `x-amzn-query-mode: true` on
+ * requests, and its errors take their code and fault from the
+ * `x-amzn-query-error` response header.
  */
-final class AwsQueryCompatibleRpcV2CborProtocol extends RpcV2CborProtocol
+final class AwsRpcV2CborProtocol extends RpcV2CborProtocol
 {
     private readonly bool $awsQueryCompatible;
 

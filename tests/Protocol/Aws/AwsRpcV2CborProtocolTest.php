@@ -16,17 +16,17 @@ use Smithy\Core\Serde\Schema;
 use Smithy\Core\Shape\Document\StructDocument;
 use Smithy\Core\Shape\ShapeType;
 use Smithy\Http\Message\HttpTransportRequest;
-use Smithy\Protocol\Aws\AwsQueryCompatibleRpcV2CborProtocol;
+use Smithy\Protocol\Aws\AwsRpcV2CborProtocol;
 use Smithy\Protocol\RpcV2\RpcV2CborProtocol;
 use Smithy\Tests\Client\Protocol\Utils\ProtocolServiceFixture;
 use Smithy\Tests\Protocol\RpcV2\Cbor\Fixtures\RpcV2CborOperationFixture;
 
-#[CoversClass(AwsQueryCompatibleRpcV2CborProtocol::class)]
-final class AwsQueryCompatibleRpcV2CborProtocolTest extends TestCase
+#[CoversClass(AwsRpcV2CborProtocol::class)]
+final class AwsRpcV2CborProtocolTest extends TestCase
 {
     public function testExtendsRpcV2CborProtocolWithItsId(): void
     {
-        $protocol = new AwsQueryCompatibleRpcV2CborProtocol(
+        $protocol = new AwsRpcV2CborProtocol(
             new ProtocolServiceFixture([])
         );
 
@@ -66,7 +66,7 @@ final class AwsQueryCompatibleRpcV2CborProtocolTest extends TestCase
         );
 
         return HttpTransportRequest::expect(
-            (new AwsQueryCompatibleRpcV2CborProtocol($service))
+            (new AwsRpcV2CborProtocol($service))
                 ->serializeRequest(
                     new RpcV2CborOperationFixture($schema, $schema),
                     StructDocument::fromMembers($schema, [])

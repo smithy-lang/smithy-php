@@ -58,13 +58,13 @@ $protocol = new AwsJson1_1Protocol($service);
 
 A service marked `aws.protocols#awsQueryCompatible` keeps the error codes of
 the AWS Query protocol. `AwsJson1_0Protocol`, `AwsJson1_1Protocol` and
-`AwsQueryCompatibleRpcV2CborProtocol` read the trait from the service. For
+`AwsRpcV2CborProtocol` read the trait from the service. For
 these services they send `x-amzn-query-mode: true` and expose the error code
 and fault from the `x-amzn-query-error` response header. The header holds
 `Code;Sender` or `Code;Receiver`. `Sender` is a client fault and `Receiver` is
 a server fault.
 
-`AwsQueryCompatibleRpcV2CborProtocol` extends `RpcV2CborProtocol` and shares
+`AwsRpcV2CborProtocol` extends `RpcV2CborProtocol` and shares
 its protocol ID, so a registry that holds it serves every AWS `rpcv2Cbor`
 service.
 
