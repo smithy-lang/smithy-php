@@ -113,10 +113,10 @@ final class AwsJsonErrorDeserializer extends AbstractAwsErrorDeserializer
 
     private function queryError(
         ResponseInterface $response
-    ): ?QueryCompatibleError
+    ): ?AwsQueryCompatibleError
     {
         return $this->awsQueryCompatible
-            ? QueryCompatibleError::fromResponse($response)
+            ? AwsQueryCompatibleError::fromResponse($response)
             : null;
     }
 }

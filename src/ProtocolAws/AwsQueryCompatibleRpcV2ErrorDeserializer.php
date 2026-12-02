@@ -23,7 +23,7 @@ use Smithy\Protocol\RpcV2\RpcV2ErrorDeserializer;
  * code and fault in `x-amzn-query-error`. Other errors expose the shape name
  * of their error type as the code.
  */
-final class AwsRpcV2ErrorDeserializer extends RpcV2ErrorDeserializer
+final class AwsQueryCompatibleRpcV2ErrorDeserializer extends RpcV2ErrorDeserializer
 {
     /**
      * @param bool $awsQueryCompatible Read the exposed error code and fault
@@ -130,10 +130,10 @@ final class AwsRpcV2ErrorDeserializer extends RpcV2ErrorDeserializer
 
     private function queryError(
         ResponseInterface $response
-    ): ?QueryCompatibleError
+    ): ?AwsQueryCompatibleError
     {
         return $this->awsQueryCompatible
-            ? QueryCompatibleError::fromResponse($response)
+            ? AwsQueryCompatibleError::fromResponse($response)
             : null;
     }
 }

@@ -25,7 +25,7 @@ use Smithy\Core\Shape\Utils\ArrayShapeSerializer;
 use Smithy\Http\Message\Response;
 use Smithy\Protocol\Aws\{
     AwsDocumentException,
-    AwsRpcV2CborProtocol
+    AwsQueryCompatibleRpcV2CborProtocol
 };
 use Smithy\Tests\Protocol\ProtocolTestLoader;
 use Smithy\Tests\Utils\Http\MockHttpClient;
@@ -61,7 +61,7 @@ final class DynamicClientProtocolTest extends TestCase
 
         try {
             $client->executeOperation(
-                $client->getOperation($operationName),
+                $this->operation($client, $operationName),
                 $this->createInput($client, $operationName)
             );
             self::fail('The request reached no HTTP transport.');
@@ -112,12 +112,12 @@ final class DynamicClientProtocolTest extends TestCase
         $http->queueResponse(new Response(
             $test['code'],
             $test['headers'],
-            \base64_decode($test['body'], true)
+            (string) \base64_decode($test['body'], true)
         ));
 
         try {
             $client->executeOperation(
-                $client->getOperation('QueryCompatibleOperation'),
+                $this->operation($client, 'QueryCompatibleOperation'),
                 $this->createInput($client, 'QueryCompatibleOperation')
             );
             self::fail("Expected modeled error {$test['errorShapeId']}.");
@@ -163,9 +163,10 @@ final class DynamicClientProtocolTest extends TestCase
             model: SmithyModel::fromFile(self::MODEL_PATH),
             serviceId: self::NAMESPACE . $service,
             protocols: [
-                AwsRpcV2CborProtocol::ID => new AwsRpcV2CborProtocol()
+                AwsQueryCompatibleRpcV2CborProtocol::ID =>
+                    AwsQueryCompatibleRpcV2CborProtocol::class
             ],
-            protocolPreference: [AwsRpcV2CborProtocol::ID],
+            protocolPreference: [AwsQueryCompatibleRpcV2CborProtocol::ID],
             httpClient: $http,
             endpoint: 'https://example.amazonaws.com',
             supportedAuthSchemes: [NoAuthScheme::instance()],
@@ -174,15 +175,24 @@ final class DynamicClientProtocolTest extends TestCase
         );
     }
 
+    private function operation(
+        DynamicClient $client,
+        string $operationName
+    ): DynamicOperation
+    {
+        $operation = $client->getOperation($operationName);
+        self::assertInstanceOf(DynamicOperation::class, $operation);
+
+        return $operation;
+    }
+
     private function createInput(
         DynamicClient $client,
         string $operationName
     ): SerializableStructInterface
     {
-        $operation = $client->getOperation($operationName);
-        self::assertInstanceOf(DynamicOperation::class, $operation);
-
-        return $operation->createInputFromValue([]);
+        return $this->operation($client, $operationName)
+            ->createInputFromValue([]);
     }
 
     private static function loader(): ProtocolTestLoader

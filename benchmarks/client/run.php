@@ -254,7 +254,7 @@ function createClient(
         body: $body
     ));
     $config = new ClientConfig(
-        protocol: new RpcV2CborProtocol(),
+        protocol: RpcV2CborProtocol::class,
         transport: new \Smithy\Http\Client\HttpClientTransport(
             $httpClient
         ),

@@ -52,7 +52,7 @@ final class GeneratedClientProtocolTest extends Ec2QueryClientProtocolTestCase
     {
         self::assertSame(
             Ec2QueryProtocol::ID,
-            (new Ec2QueryProtocol(Ec2QueryService::version()))->getId()
+            (new Ec2QueryProtocol(Ec2QueryService::instance()))->getId()
         );
     }
 
@@ -60,7 +60,7 @@ final class GeneratedClientProtocolTest extends Ec2QueryClientProtocolTestCase
     {
         $request = HttpTransportRequest::expect(
             (new Ec2QueryProtocol(
-                Ec2QueryService::version()
+                Ec2QueryService::instance()
             ))->serializeRequest(
                 EmptyInputAndEmptyOutputOperation::instance(),
                 new EmptyInputAndEmptyOutputInput()
@@ -139,9 +139,7 @@ XML
                 endpointResolver: new StaticEndpointResolver(
                     new Endpoint($endpoint)
                 ),
-                protocol: new Ec2QueryProtocol(
-                    Ec2QueryService::version()
-                ),
+                protocol: Ec2QueryProtocol::class,
                 supportedAuthSchemes: [NoAuthScheme::instance()],
                 authSchemeResolver: StaticAuthSchemeResolver::noAuth(),
                 context: [

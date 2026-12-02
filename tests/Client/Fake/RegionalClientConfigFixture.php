@@ -30,7 +30,7 @@ use Smithy\Protocol\ProtocolInterface;
 final class RegionalClientConfigFixture extends ClientConfig
 {
     /**
-     * @param ProtocolInterface|null $protocol
+     * @param ProtocolInterface|class-string<ProtocolInterface>|null $protocol
      * @param list<AuthSchemeInterface> $supportedAuthSchemes
      * @param list<string> $authSchemePreference
      * @param array<string, mixed> $context
@@ -39,7 +39,7 @@ final class RegionalClientConfigFixture extends ClientConfig
     public function __construct(
         TransportInterface $transport,
         ?EndpointResolverInterface $endpointResolver = null,
-        ?ProtocolInterface $protocol = null,
+        ProtocolInterface|string|null $protocol = null,
         ?ProtocolResolverInterface $protocolResolver = null,
         ?string $protocolId = null,
         InterceptorChain $interceptors = new InterceptorChain(),

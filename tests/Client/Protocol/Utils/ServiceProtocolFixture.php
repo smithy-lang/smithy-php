@@ -20,36 +20,26 @@ use Smithy\Core\Transport\{
     TransportRequestInterface,
     TransportResponseInterface
 };
-use Smithy\Protocol\{
-    ProtocolInterface,
-    RpcV2\RpcV2CborProtocol,
-    ServiceAwareProtocolInterface
-};
+use Smithy\Http\Message\HttpMessageExchange;
+use Smithy\Protocol\ProtocolInterface;
 
 /**
- * Protocol that returns a marked copy of itself for every service.
+ * Protocol that records the service it was built for.
  */
-final class ServiceAwareProtocolFixture implements
-    ServiceAwareProtocolInterface
+class ServiceProtocolFixture implements ProtocolInterface
 {
-    public function __construct(
-        private readonly string $id,
-        public readonly bool $forService = false
-    ) {}
+    public const ID = 'example#protocol';
 
-    public function forService(ServiceInterface $service): ProtocolInterface
-    {
-        return new self($this->id, true);
-    }
+    public function __construct(public readonly ServiceInterface $service) {}
 
     public function getId(): string
     {
-        return $this->id;
+        return static::ID;
     }
 
     public function getMessageExchange(): MessageExchangeInterface
     {
-        return (new RpcV2CborProtocol())->getMessageExchange();
+        return HttpMessageExchange::instance();
     }
 
     public function serializeRequest(

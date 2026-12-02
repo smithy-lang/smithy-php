@@ -12,6 +12,7 @@ namespace Smithy\Protocol\Aws;
 use Smithy\Codec\Json\JsonCodec;
 use Smithy\Codec\Json\JsonCodecSettings;
 use Smithy\Core\Serde\TimestampFormat;
+use Smithy\Core\Shape\ServiceInterface;
 use Smithy\Protocol\AbstractHttpBindingProtocol;
 use Smithy\Protocol\ProtocolSettings;
 
@@ -25,6 +26,7 @@ final class RestJsonProtocol extends AbstractHttpBindingProtocol
     protected static string $defaultContentType = 'application/json';
 
     public function __construct(
+        protected readonly ServiceInterface $service,
         ProtocolSettings $settings = new ProtocolSettings()
     )
     {

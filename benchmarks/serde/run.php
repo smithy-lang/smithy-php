@@ -92,7 +92,6 @@ $jsonCodec = new JsonCodec(new JsonCodecSettings(
     honorTimestampFormatTrait: false,
     useStringForArbitraryPrecision: true
 ));
-$serviceVersion = '1999-12-31';
 $protocols = [
     'rpcv2-cbor' => [
         'label' => 'RPC v2 CBOR',
@@ -106,7 +105,7 @@ $protocols = [
         'emptyBody' => "\xa0",
         'base64Body' => true,
         'validation' => 'roundTrip',
-        'protocol' => new RpcV2CborProtocol(),
+        'protocol' => RpcV2CborProtocol::class,
         'codec' => new CborCodec()
     ],
     'rpcv2-json' => [
@@ -121,7 +120,7 @@ $protocols = [
         'emptyBody' => '{}',
         'base64Body' => false,
         'validation' => 'roundTrip',
-        'protocol' => new RpcV2JsonProtocol(),
+        'protocol' => RpcV2JsonProtocol::class,
         'codec' => $jsonCodec
     ],
     'aws-json-1-0' => awsConfig(
@@ -130,7 +129,7 @@ $protocols = [
         'aws-json-1-0',
         'AwsJson10',
         AwsJson1_0Protocol::ID,
-        new AwsJson1_0Protocol()
+        AwsJson1_0Protocol::class
     ),
     'aws-json-1-1' => awsConfig(
         $root,
@@ -138,7 +137,7 @@ $protocols = [
         'aws-json-1-1',
         'AwsJson11',
         AwsJson1_1Protocol::ID,
-        new AwsJson1_1Protocol()
+        AwsJson1_1Protocol::class
     ),
     'aws-query' => awsConfig(
         $root,
@@ -146,7 +145,7 @@ $protocols = [
         'aws-query',
         'AwsQuery',
         AwsQueryProtocol::ID,
-        new AwsQueryProtocol($serviceVersion)
+        AwsQueryProtocol::class
     ),
     'ec2-query' => awsConfig(
         $root,
@@ -154,7 +153,7 @@ $protocols = [
         'ec2-query',
         'Ec2Query',
         Ec2QueryProtocol::ID,
-        new Ec2QueryProtocol($serviceVersion)
+        Ec2QueryProtocol::class
     ),
     'rest-json' => awsConfig(
         $root,
@@ -162,7 +161,7 @@ $protocols = [
         'rest-json',
         'RestJson',
         RestJsonProtocol::ID,
-        new RestJsonProtocol()
+        RestJsonProtocol::class
     ),
     'rest-xml' => awsConfig(
         $root,
@@ -170,7 +169,7 @@ $protocols = [
         'rest-xml',
         'RestXml',
         RestXmlProtocol::ID,
-        new RestXmlProtocol()
+        RestXmlProtocol::class
     )
 ];
 
@@ -252,6 +251,7 @@ foreach ($protocols as $name => $config) {
         $config['directory']
     );
     $loader->register();
+    $config['protocol'] = new $config['protocol']($repository->service());
     \fwrite(STDOUT, "\n{$config['label']}\n");
 
     if ($direction === 'all' || $direction === 'serialize') {
@@ -406,6 +406,8 @@ if ($updateReadme) {
  * Build the configuration for an AWS protocol benchmark. The fixtures carry
  * their own headers, so no protocol header or content type is forced.
  *
+ * @param class-string<ProtocolInterface> $protocol
+ *
  * @return array<string, mixed>
  */
 function awsConfig(
@@ -414,7 +416,7 @@ function awsConfig(
     string $name,
     string $namespace,
     string $protocolId,
-    ProtocolInterface $protocol
+    string $protocol
 ): array
 {
     return [

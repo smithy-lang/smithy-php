@@ -49,7 +49,7 @@ final class GeneratedClientProtocolTest extends RestJsonClientProtocolTestCase
     {
         self::assertSame(
             RestJsonProtocol::ID,
-            (new RestJsonProtocol())->getId()
+            (new RestJsonProtocol(RestJsonService::instance()))->getId()
         );
     }
 
@@ -107,7 +107,7 @@ final class GeneratedClientProtocolTest extends RestJsonClientProtocolTestCase
                 endpointResolver: new StaticEndpointResolver(
                     new Endpoint($endpoint)
                 ),
-                protocol: new RestJsonProtocol(),
+                protocol: RestJsonProtocol::class,
                 supportedAuthSchemes: [NoAuthScheme::instance()],
                 retryStrategy: NoRetryStrategy::instance(),
                 authSchemeResolver: StaticAuthSchemeResolver::noAuth(),

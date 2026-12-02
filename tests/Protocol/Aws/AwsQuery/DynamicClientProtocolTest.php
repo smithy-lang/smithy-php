@@ -56,9 +56,7 @@ final class DynamicClientProtocolTest extends AwsQueryClientProtocolTestCase
                 self::MODEL_PATH
             ),
             protocols: [
-                AwsQueryProtocol::ID => new AwsQueryProtocol(
-                    self::SERVICE_VERSION
-                )
+                AwsQueryProtocol::ID => AwsQueryProtocol::class
             ],
             protocolPreference: [AwsQueryProtocol::ID],
             httpClient: $http,

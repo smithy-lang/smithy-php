@@ -52,14 +52,17 @@ final class GeneratedClientProtocolTest extends AwsJson1_1ClientProtocolTestCase
     {
         self::assertSame(
             AwsJson1_1Protocol::ID,
-            (new AwsJson1_1Protocol())->getId()
+            (new AwsJson1_1Protocol(AwsJson1_1Service::instance()))->getId()
         );
     }
 
     public function testUsesConfiguredTargetPrefix(): void
     {
         $request = HttpTransportRequest::expect(
-            (new AwsJson1_1Protocol('CustomService'))->serializeRequest(
+            (new AwsJson1_1Protocol(
+                AwsJson1_1Service::instance(),
+                'CustomService'
+            ))->serializeRequest(
                 EmptyOperationOperation::instance(),
                 new Unit()
             )
@@ -125,7 +128,7 @@ final class GeneratedClientProtocolTest extends AwsJson1_1ClientProtocolTestCase
                 endpointResolver: new StaticEndpointResolver(
                     new Endpoint($endpoint)
                 ),
-                protocol: new AwsJson1_1Protocol(),
+                protocol: AwsJson1_1Protocol::class,
                 supportedAuthSchemes: [NoAuthScheme::instance()],
                 retryStrategy: NoRetryStrategy::instance(),
                 authSchemeResolver: StaticAuthSchemeResolver::noAuth()

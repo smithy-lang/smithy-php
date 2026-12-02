@@ -54,7 +54,7 @@ final class DynamicClientProtocolTest extends TestCase
 
         try {
             $client->executeOperation(
-                $client->getOperation('QueryCompatibleOperation'),
+                $this->operation($client),
                 $this->createInput($client)
             );
             self::fail('The request reached no HTTP transport.');
@@ -102,7 +102,7 @@ final class DynamicClientProtocolTest extends TestCase
 
         try {
             $client->executeOperation(
-                $client->getOperation('QueryCompatibleOperation'),
+                $this->operation($client),
                 $this->createInput($client)
             );
             self::fail("Expected modeled error {$test['errorShapeId']}.");
@@ -141,7 +141,7 @@ final class DynamicClientProtocolTest extends TestCase
     {
         return DynamicClient::create(
             model: SmithyModel::fromFile(self::MODEL_PATH),
-            protocols: [AwsJson1_0Protocol::ID => new AwsJson1_0Protocol()],
+            protocols: [AwsJson1_0Protocol::ID => AwsJson1_0Protocol::class],
             protocolPreference: [AwsJson1_0Protocol::ID],
             httpClient: $http,
             endpoint: 'https://example.amazonaws.com',
@@ -151,14 +151,19 @@ final class DynamicClientProtocolTest extends TestCase
         );
     }
 
-    private function createInput(
-        DynamicClient $client
-    ): SerializableStructInterface
+    private function operation(DynamicClient $client): DynamicOperation
     {
         $operation = $client->getOperation('QueryCompatibleOperation');
         self::assertInstanceOf(DynamicOperation::class, $operation);
 
-        return $operation->createInputFromValue([]);
+        return $operation;
+    }
+
+    private function createInput(
+        DynamicClient $client
+    ): SerializableStructInterface
+    {
+        return $this->operation($client)->createInputFromValue([]);
     }
 
     private static function loader(): ProtocolTestLoader

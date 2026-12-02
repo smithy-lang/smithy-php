@@ -20,23 +20,20 @@ use Smithy\Tests\Client\Protocol\Utils\ProtocolServiceFixture;
 #[CoversClass(AwsJson1_1Protocol::class)]
 final class AwsJson1_1ProtocolTest extends TestCase
 {
-    public function testForServiceEnablesQueryCompatibleMode(): void
+    public function testSendsQueryModeHeaderForQueryCompatibleServices(): void
     {
-        $adapted = (new AwsJson1_1Protocol())->forService(
-            new ProtocolServiceFixture([
-                'aws.protocols#awsQueryCompatible' => []
-            ])
-        );
+        $protocol = new AwsJson1_1Protocol(new ProtocolServiceFixture([
+            'aws.protocols#awsQueryCompatible' => []
+        ]));
         $operation = $this->createStub(OperationInterface::class);
-        $operation->method('getRequestTarget')->willReturn('Prefix.Op');
+        $operation->method('getName')->willReturn('Op');
         $operation->method('getRuntimeIdentity')->willReturn('op');
 
-        $request = HttpTransportRequest::expect($adapted->serializeRequest(
+        $request = HttpTransportRequest::expect($protocol->serializeRequest(
             $operation,
             $this->createStub(SerializableStructInterface::class)
         ))->request;
 
-        self::assertInstanceOf(AwsJson1_1Protocol::class, $adapted);
         self::assertSame('true', $request->getHeaderLine('x-amzn-query-mode'));
         self::assertSame(
             'application/x-amz-json-1.1',

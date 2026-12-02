@@ -53,8 +53,8 @@ use Smithy\Http\Message\{Response, ResponseInterface};
 use Smithy\Protocol\RpcV2\RpcV2CborProtocol;
 use Smithy\Tests\Client\Dynamic\Utils\{
     AlwaysTrueFunctionFixture,
+    CustomServiceProtocolFixture,
     DynamicRetryStrategyFixture,
-    IdentifiedProtocolFixture,
     InputRecordingInterceptorFixture,
     NonClientConfigFixture,
     TestDynamicClient
@@ -107,7 +107,7 @@ final class DynamicClientTest extends TestCase
     {
         $http = $this->httpClient();
         $config = new NonClientConfigFixture(
-            protocol: new RpcV2CborProtocol(),
+            protocol: RpcV2CborProtocol::class,
             transport: new \Smithy\Http\Client\HttpClientTransport(
                 $http
             ),
@@ -780,23 +780,45 @@ final class DynamicClientTest extends TestCase
 
     public function testSelectsInjectedProtocolMapping(): void
     {
-        $protocol = new IdentifiedProtocolFixture(
-            'example.protocols#custom'
-        );
         $client = TestDynamicClient::create(
             model: $this->model('example.protocols#custom'),
             protocols: [
-                'example.protocols#custom' => $protocol
+                CustomServiceProtocolFixture::ID =>
+                    CustomServiceProtocolFixture::class
             ],
             httpClient: $this->httpClient(),
             endpoint: 'https://example.com'
         );
 
-        self::assertSame($protocol, $client->getConfig()->getProtocol());
+        $protocol = $client->getConfig()->getProtocol();
+        self::assertInstanceOf(CustomServiceProtocolFixture::class, $protocol);
+        self::assertSame($client->getService(), $protocol->service);
         self::assertSame(
             'example#Sprockets',
             $client->getOperation('Echo')?->getServiceId()
         );
+    }
+
+    public function testProtocolClassBuildsProtocolFromTheService(): void
+    {
+        $client = TestDynamicClient::create(
+            model: $this->model('example.protocols#custom'),
+            protocol: CustomServiceProtocolFixture::class,
+            protocols: [
+                CustomServiceProtocolFixture::ID =>
+                    CustomServiceProtocolFixture::class
+            ],
+            httpClient: $this->httpClient(),
+            endpoint: 'https://example.com'
+        );
+
+        $protocol = $client->getConfig()->getProtocol();
+        self::assertSame(
+            CustomServiceProtocolFixture::ID,
+            $client->getConfig()->protocolId
+        );
+        self::assertInstanceOf(CustomServiceProtocolFixture::class, $protocol);
+        self::assertSame($client->getService(), $protocol->service);
     }
 
     public function testSubclassRegistersDefaultRuntime(): void
@@ -808,7 +830,7 @@ final class DynamicClientTest extends TestCase
         );
 
         self::assertInstanceOf(
-            IdentifiedProtocolFixture::class,
+            CustomServiceProtocolFixture::class,
             $client->getConfig()->getProtocol()
         );
         self::assertSame(
@@ -855,7 +877,7 @@ final class DynamicClientTest extends TestCase
         self::assertNotNull($message);
 
         self::assertInstanceOf(
-            IdentifiedProtocolFixture::class,
+            CustomServiceProtocolFixture::class,
             $client->getConfig()->getProtocol()
         );
         self::assertContains(
@@ -872,21 +894,36 @@ final class DynamicClientTest extends TestCase
         self::assertSame('hello', $this->memberValue($output, 'message'));
     }
 
-    public function testRejectsInvalidProtocolMappings(): void
+    /**
+     * @param array<mixed> $protocols
+     */
+    #[DataProvider('invalidProtocolMappings')]
+    public function testRejectsInvalidProtocolMappings(array $protocols): void
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(
-            'mapped to matching ProtocolInterface instances'
+            'mapped to ProtocolInterface class names'
         );
 
         DynamicClient::create(
             model: $this->model(),
-            protocols: [
-                'example.protocols#invalid' => new RpcV2CborProtocol()
-            ],
+            protocols: $protocols,
             httpClient: $this->httpClient(),
             endpoint: 'https://example.com'
         );
+    }
+
+    /**
+     * @return iterable<string, array{array<mixed>}>
+     */
+    public static function invalidProtocolMappings(): iterable
+    {
+        yield 'other class' => [
+            ['example.protocols#invalid' => \stdClass::class]
+        ];
+        yield 'unknown class' => [
+            ['example.protocols#invalid' => 'Missing\\Protocol']
+        ];
     }
 
     public function testCreateRequiresEndpointResolution(): void
@@ -1302,7 +1339,7 @@ final class DynamicClientTest extends TestCase
     {
         $http = $this->httpClient();
         $config = new ClientConfig(
-            protocol: new RpcV2CborProtocol(),
+            protocol: RpcV2CborProtocol::class,
             transport: new \Smithy\Http\Client\HttpClientTransport(
                 $http
             ),

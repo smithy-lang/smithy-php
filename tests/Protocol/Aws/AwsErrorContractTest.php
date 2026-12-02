@@ -94,7 +94,7 @@ final class AwsErrorContractTest extends TestCase
         ];
 
         yield 'awsJson1_0' => [
-            new AwsJson1_0Protocol(),
+            new AwsJson1_0Protocol(AwsJson1_0\AwsJson1_0Service::instance()),
             AwsJson1_0\Operation\GreetingWithErrorsOperation::instance(),
             AwsJson1_0\Exception\AwsJson1_0Exception::class,
             [
@@ -107,7 +107,7 @@ final class AwsErrorContractTest extends TestCase
             '{"__type":'
         ];
         yield 'awsJson1_1' => [
-            new AwsJson1_1Protocol(),
+            new AwsJson1_1Protocol(AwsJson1_1\AwsJson1_1Service::instance()),
             AwsJson1_1\Operation\GreetingWithErrorsOperation::instance(),
             AwsJson1_1\Exception\AwsJson1_1Exception::class,
             [
@@ -120,7 +120,7 @@ final class AwsErrorContractTest extends TestCase
             '{"__type":'
         ];
         yield 'restJson1' => [
-            new RestJsonProtocol(),
+            new RestJsonProtocol(RestJson\RestJsonService::instance()),
             RestJson\Operation\GreetingWithErrorsOperation::instance(),
             RestJson\Exception\RestJsonException::class,
             [
@@ -133,7 +133,7 @@ final class AwsErrorContractTest extends TestCase
             '{"message":'
         ];
         yield 'restXml' => [
-            new RestXmlProtocol(),
+            new RestXmlProtocol(RestXml\RestXmlService::instance()),
             RestXml\Operation\GreetingWithErrorsOperation::instance(),
             RestXml\Exception\RestXmlException::class,
             [
@@ -146,7 +146,7 @@ final class AwsErrorContractTest extends TestCase
             '<ErrorResponse><Error>'
         ];
         yield 'awsQuery' => [
-            new AwsQueryProtocol('2020-01-08'),
+            new AwsQueryProtocol(AwsQuery\AwsQueryService::instance()),
             AwsQuery\Operation\GreetingWithErrorsOperation::instance(),
             AwsQuery\Exception\AwsQueryException::class,
             [
@@ -159,7 +159,7 @@ final class AwsErrorContractTest extends TestCase
             '<ErrorResponse><Error>'
         ];
         yield 'ec2Query' => [
-            new Ec2QueryProtocol('2020-01-08'),
+            new Ec2QueryProtocol(Ec2Query\Ec2QueryService::instance()),
             Ec2Query\Operation\GreetingWithErrorsOperation::instance(),
             Ec2Query\Exception\Ec2QueryException::class,
             [

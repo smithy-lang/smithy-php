@@ -26,6 +26,7 @@ use Smithy\Tests\Client\Dynamic\Utils\{
     AuthSchemePluginFixture,
     IdentifiedProtocolFixture
 };
+use Smithy\Tests\Client\Protocol\Utils\ServiceProtocolFixture;
 use Smithy\Tests\Client\Fake\{
     FakeInput,
     FakeOperation,
@@ -114,19 +115,16 @@ final class DynamicClientFactoryTest extends TestCase
     {
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage(
-            'Protocol example.protocols#unmodeled is not modeled by service '
+            'Protocol example#protocol is not modeled by service '
             . 'example#Service.'
         );
 
         DynamicClientFactory::create(
             model: __DIR__ . '/fixtures/dynamic-model.json',
             runtime: self::runtime(),
-            protocolId: 'example.protocols#unmodeled',
+            protocolId: ServiceProtocolFixture::ID,
             protocols: [
-                'example.protocols#unmodeled' =>
-                    new IdentifiedProtocolFixture(
-                        'example.protocols#unmodeled'
-                    )
+                ServiceProtocolFixture::ID => ServiceProtocolFixture::class
             ],
             httpClient: new MockHttpClient(),
             endpoint: 'https://example.com'
@@ -286,7 +284,7 @@ final class DynamicClientFactoryTest extends TestCase
     {
         return new DynamicClientRuntime(
             protocols: [
-                RpcV2CborProtocol::ID => new RpcV2CborProtocol()
+                RpcV2CborProtocol::ID => RpcV2CborProtocol::class
             ],
             endpointFunctions: StdFunctions::all()
         );

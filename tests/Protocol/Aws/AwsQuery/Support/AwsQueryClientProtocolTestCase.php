@@ -31,8 +31,6 @@ use Smithy\Tests\Utils\Http\MockHttpClient;
  */
 abstract class AwsQueryClientProtocolTestCase extends TestCase
 {
-    protected const SERVICE_VERSION = '2020-01-08';
-
     protected const MODEL_PATH = __DIR__
         . '/../../../../../tools/codegen-output/models/aws-query.json';
 

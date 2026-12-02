@@ -20,12 +20,12 @@ use Smithy\Core\Shape\{
 use Smithy\Http\Message\Response;
 use Smithy\Protocol\Aws\{
     AwsDocumentException,
-    AwsRpcV2ErrorDeserializer
+    AwsQueryCompatibleRpcV2ErrorDeserializer
 };
 use Smithy\Tests\Protocol\Utils\SdkBaseAwsError;
 
-#[CoversClass(AwsRpcV2ErrorDeserializer::class)]
-final class AwsRpcV2ErrorDeserializerTest extends TestCase
+#[CoversClass(AwsQueryCompatibleRpcV2ErrorDeserializer::class)]
+final class AwsQueryCompatibleRpcV2ErrorDeserializerTest extends TestCase
 {
     /** CBOR map: __type "example#Failure", message "Hi". */
     private const BODY = 'uQACZl9fdHlwZW9leGFtcGxlI0ZhaWx1cmVnbWVzc2FnZWJIaQ==';
@@ -98,7 +98,7 @@ final class AwsRpcV2ErrorDeserializerTest extends TestCase
             ));
         }
 
-        return (new AwsRpcV2ErrorDeserializer(
+        return (new AwsQueryCompatibleRpcV2ErrorDeserializer(
             new CborCodec(),
             'rpc-v2-cbor',
             $queryCompatible

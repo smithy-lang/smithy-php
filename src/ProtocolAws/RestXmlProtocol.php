@@ -12,6 +12,7 @@ namespace Smithy\Protocol\Aws;
 use Smithy\Codec\Xml\XmlCodec;
 use Smithy\Codec\Xml\XmlCodecSettings;
 use Smithy\Core\Serde\TimestampFormat;
+use Smithy\Core\Shape\ServiceInterface;
 use Smithy\Protocol\AbstractHttpBindingProtocol;
 use Smithy\Protocol\ProtocolSettings;
 
@@ -24,15 +25,24 @@ final class RestXmlProtocol extends AbstractHttpBindingProtocol
 
     protected static string $defaultContentType = 'application/xml';
 
+    /**
+     * Create a REST XML protocol for `$service`.
+     *
+     * The service `smithy.api#xmlNamespace` trait, when present, sets the
+     * default XML namespace.
+     */
     public function __construct(
-        ?string $defaultXmlNamespace = null,
+        ServiceInterface $service,
         ProtocolSettings $settings = new ProtocolSettings()
     )
     {
+        $namespace = $service->getSchema()
+            ->getTraitById('smithy.api#xmlNamespace');
+        $uri = \is_array($namespace) ? ($namespace['uri'] ?? null) : null;
         $codec = new XmlCodec(
             new XmlCodecSettings(
                 defaultTimestampFormat: TimestampFormat::DateTime,
-                defaultXmlNamespace: $defaultXmlNamespace
+                defaultXmlNamespace: \is_string($uri) ? $uri : null
             )
         );
 

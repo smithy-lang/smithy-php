@@ -14,11 +14,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Smithy\Core\Exception\ErrorFault;
 use Smithy\Http\Message\Response;
-use Smithy\Protocol\Aws\QueryCompatibleError;
+use Smithy\Protocol\Aws\AwsQueryCompatibleError;
 use Smithy\Tests\Client\Protocol\Utils\ProtocolServiceFixture;
 
-#[CoversClass(QueryCompatibleError::class)]
-final class QueryCompatibleErrorTest extends TestCase
+#[CoversClass(AwsQueryCompatibleError::class)]
+final class AwsQueryCompatibleErrorTest extends TestCase
 {
     #[DataProvider('headers')]
     public function testParsesHeader(
@@ -27,7 +27,7 @@ final class QueryCompatibleErrorTest extends TestCase
         ?ErrorFault $fault
     ): void
     {
-        $error = QueryCompatibleError::fromResponse(
+        $error = AwsQueryCompatibleError::fromResponse(
             new Response(400, ['x-amzn-query-error' => $header])
         );
 
@@ -63,12 +63,12 @@ final class QueryCompatibleErrorTest extends TestCase
 
     public function testAppliesToServicesWithTheTrait(): void
     {
-        self::assertTrue(QueryCompatibleError::appliesTo(
+        self::assertTrue(AwsQueryCompatibleError::appliesTo(
             new ProtocolServiceFixture([
                 'aws.protocols#awsQueryCompatible' => []
             ])
         ));
-        self::assertFalse(QueryCompatibleError::appliesTo(
+        self::assertFalse(AwsQueryCompatibleError::appliesTo(
             new ProtocolServiceFixture([])
         ));
     }

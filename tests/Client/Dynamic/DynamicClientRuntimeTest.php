@@ -15,7 +15,7 @@ use Smithy\Client\Dynamic\DynamicClientRuntime;
 use Smithy\Core\Serde\SchemaTraitRegistry;
 use Smithy\Protocol\RpcV2\RpcV2CborProtocol;
 use Smithy\Tests\Client\Endpoint\Bytecode\Fixture\VariadicFunctionFixture;
-use Smithy\Tests\Client\Dynamic\Utils\IdentifiedProtocolFixture;
+use Smithy\Tests\Client\Protocol\Utils\ServiceProtocolFixture;
 use Smithy\Tests\Client\Fake\TestAuthSchemeFixture;
 
 #[CoversClass(DynamicClientRuntime::class)]
@@ -23,13 +23,15 @@ final class DynamicClientRuntimeTest extends TestCase
 {
     public function testMergesRegisteredRuntimeImplementations(): void
     {
-        $protocol = new IdentifiedProtocolFixture('example#protocol');
         $authScheme = new TestAuthSchemeFixture('example#auth');
         $function = new VariadicFunctionFixture();
         $traits = new SchemaTraitRegistry();
         $runtime = (new DynamicClientRuntime())->merge(
             new DynamicClientRuntime(
-                protocols: ['example#protocol' => $protocol],
+                protocols: [
+                    ServiceProtocolFixture::ID =>
+                        ServiceProtocolFixture::class
+                ],
                 authSchemes: [$authScheme],
                 endpointFunctions: [
                     $function->getName() => $function
@@ -46,8 +48,8 @@ final class DynamicClientRuntimeTest extends TestCase
         );
 
         self::assertSame(
-            $protocol,
-            $runtime->getProtocols()['example#protocol']
+            ServiceProtocolFixture::class,
+            $runtime->getProtocols()[ServiceProtocolFixture::ID]
         );
         self::assertSame([$authScheme], $runtime->getAuthSchemes());
         self::assertSame(
@@ -67,6 +69,31 @@ final class DynamicClientRuntimeTest extends TestCase
             ['example#errorCode' => 'code'],
             $runtime->getErrorDiscriminatorTraits()
         );
+    }
+
+    /**
+     * @param array<mixed> $protocols
+     */
+    #[DataProvider('invalidProtocolClassProvider')]
+    public function testRejectsProtocolsThatAreNotProtocolClasses(
+        array $protocols
+    ): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'mapped to ProtocolInterface class names'
+        );
+
+        new DynamicClientRuntime(protocols: $protocols);
+    }
+
+    /**
+     * @return iterable<string, array{array<mixed>}>
+     */
+    public static function invalidProtocolClassProvider(): iterable
+    {
+        yield 'other class' => [['example#other' => \stdClass::class]];
+        yield 'unknown class' => [['example#other' => 'Missing\\Protocol']];
     }
 
     /**
@@ -95,16 +122,7 @@ final class DynamicClientRuntimeTest extends TestCase
         yield 'protocol ID' => [
             'Protocol mappings must contain protocol shape IDs',
             static fn(): DynamicClientRuntime => new DynamicClientRuntime(
-                protocols: ['' => new RpcV2CborProtocol()]
-            )
-        ];
-        yield 'protocol ID mismatch' => [
-            'mapped to matching ProtocolInterface instances',
-            static fn(): DynamicClientRuntime => new DynamicClientRuntime(
-                protocols: [
-                    'example#other' =>
-                        new IdentifiedProtocolFixture('example#protocol')
-                ]
+                protocols: ['' => RpcV2CborProtocol::class]
             )
         ];
         yield 'authentication scheme ID' => [

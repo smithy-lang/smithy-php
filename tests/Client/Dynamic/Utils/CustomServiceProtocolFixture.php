@@ -1,0 +1,73 @@
+<?php
+
+/*
+ * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+declare(strict_types=1);
+
+namespace Smithy\Tests\Client\Dynamic\Utils;
+
+use Smithy\Core\Endpoint\Endpoint;
+use Smithy\Core\Serde\SerializableStructInterface;
+use Smithy\Core\Shape\{
+    OperationInterface,
+    ServiceInterface
+};
+use Smithy\Core\Transport\{
+    MessageExchangeInterface,
+    TransportRequestInterface,
+    TransportResponseInterface
+};
+use Smithy\Protocol\ProtocolInterface;
+use Smithy\Protocol\RpcV2\RpcV2CborProtocol;
+
+/**
+ * Protocol with a custom ID that serializes like RPC v2 CBOR.
+ */
+final class CustomServiceProtocolFixture implements ProtocolInterface
+{
+    public const ID = 'example.protocols#custom';
+
+    private readonly ProtocolInterface $delegate;
+
+    public function __construct(public readonly ServiceInterface $service)
+    {
+        $this->delegate = new RpcV2CborProtocol($service);
+    }
+
+    public function getId(): string
+    {
+        return self::ID;
+    }
+
+    public function getMessageExchange(): MessageExchangeInterface
+    {
+        return $this->delegate->getMessageExchange();
+    }
+
+    public function serializeRequest(
+        OperationInterface $operation,
+        SerializableStructInterface $input
+    ): TransportRequestInterface
+    {
+        return $this->delegate->serializeRequest($operation, $input);
+    }
+
+    public function setServiceEndpoint(
+        TransportRequestInterface $request,
+        Endpoint $endpoint
+    ): TransportRequestInterface
+    {
+        return $this->delegate->setServiceEndpoint($request, $endpoint);
+    }
+
+    public function deserializeResponse(
+        OperationInterface $operation,
+        TransportResponseInterface $response
+    ): SerializableStructInterface
+    {
+        return $this->delegate->deserializeResponse($operation, $response);
+    }
+}

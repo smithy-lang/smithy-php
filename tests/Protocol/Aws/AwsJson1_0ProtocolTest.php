@@ -25,67 +25,60 @@ use Smithy\Tests\Client\Protocol\Utils\ProtocolServiceFixture;
 #[CoversClass(AwsJson1_0Protocol::class)]
 final class AwsJson1_0ProtocolTest extends TestCase
 {
-    public function testOmitsQueryModeHeaderByDefault(): void
-    {
-        self::assertFalse(
-            $this->serialize(new AwsJson1_0Protocol())
-                ->hasHeader('x-amzn-query-mode')
-        );
-    }
-
-    public function testSendsQueryModeHeaderWhenQueryCompatible(): void
+    public function testOmitsQueryModeHeaderForOtherServices(): void
     {
         $request = $this->serialize(new AwsJson1_0Protocol(
-            awsQueryCompatible: true
+            new ProtocolServiceFixture([])
         ));
 
-        self::assertSame('true', $request->getHeaderLine('x-amzn-query-mode'));
+        self::assertFalse($request->hasHeader('x-amzn-query-mode'));
         self::assertSame(
             'application/x-amz-json-1.0',
             $request->getHeaderLine('Content-Type')
         );
     }
 
-    public function testForServiceEnablesQueryCompatibleMode(): void
+    public function testSendsQueryModeHeaderForQueryCompatibleServices(): void
     {
-        $protocol = new AwsJson1_0Protocol('Prefix');
-        $adapted = $protocol->forService(new ProtocolServiceFixture([
-            'aws.protocols#awsQueryCompatible' => []
-        ]));
+        $request = $this->serialize(new AwsJson1_0Protocol(
+            new ProtocolServiceFixture([
+                'aws.protocols#awsQueryCompatible' => []
+            ])
+        ));
 
-        self::assertNotSame($protocol, $adapted);
-        self::assertInstanceOf(AwsJson1_0Protocol::class, $adapted);
-        $request = $this->serialize($adapted);
         self::assertSame('true', $request->getHeaderLine('x-amzn-query-mode'));
+    }
+
+    public function testTargetPrefixDefaultsToTheServiceShapeName(): void
+    {
+        $request = $this->serialize(new AwsJson1_0Protocol(
+            new ProtocolServiceFixture([])
+        ));
+
+        self::assertSame('Service.Op', $request->getHeaderLine('X-Amz-Target'));
+    }
+
+    public function testUsesConfiguredTargetPrefix(): void
+    {
+        $request = $this->serialize(new AwsJson1_0Protocol(
+            new ProtocolServiceFixture([]),
+            'Prefix'
+        ));
+
         self::assertSame('Prefix.Op', $request->getHeaderLine('X-Amz-Target'));
     }
 
-    public function testForServiceKeepsProtocolForOtherServices(): void
+    public function testRejectsEmptyTargetPrefix(): void
     {
-        $protocol = new AwsJson1_0Protocol();
+        $this->expectException(\InvalidArgumentException::class);
 
-        self::assertSame(
-            $protocol,
-            $protocol->forService(new ProtocolServiceFixture([]))
-        );
-    }
-
-    public function testForServiceKeepsQueryCompatibleProtocol(): void
-    {
-        $protocol = new AwsJson1_0Protocol(awsQueryCompatible: true);
-
-        self::assertSame(
-            $protocol,
-            $protocol->forService(new ProtocolServiceFixture([
-                'aws.protocols#awsQueryCompatible' => []
-            ]))
-        );
+        new AwsJson1_0Protocol(new ProtocolServiceFixture([]), '');
     }
 
     private function serialize(AwsJson1_0Protocol $protocol): RequestInterface
     {
         $operation = $this->createStub(OperationInterface::class);
-        $operation->method('getRequestTarget')->willReturn('Prefix.Op');
+        $operation->method('getName')->willReturn('Op');
         $operation->method('getRuntimeIdentity')->willReturn('op');
 
         return HttpTransportRequest::expect($protocol->serializeRequest(

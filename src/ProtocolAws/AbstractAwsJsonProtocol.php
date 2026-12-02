@@ -34,11 +34,7 @@ use Smithy\Http\Message\{
     HttpTransportResponse,
     Request
 };
-use Smithy\Protocol\Exception\ProtocolException;
-use Smithy\Protocol\{
-    ProtocolInterface,
-    ServiceAwareProtocolInterface
-};
+use Smithy\Protocol\ProtocolInterface;
 use Smithy\Protocol\Utils\{
     ComponentUri,
     ResponseBody,
@@ -48,7 +44,7 @@ use Smithy\Protocol\Utils\{
 /**
  * Implement shared AWS JSON RPC request and response behavior.
  */
-abstract class AbstractAwsJsonProtocol implements ServiceAwareProtocolInterface
+abstract class AbstractAwsJsonProtocol implements ProtocolInterface
 {
     protected const HEADER_CONTENT_LENGTH = 'content-length';
     protected const HEADER_CONTENT_TYPE = 'content-type';
@@ -57,6 +53,8 @@ abstract class AbstractAwsJsonProtocol implements ServiceAwareProtocolInterface
     protected static string $contentType;
 
     protected readonly JsonCodec $codec;
+    private readonly string $targetPrefix;
+    private readonly bool $awsQueryCompatible;
     private readonly AwsJsonErrorDeserializer $errorDeserializer;
     /** @var array<string, string> X-Amz-Target values by runtime identity. */
     private array $targetByOperation = [];
@@ -68,13 +66,18 @@ abstract class AbstractAwsJsonProtocol implements ServiceAwareProtocolInterface
     private array $outputByOperation = [];
 
     /**
-     * @param bool $awsQueryCompatible Send `x-amzn-query-mode: true` and read
-     *     error codes and faults from `x-amzn-query-error`. The client turns
-     *     this on for services marked `awsQueryCompatible`.
+     * Create an AWS JSON protocol for `$service`.
+     *
+     * A service marked `aws.protocols#awsQueryCompatible` gets
+     * `x-amzn-query-mode: true` on requests, and its errors take their code
+     * and fault from `x-amzn-query-error`.
+     *
+     * @param string|null $targetPrefix `X-Amz-Target` prefix. Defaults to the
+     *     service shape name.
      */
-    final public function __construct(
-        private readonly ?string $targetPrefix = null,
-        private readonly bool $awsQueryCompatible = false
+    public function __construct(
+        ServiceInterface $service,
+        ?string $targetPrefix = null
     )
     {
         if ($targetPrefix === '') {
@@ -83,29 +86,24 @@ abstract class AbstractAwsJsonProtocol implements ServiceAwareProtocolInterface
             );
         }
 
+        $serviceId = $service->getId();
+        $separator = \strrpos($serviceId, '#');
+        $this->targetPrefix = $targetPrefix ?? (
+            $separator === false
+                ? $serviceId
+                : \substr($serviceId, $separator + 1)
+        );
+        $this->awsQueryCompatible = AwsQueryCompatibleError::appliesTo(
+            $service
+        );
         $this->codec = new JsonCodec(new JsonCodecSettings(
             defaultTimestampFormat: TimestampFormat::EpochSeconds,
             honorJsonName: false
         ));
         $this->errorDeserializer = new AwsJsonErrorDeserializer(
             $this->codec,
-            $awsQueryCompatible
+            $this->awsQueryCompatible
         );
-    }
-
-    /**
-     * Return a query-compatible copy for services marked
-     * `awsQueryCompatible`.
-     */
-    public function forService(ServiceInterface $service): ProtocolInterface
-    {
-        if ($this->awsQueryCompatible
-            || !QueryCompatibleError::appliesTo($service)
-        ) {
-            return $this;
-        }
-
-        return new static($this->targetPrefix, true);
     }
 
     /** @inheritDoc */
@@ -149,7 +147,7 @@ abstract class AbstractAwsJsonProtocol implements ServiceAwareProtocolInterface
         ];
 
         if ($this->awsQueryCompatible) {
-            $headers[QueryCompatibleError::MODE_HEADER] = [
+            $headers[AwsQueryCompatibleError::MODE_HEADER] = [
                 'x-amzn-query-mode',
                 ['true']
             ];
@@ -216,22 +214,6 @@ abstract class AbstractAwsJsonProtocol implements ServiceAwareProtocolInterface
             return $target;
         }
 
-        $prefix = $this->targetPrefix;
-        if ($prefix === null) {
-            $serviceId = $operation->getServiceId();
-            if ($serviceId === null || $serviceId === '') {
-                throw new ProtocolException(
-                    'AWS JSON operations require a request target or '
-                        . 'service shape ID.'
-                );
-            }
-
-            $separator = \strrpos($serviceId, '#');
-            $prefix = $separator === false
-                ? $serviceId
-                : \substr($serviceId, $separator + 1);
-        }
-
-        return $prefix . '.' . $operation->getName();
+        return $this->targetPrefix . '.' . $operation->getName();
     }
 }

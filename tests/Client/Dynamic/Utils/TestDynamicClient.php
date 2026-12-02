@@ -44,10 +44,8 @@ final class TestDynamicClient extends DynamicClient
         return $runtime = parent::getDefaultRuntime()->merge(
             new DynamicClientRuntime(
                 protocols: [
-                    'example.protocols#custom' =>
-                        new IdentifiedProtocolFixture(
-                            'example.protocols#custom'
-                        )
+                    CustomServiceProtocolFixture::ID =>
+                        CustomServiceProtocolFixture::class
                 ],
                 authSchemes: [$authScheme],
                 endpointFunctions: [
