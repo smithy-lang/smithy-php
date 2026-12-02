@@ -14,7 +14,6 @@ use PHPUnit\Framework\Attributes\CoversTrait;
 use PHPUnit\Framework\TestCase;
 use Smithy\Core\Model\SmithyModel;
 use Smithy\Core\Serde\CompositeTypeRegistry;
-use Smithy\Core\Serde\Schema;
 use Smithy\Core\Serde\SchemaConverter;
 use Smithy\Core\Serde\TypeRegistry;
 use Smithy\Core\Serde\TypeRegistryDeserializeTrait;
@@ -22,6 +21,7 @@ use Smithy\Core\Serde\TypeRegistryInterface;
 use Smithy\Core\Shape\Document\AbstractDocument;
 use Smithy\Core\Shape\Document\MapDocument;
 use Smithy\Core\Shape\Exception\InvalidShapeValueException;
+use Smithy\Tests\Core\Serde\Utils\ClassMapTypeRegistryFixture;
 use Smithy\Tests\Core\Serde\Utils\RegistryStatusEnumFixture;
 use Smithy\Tests\Core\Shape\Document\Fixture\WidgetFixture;
 
@@ -149,25 +149,6 @@ final class CompositeTypeRegistryTest extends TestCase
      */
     private function registry(array $classes): TypeRegistryInterface
     {
-        return new class($classes) implements TypeRegistryInterface {
-            use TypeRegistryDeserializeTrait;
-
-            /** @param array<string, class-string> $classes */
-            public function __construct(private readonly array $classes) {}
-
-            public function schemaFor(string $shapeId): ?Schema
-            {
-                $class = $this->classes[$shapeId] ?? null;
-
-                return $class !== null && \method_exists($class, 'schema')
-                    ? $class::schema()
-                    : null;
-            }
-
-            public function classFor(string $shapeId): ?string
-            {
-                return $this->classes[$shapeId] ?? null;
-            }
-        };
+        return new ClassMapTypeRegistryFixture($classes);
     }
 }

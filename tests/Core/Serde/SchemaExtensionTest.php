@@ -14,6 +14,7 @@ use Smithy\Core\Serde\Schema;
 use Smithy\Core\Serde\SchemaExtensionKey;
 use Smithy\Core\Serde\SchemaExtensionProviderInterface;
 use Smithy\Core\Shape\ShapeType;
+use Smithy\Tests\Core\Serde\Utils\CountingExtensionProviderFixture;
 
 class SchemaExtensionTest extends TestCase
 {
@@ -28,41 +29,18 @@ class SchemaExtensionTest extends TestCase
 
     public function testGetExtensionCachesNullResults(): void
     {
-        $callCount = 0;
-        $provider = new class($callCount) implements
-            SchemaExtensionProviderInterface
-        {
-            public function __construct(private int &$count) {}
-
-            public function provide(Schema $schema): mixed
-            {
-                ++$this->count;
-
-                return null;
-            }
-        };
+        $provider = new CountingExtensionProviderFixture();
         $key = new SchemaExtensionKey($provider);
         $schema = new Schema(id: 'test#Foo', type: ShapeType::Structure);
 
         $this->assertNull($schema->getExtension($key));
         $this->assertNull($schema->getExtension($key));
-        $this->assertSame(1, $callCount);
+        $this->assertSame(1, $provider->calls);
     }
 
     public function testGetExtensionComputesOnceAndCaches(): void
     {
-        $callCount = 0;
-
-        $provider = new class($callCount) implements
-            SchemaExtensionProviderInterface
-        {
-            public function __construct(private int &$count) {}
-            public function provide(Schema $schema): mixed
-            {
-                $this->count++;
-                return 'computed_' . $schema->id;
-            }
-        };
+        $provider = new CountingExtensionProviderFixture('computed_');
 
         $key = new SchemaExtensionKey($provider);
         $schema = new Schema(id: 'test#Bar', type: ShapeType::Structure);
@@ -70,19 +48,17 @@ class SchemaExtensionTest extends TestCase
         // First call computes
         $result1 = $schema->getExtension($key);
         $this->assertEquals('computed_test#Bar', $result1);
-        $this->assertEquals(1, $callCount);
+        $this->assertEquals(1, $provider->calls);
 
         // Second call returns cached
         $result2 = $schema->getExtension($key);
         $this->assertEquals('computed_test#Bar', $result2);
-        $this->assertEquals(1, $callCount); // NOT incremented
+        $this->assertEquals(1, $provider->calls); // NOT incremented
     }
 
     public function testProviderCanReturnNull(): void
     {
-        $provider = new class implements SchemaExtensionProviderInterface {
-            public function provide(Schema $schema): mixed { return null; }
-        };
+        $provider = new CountingExtensionProviderFixture();
         $key = new SchemaExtensionKey($provider);
 
         $schema = new Schema(id: 'test#Baz', type: ShapeType::String_);

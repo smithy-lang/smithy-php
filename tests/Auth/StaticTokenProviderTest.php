@@ -57,14 +57,16 @@ final class StaticTokenProviderTest extends TestCase
 
         try {
             try {
-                new StaticTokenProvider('trace-secret', []);
+                // Spreading a mixed list passes the invalid argument type to
+                // the constructor at runtime.
+                new StaticTokenProvider(...self::invalidArguments());
                 self::fail('Expected a TypeError.');
             } catch (\TypeError $exception) {
                 $trace = $exception->getTrace();
 
                 self::assertInstanceOf(
                     \SensitiveParameterValue::class,
-                    $trace[0]['args'][0]
+                    $trace[0]['args'][0] ?? null
                 );
                 self::assertStringNotContainsString(
                     'trace-secret',
@@ -76,6 +78,14 @@ final class StaticTokenProviderTest extends TestCase
                 \ini_set('zend.exception_ignore_args', $previous);
             }
         }
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    private static function invalidArguments(): array
+    {
+        return ['trace-secret', []];
     }
 
     private function printValue(mixed $value): string

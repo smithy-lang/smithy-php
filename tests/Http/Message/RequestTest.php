@@ -73,9 +73,9 @@ final class RequestTest extends TestCase
         new Request(
             'GET',
             'https://example.com',
-            [
+            self::mixedValue([
                 'x-test' => ['X-Test', ['value']]
-            ]
+            ])
         );
     }
 
@@ -297,7 +297,12 @@ final class RequestTest extends TestCase
 
         $this->expectException(\InvalidArgumentException::class);
 
-        $request->withAddedHeader('X-Test', 1);
+        $request->withAddedHeader('X-Test', self::mixedValue(1));
+    }
+
+    private static function mixedValue(mixed $value): mixed
+    {
+        return $value;
     }
 
     public function testRejectsInvalidProtocolVersionDuringConstruction(): void

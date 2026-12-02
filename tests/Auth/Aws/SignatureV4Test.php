@@ -425,6 +425,7 @@ final class SignatureV4Test extends TestCase
         $this->assertSame('20150830T123600Z', $q['X-Amz-Date']);
         $this->assertSame('3600', $q['X-Amz-Expires']);
         $this->assertArrayHasKey('X-Amz-Signature', $q);
+        $this->assertIsString($q['X-Amz-Signature']);
         $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $q['X-Amz-Signature']);
     }
 

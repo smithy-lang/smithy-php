@@ -26,6 +26,9 @@ final class GeneratedTypeRegistryTest extends TestCase
         self::assertIsString($shapeId);
         $class = $registry->classFor($shapeId);
         self::assertNotNull($class);
+        if (!\class_exists($class)) {
+            self::fail("Generated class {$class} does not exist.");
+        }
 
         $shape = $registry->deserialize(
             new MapDocument([], null, $shapeId)

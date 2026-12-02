@@ -23,6 +23,7 @@ class BigDecimalTest extends TestCase
         $this->assertSame($valid, $value->value);
     }
 
+    /** @return iterable<string, array{string}> */
     public static function validValues(): iterable
     {
         yield 'integer' => ['123'];
@@ -47,6 +48,7 @@ class BigDecimalTest extends TestCase
         new BigDecimal($invalid);
     }
 
+    /** @return iterable<string, array{string}> */
     public static function invalidValues(): iterable
     {
         yield 'empty string' => [''];

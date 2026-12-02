@@ -33,8 +33,10 @@ use Smithy\Http\Message\StringRequestStream;
 use Smithy\Tests\Codec\Cbor\Utils\{
     CborDeserializerSampleStructFixture,
     CborDeserializerSampleUnionFixture,
-    CborDeserializerSparseStructFixture
+    CborDeserializerSparseStructFixture,
+    HexFixture
 };
+use Smithy\Tests\Core\Serde\Utils\SchemaMemberFixture;
 
 /**
  * Cover the CBOR deserializer.
@@ -55,7 +57,7 @@ final class CborDeserializerTest extends TestCase
         foreach ($payloads as $payload) {
             $members = [null, null, null, null, null];
             $deserializer = new CborDeserializer(
-                new StringRequestStream(\hex2bin($payload))
+                new StringRequestStream(HexFixture::decode($payload))
             );
             $deserializer->deserialize(
                 CborDeserializerSampleStructFixture::schema(),
@@ -78,7 +80,7 @@ final class CborDeserializerTest extends TestCase
             . '66616374697665f5';
         $members = [null, null, null, null, null];
         $deserializer = new CborDeserializer(
-            new StringRequestStream(\hex2bin($payload))
+            new StringRequestStream(HexFixture::decode($payload))
         );
         $deserializer->deserialize(
             CborDeserializerSampleStructFixture::schema(),
@@ -93,7 +95,7 @@ final class CborDeserializerTest extends TestCase
         $keyLength = 1 << 20;
         $payload = "\xa2\x7a" . \pack('N', $keyLength)
             . \str_repeat('k', $keyLength) . "\x01"
-            . \hex2bin('65636f756e7402');
+            . HexFixture::decode('65636f756e7402');
         $members = [null, null, null, null, null];
         $deserializer = new CborDeserializer(
             new StringRequestStream($payload)
@@ -141,7 +143,7 @@ final class CborDeserializerTest extends TestCase
         foreach ($payloads as $payload) {
             $members = [null, null];
             $deserializer = new CborDeserializer(
-                new StringRequestStream(\hex2bin($payload))
+                new StringRequestStream(HexFixture::decode($payload))
             );
             $deserializer->deserialize(
                 CborDeserializerSparseStructFixture::schema(),
@@ -165,7 +167,7 @@ final class CborDeserializerTest extends TestCase
         foreach ($payloads as [$payload, $tag, $value]) {
             $members = [null];
             $deserializer = new CborDeserializer(
-                new StringRequestStream(\hex2bin($payload))
+                new StringRequestStream(HexFixture::decode($payload))
             );
             $deserializer->deserialize(
                 CborDeserializerSampleUnionFixture::schema(),
@@ -185,7 +187,7 @@ final class CborDeserializerTest extends TestCase
     {
         $members = [null];
         (new CborDeserializer(
-            new StringRequestStream(\hex2bin('bf6176c11864ff'))
+            new StringRequestStream(HexFixture::decode('bf6176c11864ff'))
         ))->deserialize(
             new Schema(
                 id: 'smithy.test#TimestampWrap',
@@ -206,7 +208,7 @@ final class CborDeserializerTest extends TestCase
         $members = [null, null];
         (new CborDeserializer(
             new StringRequestStream(
-                \hex2bin('bf6166fa3fc00000616401ff')
+                HexFixture::decode('bf6166fa3fc00000616401ff')
             )
         ))->deserialize(
             new Schema(
@@ -340,7 +342,7 @@ final class CborDeserializerTest extends TestCase
         $members = [null, null];
 
         (new CborDeserializer(
-            new StringRequestStream(\hex2bin(
+            new StringRequestStream(HexFixture::decode(
                 'a2656368696c64a16576616c7565636b6964'
                 . '6663686f696365a165636f756e7402'
             ))
@@ -348,7 +350,7 @@ final class CborDeserializerTest extends TestCase
 
         self::assertInstanceOf(StructDocument::class, $members[0]);
         self::assertSame('kid', $members[0]->getMemberValue(
-            $childSchema->getMember('value')
+            SchemaMemberFixture::get($childSchema, 'value')
         ));
         self::assertInstanceOf(UnionDocument::class, $members[1]);
         self::assertSame('count', $members[1]->tag());
@@ -359,7 +361,7 @@ final class CborDeserializerTest extends TestCase
     {
         $members = [null, null];
         $de = new CborDeserializer(
-            new StringRequestStream(\hex2bin(
+            new StringRequestStream(HexFixture::decode(
                 'bf626269c249010000000000000000626264c48221193039ff'
             ))
         );
@@ -430,7 +432,7 @@ final class CborDeserializerTest extends TestCase
             'maxBigIntegerBytes must be at least one.'
         );
 
-        new CborCodecSettings(maxBigIntegerBytes: 0);
+        new CborCodecSettings(maxBigIntegerBytes: self::mixedValue(0));
     }
 
     #[DataProvider('oversizedBigIntegerProvider')]
@@ -482,5 +484,10 @@ final class CborDeserializerTest extends TestCase
                 )
             ]
         );
+    }
+
+    private static function mixedValue(mixed $value): mixed
+    {
+        return $value;
     }
 }

@@ -17,6 +17,9 @@ final class LocalServerFixture
     /** @var array<int, resource> */
     private array $pipes;
 
+    /**
+     * @param array<int, resource> $pipes
+     */
     private function __construct(
         private readonly string $dir,
         private readonly string $portFile,
@@ -106,7 +109,40 @@ final class LocalServerFixture
      */
     public function capture(): array
     {
-        return self::readCapture($this->captureFile);
+        $capture = self::readCapture($this->captureFile);
+        $method = $capture['method'] ?? null;
+        $path = $capture['path'] ?? null;
+        $protocol = $capture['protocol'] ?? null;
+        $body = $capture['body'] ?? null;
+        $rawHeaders = $capture['headers'] ?? null;
+
+        if (!\is_string($method)
+            || !\is_string($path)
+            || !\is_string($protocol)
+            || !\is_string($body)
+            || !\is_array($rawHeaders)
+        ) {
+            throw new \RuntimeException('Invalid captured request.');
+        }
+
+        $headers = [];
+        foreach ($rawHeaders as $name => $values) {
+            if (!\is_array($values)) {
+                throw new \RuntimeException('Invalid captured headers.');
+            }
+            $headers[(string) $name] = \array_values(\array_map(
+                static fn(mixed $value): string => (string) $value,
+                $values
+            ));
+        }
+
+        return [
+            'method' => $method,
+            'path' => $path,
+            'protocol' => $protocol,
+            'headers' => $headers,
+            'body' => $body
+        ];
     }
 
     public function stop(): void
@@ -143,9 +179,6 @@ final class LocalServerFixture
     }
 
     /**
-     * @param array<int, resource> $pipes
-     */
-    /**
      * @return array<string, mixed>
      */
     public static function readCapture(string $captureFile): array
@@ -179,6 +212,9 @@ final class LocalServerFixture
         return $capture;
     }
 
+    /**
+     * @param array<int, resource> $pipes
+     */
     public static function waitForPort(
         string $portFile,
         string $captureFile,

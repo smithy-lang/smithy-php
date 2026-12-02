@@ -80,6 +80,7 @@ final class TimestampDocumentTest extends TestCase
             );
 
         (new TimestampDocument(1.0))->serialize($serializer, 0);
+        $this->assertNotNull($captured);
         $this->assertSame(ShapeType::Timestamp->value, $captured->type);
     }
 }

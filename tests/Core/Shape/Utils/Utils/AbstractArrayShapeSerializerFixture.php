@@ -15,12 +15,20 @@ use Smithy\Core\Serde\ShapeSerializerInterface;
 
 abstract class AbstractArrayShapeSerializerFixture implements SerializableStructInterface
 {
-    use \Smithy\Core\Shape\WithMemberValueTrait;
-
     /** @inheritDoc */
     public function getSchema(): Schema
     {
-        return static::schema();
+        return (new \ReflectionMethod(static::class, 'schema'))->invoke(null);
+    }
+
+    /**
+     * Reject copying through positional members in these fixtures.
+     *
+     * @throws \BadMethodCallException Always.
+     */
+    public function withMemberValue(Schema $member, mixed $value): static
+    {
+        throw new \BadMethodCallException('Not used in these tests.');
     }
 
     /** @inheritDoc */
@@ -37,13 +45,15 @@ abstract class AbstractArrayShapeSerializerFixture implements SerializableStruct
     /** @inheritDoc */
     public function getMemberValue(Schema $member): mixed
     {
-        $property = \lcfirst($member->memberName);
+        $property = \lcfirst($member->memberName ?? '');
 
         return $this->{$property} ?? null;
     }
 
     /**
      * Reject construction through positional members in these fixtures.
+     *
+     * @param array<int, mixed> $fields
      *
      * @throws \BadMethodCallException Always.
      */

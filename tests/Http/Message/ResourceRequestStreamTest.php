@@ -354,16 +354,13 @@ final class ResourceRequestStreamTest extends TestCase
     {
         $stream = ResourceRequestStream::temp('abcdef');
         $stream->seek(3);
-        $failed = false;
 
         try {
             $stream->hash('not-a-real-hash');
             $this->fail('Expected hashing to fail.');
         } catch (\ValueError) {
-            $failed = true;
+            // The unknown algorithm is the expected failure.
         }
-
-        $this->assertTrue($failed);
         $this->assertSame(3, $stream->tell());
         $this->assertSame('def', $stream->getContents());
     }
@@ -396,7 +393,7 @@ final class ResourceRequestStreamTest extends TestCase
     public function testRejectsInvalidOpenerResult(): void
     {
         $stream = ResourceRequestStream::create(
-            static fn() => 'not a resource'
+            static fn(): mixed => self::mixedValue('not a resource')
         );
 
         $this->expectException(\RuntimeException::class);
@@ -470,5 +467,10 @@ final class ResourceRequestStreamTest extends TestCase
         }
 
         return $process;
+    }
+
+    private static function mixedValue(mixed $value): mixed
+    {
+        return $value;
     }
 }

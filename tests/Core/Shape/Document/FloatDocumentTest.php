@@ -75,6 +75,7 @@ final class FloatDocumentTest extends TestCase
             );
 
         (new FloatDocument(1.5))->serialize($serializer, 0);
+        $this->assertNotNull($captured);
         $this->assertSame(ShapeType::Float_->value, $captured->type);
     }
 }

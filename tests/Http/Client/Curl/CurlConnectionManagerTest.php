@@ -434,17 +434,15 @@ final class CurlConnectionManagerTest extends TestCase
             $context->key
         ));
 
-        $timedOut = false;
         try {
             (new RevoltEventLoop())->run([
                 static fn() => $manager->lease($context)
             ]);
             $this->fail('Expected connection acquisition to time out.');
         } catch (ConnectionAcquireTimeoutException) {
-            $timedOut = true;
+            // The timeout is the expected outcome.
         }
 
-        $this->assertTrue($timedOut);
         $manager->release($first);
 
         $this->assertSame(0, $manager->activeCount(

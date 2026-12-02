@@ -114,7 +114,7 @@ final class JsonCodecTest extends TestCase
             'active' => true,
             'tags' => ['one', 'two'],
             'scores' => ['a' => 1, 'b' => 2]
-        ]);
+        ], JSON_THROW_ON_ERROR);
 
         $codec = new JsonCodec();
         $deserializer = $codec->createDeserializer(
@@ -174,7 +174,7 @@ final class JsonCodecTest extends TestCase
         $wire = \json_encode([
             'name' => 'alpha',
             'metadata' => ['region' => 'us-west-2']
-        ]);
+        ], JSON_THROW_ON_ERROR);
 
         $codec = new JsonCodec();
         $deserializer = $codec->createDeserializer(

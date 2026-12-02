@@ -35,9 +35,11 @@ final class RecordingEventLoopFixture implements EventLoopInterface
         $this->runCalls++;
         $this->receivedCallbacks = $callbacks;
 
-        return \array_map(
-            static fn(callable $callback): mixed => $callback(),
-            $callbacks
+        return \array_values(
+            \array_map(
+                static fn(callable $callback): mixed => $callback(),
+                $callbacks
+            )
         );
     }
 

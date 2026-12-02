@@ -17,6 +17,10 @@ final class JsonEnumStructFixture
 {
     private static ?Schema $SCHEMA = null;
 
+    /**
+     * @param list<JsonStringEnumFixture>|null $statuses
+     * @param array<string, JsonIntEnumFixture>|null $priorities
+     */
     public function __construct(
         public readonly JsonStringEnumFixture|string|null $status = null,
         public readonly JsonIntEnumFixture|int|null $priority = null,

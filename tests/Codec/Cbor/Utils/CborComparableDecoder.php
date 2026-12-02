@@ -237,17 +237,27 @@ final class CborComparableDecoder
             self::SIMPLE_FLOAT => [
                 'type' => 'float',
                 'value' => $this->normalizeFloat(
-                    \unpack('G', $this->readBytes(4))[1]
+                    $this->unpackFloat('G', $this->readBytes(4))
                 )
             ],
             self::SIMPLE_DOUBLE => [
                 'type' => 'float',
                 'value' => $this->normalizeFloat(
-                    \unpack('E', $this->readBytes(8))[1]
+                    $this->unpackFloat('E', $this->readBytes(8))
                 )
             ],
             default => $this->malformed()
         };
+    }
+
+    private function unpackFloat(string $format, string $bytes): float
+    {
+        $unpacked = \unpack($format, $bytes);
+        if ($unpacked === false || !\is_float($unpacked[1] ?? null)) {
+            $this->malformed();
+        }
+
+        return $unpacked[1];
     }
 
     private function normalizeFloat(float $value): float|string
