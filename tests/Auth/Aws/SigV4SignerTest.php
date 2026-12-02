@@ -19,6 +19,7 @@ use Smithy\Auth\SignerResult;
 use Smithy\Http\Message\AsyncRequestStream;
 use Smithy\Http\Message\HttpTransportRequest;
 use Smithy\Http\Message\Request;
+use Smithy\Tests\Auth\Utils\TestIdentityFixture;
 
 /**
  * Tests for {@see SigV4Signer} — the Smithy `SignerInterface` adapter
@@ -233,12 +234,7 @@ final class SigV4SignerTest extends TestCase
         $req = new Request('GET', 'https://example.com/');
 
         // Any IdentityInterface impl other than AwsCredentials is rejected.
-        $foreignIdentity = new class implements IdentityInterface {
-            public function getExpirationTime(): ?float
-            {
-                return null;
-            }
-        };
+        $foreignIdentity = new TestIdentityFixture();
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('SigV4Signer requires AwsCredentialsIdentityInterface');

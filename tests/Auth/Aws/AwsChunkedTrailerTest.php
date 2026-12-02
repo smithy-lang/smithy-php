@@ -118,7 +118,9 @@ final class AwsChunkedTrailerTest extends TestCase
                 . 'x-amz-date;x-amz-decoded-content-length;x-amz-trailer,',
             $signed->getHeaderLine('Authorization')
         );
-        $this->assertFalse($signed->getBody()->started());
+        $body = $signed->getBody();
+        $this->assertInstanceOf(AwsChunkedRequestStream::class, $body);
+        $this->assertFalse($body->started());
     }
 
     public function testSigningPropertySelectsStreamingContentHash(): void

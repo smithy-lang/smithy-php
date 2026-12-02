@@ -30,6 +30,7 @@ use Smithy\Codec\Json\{
 };
 use Smithy\Tests\Codec\Json\Fixture\{
     JsonBigNumberStructFixture,
+    JsonObjectUnionFixture,
     JsonRecursiveUnionFixture,
     SampleStruct
 };
@@ -113,9 +114,10 @@ final class JsonSerializerTest extends TestCase
         // Filtering a list leaves gaps in its keys.
         $items = \array_filter(['a', 'b', 'c'], static fn ($v) => $v !== 'b');
 
+        // The gap in the keys makes this array a non-list at runtime.
         $serializer->serializeList(
             new Schema(id: 'smithy.test#UntypedList', type: ShapeType::List_),
-            $items,
+            self::mixedValue($items),
             0
         );
 
@@ -395,16 +397,9 @@ final class JsonSerializerTest extends TestCase
                 )
             ]
         );
-        $value = new class (
+        $value = new JsonObjectUnionFixture(
             new JsonBigNumberStructFixture('2.5', new SampleStruct(name: 'x'))
-        ) implements \Smithy\Core\Shape\UnionInterface {
-            public function __construct(private readonly object $v) {}
-            public function getSchema(): Schema { return JsonBigNumberStructFixture::schema(); }
-            public function serialize(\Smithy\Core\Serde\ShapeSerializerInterface $s, int $idx): void {}
-            public function getMemberIndex(): int { return 0; }
-            public function tag(): string { return 'outer'; }
-            public function value(): mixed { return $this->v; }
-        };
+        );
 
         $serializer = new JsonSerializer();
         $serializer->serializeUnion($union, $value, 0);
@@ -766,5 +761,10 @@ final class JsonSerializerTest extends TestCase
 
         return (new \ReflectionProperty(JsonSerializer::class, 'bigNumberPrefix'))
             ->getValue();
+    }
+
+    private static function mixedValue(mixed $value): mixed
+    {
+        return $value;
     }
 }

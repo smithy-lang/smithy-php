@@ -17,6 +17,7 @@ use Smithy\Core\Shape\ShapeType;
 use Smithy\Core\Shape\Document\AbstractDocument;
 use Smithy\Core\Shape\Document\IncompatibleDocumentTypeException;
 use Smithy\Core\Shape\Document\StructDocument;
+use Smithy\Tests\Core\Serde\Utils\SchemaMemberFixture;
 
 #[CoversClass(StructDocument::class)]
 final class StructDocumentTest extends TestCase
@@ -45,10 +46,11 @@ final class StructDocumentTest extends TestCase
     {
         $schema = $this->schema();
         $doc = StructDocument::fromMembers($schema, ['hello']);
-        $member = $schema->getMember('value');
+        $member = SchemaMemberFixture::get($schema, 'value');
 
         $this->assertSame('hello', $doc->getMemberValue($member));
         $memberDocument = $doc->getMember('value');
+        $this->assertNotNull($memberDocument);
         $this->assertSame('hello', $memberDocument->asString());
         $this->assertSame($memberDocument, $doc->getMember('value'));
     }
@@ -158,7 +160,7 @@ final class StructDocumentTest extends TestCase
     public function testWithMemberValueReturnsCopiedDocument(): void
     {
         $schema = $this->schema();
-        $member = $schema->getMember('value');
+        $member = SchemaMemberFixture::get($schema, 'value');
         $document = StructDocument::fromMembers($schema, ['before']);
 
         $copy = $document->withMemberValue($member, 'after');

@@ -74,6 +74,7 @@ final class StringDocumentTest extends TestCase
             );
 
         (new StringDocument('x'))->serialize($serializer, 0);
+        $this->assertNotNull($captured);
         $this->assertSame(ShapeType::String_->value, $captured->type);
     }
 }

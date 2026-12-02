@@ -45,6 +45,7 @@ use Smithy\Http\Message\{
     ResourceRequestStream,
     StreamingResponseStream,
     ResponseInterface,
+    ResponseStreamInterface,
     StringResponseStream
 };
 use Smithy\Tests\Http\Client\Curl\Utils\{
@@ -1031,7 +1032,7 @@ final class CurlClientTest extends TestCase
             );
             $this->assertSame(
                 'Resource stream read failed.',
-                $error->getPrevious()?->getMessage()
+                $error->getPrevious()->getMessage()
             );
             $this->assertFalse($error->requestBodyStarted);
         } finally {
@@ -1138,7 +1139,10 @@ final class CurlClientTest extends TestCase
         );
 
         $this->assertInstanceOf(HttpException::class, $error);
-        $this->assertNotInstanceOf(NetworkExceptionInterface::class, $error);
+        $this->assertFalse(
+            (new \ReflectionClass($error))
+                ->implementsInterface(NetworkExceptionInterface::class)
+        );
     }
 
     public function testRequestFramingFailureIsPsrRequestException(): void
@@ -1889,7 +1893,8 @@ final class CurlClientTest extends TestCase
         $active = [];
         $aggregateBuffered = 0;
         $ready = 0;
-        $release = false;
+        $gate = new \stdClass();
+        $gate->release = false;
         $callbacks = [];
 
         foreach ($servers as $name => $server) {
@@ -1924,16 +1929,17 @@ final class CurlClientTest extends TestCase
                 &$bodyErrors,
                 &$trailerErrors,
                 &$ready,
-                &$release
+                $gate
             ): void
             {
                 $response = $client->sendRequest($request, $options);
                 $body = $response->getBody();
+                self::assertInstanceOf(ResponseStreamInterface::class, $body);
                 $responses[$name] = $response;
                 $bodies[$name] = $body;
                 $ready++;
 
-                while (!$release) {
+                while (!$gate->release) {
                     $eventLoop->delay(0.001);
                 }
 
@@ -1989,7 +1995,7 @@ final class CurlClientTest extends TestCase
             &$active,
             &$aggregateBuffered,
             &$ready,
-            &$release
+            $gate
         ): void
         {
             while ($ready < 4) {
@@ -2006,7 +2012,7 @@ final class CurlClientTest extends TestCase
                 );
             }
 
-            $release = true;
+            $gate->release = true;
         };
 
         try {
@@ -2277,6 +2283,7 @@ final class CurlClientTest extends TestCase
                 )
             );
             $body = $response->getBody();
+            $this->assertInstanceOf(ResponseStreamInterface::class, $body);
             $this->assertSame('first', $body->read(5));
 
             $response->discardBody();
@@ -2314,6 +2321,7 @@ final class CurlClientTest extends TestCase
             $response = $client->sendRequest($request, $options);
             $client->getEventLoop()->delay(0.05);
             $body = $response->getBody();
+            $this->assertInstanceOf(ResponseStreamInterface::class, $body);
 
             $this->assertSame(1, $manager->activeCount($key));
             $this->assertLessThanOrEqual(
@@ -2505,6 +2513,7 @@ final class CurlClientTest extends TestCase
                     maxBufferedResponseBytes: 0                )
             );
             $body = $response->getBody();
+            $this->assertInstanceOf(ResponseStreamInterface::class, $body);
             $key = RequestContext::fromUri(
                 $request->getUri()
             )->key;
@@ -3245,6 +3254,7 @@ final class CurlClientTest extends TestCase
                     maxBufferedResponseBytes: 0                )
             );
             $body = $response->getBody();
+            $this->assertInstanceOf(ResponseStreamInterface::class, $body);
 
             $response->discardBody();
         } finally {
@@ -3580,7 +3590,10 @@ final class CurlClientTest extends TestCase
 
     private function requireHttp2(): void
     {
-        if ((\curl_version()['features'] & \CURL_VERSION_HTTP2) === 0) {
+        $version = \curl_version();
+        if ($version === false
+            || ($version['features'] & \CURL_VERSION_HTTP2) === 0
+        ) {
             self::markTestSkipped('The cURL extension must support HTTP/2.');
         }
     }

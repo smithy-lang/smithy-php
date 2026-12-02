@@ -29,6 +29,7 @@ final class ReentrantResolverFixture implements IdentityResolverInterface
     /** @var IdentityResult<IdentityInterface>|null */
     public ?IdentityResult $reentrantResult = null;
 
+    /** @var IdentityResolverInterface<IdentityInterface>|null */
     public ?IdentityResolverInterface $caller = null;
 
     /** @param TIdentity $identity */

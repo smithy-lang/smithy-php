@@ -45,7 +45,7 @@ final class FormUrlEncodedStringEnumFixture implements EnumInterface
         };
     }
 
-    public function getValue(): string|int
+    public function getValue(): string
     {
         return $this->value;
     }

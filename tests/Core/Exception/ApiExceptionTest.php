@@ -14,6 +14,7 @@ use Smithy\Core\Exception\ApiException;
 use Smithy\Core\Exception\ErrorFault;
 use Smithy\Core\Retry\RetryInfoInterface;
 use Smithy\Core\Retry\RetrySafety;
+use Smithy\Tests\Core\Exception\Utils\ThrottledApiExceptionFixture;
 
 /**
  * `ApiException` is the base thrown for every API call error and the default parent for generated
@@ -156,14 +157,7 @@ final class ApiExceptionTest extends TestCase
         // A modeled retryable+throttling error on a client fault: codegen
         // sets the inherited overrides, which must beat the Client -> No
         // default.
-        $error = new class extends ApiException {
-            public function __construct()
-            {
-                parent::__construct('throttled', ErrorFault::Client);
-                $this->retrySafetyOverride = RetrySafety::Yes;
-                $this->throttleOverride = true;
-            }
-        };
+        $error = new ThrottledApiExceptionFixture();
 
         $this->assertSame(RetrySafety::Yes, $error->getRetrySafety());
         $this->assertTrue($error->isThrottle());

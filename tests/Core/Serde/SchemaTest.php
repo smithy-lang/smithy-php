@@ -200,9 +200,12 @@ final class SchemaTest extends TestCase
         );
 
         // Memoized on first call.
-        $this->assertSame(2, $schema->getMemberCount());
+        $first = $schema->getMemberCount();
         // Second call must hit the cache and return the same value.
-        $this->assertSame(2, $schema->getMemberCount());
+        $second = $schema->getMemberCount();
+
+        $this->assertSame(2, $first);
+        $this->assertSame($first, $second);
     }
 
     public function testEmptyStructureHasZeroMembers(): void
@@ -449,8 +452,11 @@ final class SchemaTest extends TestCase
         );
 
         $this->assertTrue($stub->hasTarget());
-        $this->assertSame($target, $stub->resolveTarget());
-        $this->assertSame($target, $stub->resolveTarget());
+        $first = $stub->resolveTarget();
+        $second = $stub->resolveTarget();
+
+        $this->assertSame($target, $first);
+        $this->assertSame($first, $second);
         $this->assertSame(1, $calls);
     }
 

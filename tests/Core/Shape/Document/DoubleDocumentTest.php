@@ -61,6 +61,7 @@ final class DoubleDocumentTest extends TestCase
             );
 
         (new DoubleDocument(2.5))->serialize($serializer, 0);
+        $this->assertNotNull($captured);
         $this->assertSame(ShapeType::Double->value, $captured->type);
     }
 }

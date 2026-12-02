@@ -33,7 +33,8 @@ final class FlakyResolverFixture implements IdentityResolverInterface
     /** @return IdentityResult<TIdentity> */
     public function resolveIdentity(array $properties = []): IdentityResult
     {
-        $entry = $this->sequence[$this->calls] ?? null;
+        $entry = $this->sequence[$this->calls]
+            ?? throw new \OutOfRangeException('The sequence has no entry for this call.');
         $this->calls++;
         if ($entry instanceof \Throwable) {
             throw $entry;

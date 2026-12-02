@@ -22,6 +22,7 @@ use Smithy\Core\Serde\{
 };
 use Smithy\Core\Shape\ShapeType;
 use Smithy\Http\Message\StringRequestStream;
+use Smithy\Tests\Codec\Cbor\Utils\HexFixture;
 use Smithy\Tests\Http\Message\Utils\GenericStreamFixture;
 
 /**
@@ -187,7 +188,7 @@ final class CborCodecTest extends TestCase
         );
         $fields = [null];
         $source = new GenericStreamFixture(
-            \hex2bin('a16576616c756501'),
+            HexFixture::decode('a16576616c756501'),
             false
         );
 
@@ -214,7 +215,7 @@ final class CborCodecTest extends TestCase
             ]
         );
         $deserializer = (new CborCodec())->createDeserializer(
-            new StringRequestStream(\hex2bin('a16576616c756501'))
+            new StringRequestStream(HexFixture::decode('a16576616c756501'))
         );
         $first = [null];
         $second = [null];

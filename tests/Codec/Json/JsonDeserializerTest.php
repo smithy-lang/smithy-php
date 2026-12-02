@@ -32,6 +32,7 @@ use Smithy\Tests\Codec\Json\Fixture\{
     JsonStringEnumFixture,
     SampleStruct
 };
+use Smithy\Tests\Core\Serde\Utils\SchemaMemberFixture;
 
 final class JsonDeserializerTest extends TestCase
 {
@@ -66,7 +67,7 @@ final class JsonDeserializerTest extends TestCase
             'priority' => 7,
             'statuses' => ['open', 'closed'],
             'priorities' => ['primary' => 7, 'secondary' => 9]
-        ]);
+        ], JSON_THROW_ON_ERROR);
 
         $codec = new JsonCodec();
         $fields = \array_fill(0, 4, null);
@@ -80,16 +81,12 @@ final class JsonDeserializerTest extends TestCase
         self::assertSame('open', $output->status->getValue());
         self::assertInstanceOf(JsonIntEnumFixture::class, $output->priority);
         self::assertSame(7, $output->priority->getValue());
+        self::assertNotNull($output->statuses);
         self::assertCount(2, $output->statuses);
-        self::assertInstanceOf(
-            JsonStringEnumFixture::class,
-            $output->statuses[0]
-        );
+        self::assertSame('open', $output->statuses[0]->getValue());
         self::assertSame('closed', $output->statuses[1]->getValue());
-        self::assertInstanceOf(
-            JsonIntEnumFixture::class,
-            $output->priorities['primary']
-        );
+        self::assertNotNull($output->priorities);
+        self::assertSame(7, $output->priorities['primary']->getValue());
         self::assertSame(9, $output->priorities['secondary']->getValue());
     }
 
@@ -285,7 +282,7 @@ final class JsonDeserializerTest extends TestCase
 
         self::assertInstanceOf(StructDocument::class, $members[0]);
         self::assertSame('kid', $members[0]->getMemberValue(
-            $childSchema->getMember('value')
+            SchemaMemberFixture::get($childSchema, 'value')
         ));
         self::assertInstanceOf(UnionDocument::class, $members[1]);
         self::assertSame('count', $members[1]->tag());

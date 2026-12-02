@@ -27,6 +27,7 @@ use Smithy\Tests\Codec\Xml\Utils\{
     XmlSampleUnionFixture,
     XmlStringEnumFixture
 };
+use Smithy\Tests\Core\Serde\Utils\SchemaMemberFixture;
 use Smithy\Codec\Xml\XmlDeserializer;
 
 final class XmlDeserializerTest extends TestCase
@@ -54,6 +55,7 @@ final class XmlDeserializerTest extends TestCase
         self::assertSame('memo', $output->notes);
         self::assertSame(3, $output->count);
         self::assertTrue($output->active);
+        self::assertNotNull($output->ratio);
         self::assertTrue(\is_infinite($output->ratio));
         self::assertSame("\x01\x02", $output->data);
         self::assertSame(100.0, $output->created);
@@ -99,6 +101,7 @@ final class XmlDeserializerTest extends TestCase
         self::assertInstanceOf(XmlSampleUnionFixture::class, $output->choice);
         self::assertSame('count', $output->choice->tag());
         self::assertSame(2, $output->choice->value());
+        self::assertNotNull($output->statusHistory);
         self::assertInstanceOf(
             XmlStringEnumFixture::class,
             $output->statusHistory[0]
@@ -109,6 +112,7 @@ final class XmlDeserializerTest extends TestCase
             ['start' => 100.0, 'end' => 200.0],
             $output->milestones
         );
+        self::assertNotNull($output->codeHistory);
         self::assertInstanceOf(
             XmlIntEnumFixture::class,
             $output->codeHistory[0]
@@ -279,7 +283,7 @@ final class XmlDeserializerTest extends TestCase
 
         self::assertInstanceOf(StructDocument::class, $members[0]);
         self::assertSame('kid', $members[0]->getMemberValue(
-            $childSchema->getMember('value')
+            SchemaMemberFixture::get($childSchema, 'value')
         ));
         self::assertInstanceOf(UnionDocument::class, $members[1]);
         self::assertSame('count', $members[1]->tag());

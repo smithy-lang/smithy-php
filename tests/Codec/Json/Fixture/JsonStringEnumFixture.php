@@ -57,7 +57,7 @@ final class JsonStringEnumFixture implements EnumInterface
     /**
      * Return the backing value.
      */
-    public function getValue(): string|int
+    public function getValue(): string
     {
         return $this->value;
     }
@@ -75,9 +75,7 @@ final class JsonStringEnumFixture implements EnumInterface
     }
 
     /**
-     * Serialize this enum.
-     *
-     * @return void
+     * Return the fixture schema.
      */
     public function getSchema(): Schema
     {

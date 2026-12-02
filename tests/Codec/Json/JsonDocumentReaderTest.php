@@ -259,11 +259,12 @@ final class JsonDocumentReaderTest extends TestCase
             new JsonCodecSettings(TimestampFormat::DateTime)
         );
 
-        $stamped = $document?->asShape(StampedFixture::class);
+        self::assertNotNull($document);
+        $stamped = $document->asShape(StampedFixture::class);
 
-        self::assertSame(10.0, $stamped?->http);
-        self::assertSame(20.0, $stamped?->epoch);
-        self::assertSame(30.0, $stamped?->plain);
+        self::assertSame(10.0, $stamped->http);
+        self::assertSame(20.0, $stamped->epoch);
+        self::assertSame(30.0, $stamped->plain);
     }
 
     public function testTimestampFormatTraitIgnoredWhenNotHonored(): void
@@ -279,10 +280,11 @@ final class JsonDocumentReaderTest extends TestCase
             )
         );
 
-        $stamped = $document?->asShape(StampedFixture::class);
+        self::assertNotNull($document);
+        $stamped = $document->asShape(StampedFixture::class);
 
-        self::assertSame(10.0, $stamped?->http);
-        self::assertSame(20.0, $stamped?->epoch);
+        self::assertSame(10.0, $stamped->http);
+        self::assertSame(20.0, $stamped->epoch);
     }
 
     public function testNestedStructInheritsSettings(): void

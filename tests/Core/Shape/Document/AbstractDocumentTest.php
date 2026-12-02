@@ -220,6 +220,8 @@ final class AbstractDocumentTest extends TestCase
         $this->assertInstanceOf(ListDocument::class, $doc);
         $items = $doc->asList();
         $this->assertCount(3, $items);
+        $this->assertNotNull($items[0]);
+        $this->assertNotNull($items[2]);
         $this->assertSame('a', $items[0]->asString());
         $this->assertSame(1, $items[2]->asInteger());
     }
@@ -228,8 +230,12 @@ final class AbstractDocumentTest extends TestCase
     {
         $doc = AbstractDocument::fromValue(['name' => 'Sam', 'age' => 40]);
         $this->assertInstanceOf(MapDocument::class, $doc);
-        $this->assertSame('Sam', $doc->getMember('name')->asString());
-        $this->assertSame(40, $doc->getMember('age')->asInteger());
+        $name = $doc->getMember('name');
+        $age = $doc->getMember('age');
+        $this->assertNotNull($name);
+        $this->assertNotNull($age);
+        $this->assertSame('Sam', $name->asString());
+        $this->assertSame(40, $age->asInteger());
     }
 
     public function testFromValueFromStdClass(): void
@@ -238,7 +244,9 @@ final class AbstractDocumentTest extends TestCase
             (object) ['name' => 'Sam', 'age' => 40]
         );
         $this->assertInstanceOf(MapDocument::class, $doc);
-        $this->assertSame('Sam', $doc->getMember('name')->asString());
+        $name = $doc->getMember('name');
+        $this->assertNotNull($name);
+        $this->assertSame('Sam', $name->asString());
     }
 
     public function testFromValueRecursesIntoNestedStructure(): void
@@ -247,13 +255,18 @@ final class AbstractDocumentTest extends TestCase
             'tags' => ['x', null, 'y'],
             'meta' => ['active' => true, 'version' => 3, 'note' => null]
         ]);
+        $this->assertNotNull($doc);
         $tags = $doc->getMember('tags');
         $this->assertInstanceOf(ListDocument::class, $tags);
         $this->assertNull($tags->asList()[1]);
-        $this->assertSame('y', $tags->asList()[2]->asString());
+        $last = $tags->asList()[2];
+        $this->assertNotNull($last);
+        $this->assertSame('y', $last->asString());
         $meta = $doc->getMember('meta');
         $this->assertInstanceOf(MapDocument::class, $meta);
-        $this->assertTrue($meta->getMember('active')->asBoolean());
+        $active = $meta->getMember('active');
+        $this->assertNotNull($active);
+        $this->assertTrue($active->asBoolean());
         $this->assertNull($meta->getMember('note'));
     }
 

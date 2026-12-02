@@ -69,6 +69,7 @@ final class BlobDocumentTest extends TestCase
             );
 
         (new BlobDocument("\x00"))->serialize($serializer, 0);
+        $this->assertNotNull($captured);
         $this->assertSame(ShapeType::Blob->value, $captured->type);
     }
 }

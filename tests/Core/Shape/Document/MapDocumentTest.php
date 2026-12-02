@@ -91,6 +91,7 @@ final class MapDocumentTest extends TestCase
             );
 
         (new MapDocument([]))->serialize($serializer, 0);
+        $this->assertNotNull($captured);
         $this->assertSame(ShapeType::Map->value, $captured->type);
     }
 

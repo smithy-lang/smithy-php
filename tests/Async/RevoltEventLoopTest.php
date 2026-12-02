@@ -222,7 +222,7 @@ final class RevoltEventLoopTest extends TestCase
         // An internal function rejects the callback ID Revolt passes.
         $loop->suspend(
             static function (callable $resume) use ($loop, &$ran): void {
-                $loop->defer('gc_collect_cycles');
+                $loop->defer('clearstatcache');
                 $loop->defer(
                     static function () use (&$ran, $resume): void {
                         $ran = true;
