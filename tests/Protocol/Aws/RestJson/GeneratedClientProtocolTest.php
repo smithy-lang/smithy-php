@@ -29,7 +29,7 @@ use Smithy\Http\Client\HttpClientTransport;
 use Smithy\Http\Message\Response;
 use Smithy\Protocol\Aws\{
     AwsProtocolException,
-    RestJsonProtocol
+    RestJsonClientProtocol
 };
 use Smithy\ProtocolTests\RestJson\{
     RestJsonClient,
@@ -48,8 +48,8 @@ final class GeneratedClientProtocolTest extends RestJsonClientProtocolTestCase
     public function testReportsProtocolId(): void
     {
         self::assertSame(
-            RestJsonProtocol::ID,
-            (new RestJsonProtocol(RestJsonService::instance()))->getId()
+            RestJsonClientProtocol::ID,
+            (new RestJsonClientProtocol(RestJsonService::instance()))->getId()
         );
     }
 
@@ -107,7 +107,7 @@ final class GeneratedClientProtocolTest extends RestJsonClientProtocolTestCase
                 endpointResolver: new StaticEndpointResolver(
                     new Endpoint($endpoint)
                 ),
-                protocol: RestJsonProtocol::class,
+                protocol: RestJsonClientProtocol::class,
                 supportedAuthSchemes: [NoAuthScheme::instance()],
                 retryStrategy: NoRetryStrategy::instance(),
                 authSchemeResolver: StaticAuthSchemeResolver::noAuth(),

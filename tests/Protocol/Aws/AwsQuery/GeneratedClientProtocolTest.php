@@ -30,7 +30,7 @@ use Smithy\Http\Message\{
 };
 use Smithy\Protocol\Aws\{
     AwsProtocolException,
-    AwsQueryProtocol
+    AwsQueryClientProtocol
 };
 use Smithy\ProtocolTests\AwsQuery\{
     AwsQueryClient,
@@ -51,15 +51,15 @@ final class GeneratedClientProtocolTest extends AwsQueryClientProtocolTestCase
     public function testReportsProtocolId(): void
     {
         self::assertSame(
-            AwsQueryProtocol::ID,
-            (new AwsQueryProtocol(AwsQueryService::instance()))->getId()
+            AwsQueryClientProtocol::ID,
+            (new AwsQueryClientProtocol(AwsQueryService::instance()))->getId()
         );
     }
 
     public function testFramesActionAndVersionParameters(): void
     {
         $request = HttpTransportRequest::expect(
-            (new AwsQueryProtocol(
+            (new AwsQueryClientProtocol(
                 AwsQueryService::instance()
             ))->serializeRequest(
                 NoInputAndNoOutputOperation::instance(),
@@ -137,7 +137,7 @@ XML
                 endpointResolver: new StaticEndpointResolver(
                     new Endpoint($endpoint)
                 ),
-                protocol: AwsQueryProtocol::class,
+                protocol: AwsQueryClientProtocol::class,
                 supportedAuthSchemes: [NoAuthScheme::instance()],
                 authSchemeResolver: StaticAuthSchemeResolver::noAuth(),
                 context: [

@@ -87,7 +87,7 @@ use Smithy\Http\Message\{
     Response,
     Uri
 };
-use Smithy\Protocol\ProtocolInterface;
+use Smithy\Protocol\ClientProtocolInterface;
 use Smithy\Tests\Async\Utils\RecordingEventLoopFixture;
 use Smithy\Tests\Auth\Utils\NotFoundResolverFixture;
 use Smithy\Tests\Client\Fake\{
@@ -460,7 +460,7 @@ final class ClientPipelineTest extends TestCase
     public function testEndpointHeadersPreserveAndOverwriteSmithyHeaders(): void
     {
         $http = (new MockHttpClient())->willReturn('body');
-        $protocol = $this->createMock(ProtocolInterface::class);
+        $protocol = $this->createMock(ClientProtocolInterface::class);
         $protocol->method('getMessageExchange')->willReturn(
             HttpMessageExchange::instance()
         );
@@ -530,7 +530,7 @@ final class ClientPipelineTest extends TestCase
     public function testEndpointHeadersSupportGenericPsrRequest(): void
     {
         $http = (new MockHttpClient())->willReturn('body');
-        $protocol = $this->createMock(ProtocolInterface::class);
+        $protocol = $this->createMock(ClientProtocolInterface::class);
         $protocol->method('getMessageExchange')->willReturn(
             HttpMessageExchange::instance()
         );
@@ -1301,7 +1301,7 @@ final class ClientPipelineTest extends TestCase
                     );
                 }
             );
-        $protocol = $this->createMock(ProtocolInterface::class);
+        $protocol = $this->createMock(ClientProtocolInterface::class);
         $protocol->method('getMessageExchange')->willReturn(
             HttpMessageExchange::instance()
         );

@@ -14,8 +14,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Smithy\Client\Protocol\ProtocolResolver;
 use Smithy\Protocol\RpcV2\{
-    RpcV2CborProtocol,
-    RpcV2JsonProtocol
+    RpcV2CborClientProtocol,
+    RpcV2JsonClientProtocol
 };
 use Smithy\Tests\Client\Dynamic\Utils\IdentifiedProtocolFixture;
 use Smithy\Tests\Client\Protocol\Utils\{
@@ -32,30 +32,30 @@ final class ProtocolResolverTest extends TestCase
     {
         $protocol = ProtocolResolver::defaults()->resolveProtocol(
             new ProtocolServiceFixture([
-                RpcV2CborProtocol::ID => true
+                RpcV2CborClientProtocol::ID => true
             ])
         );
 
-        self::assertInstanceOf(RpcV2CborProtocol::class, $protocol);
+        self::assertInstanceOf(RpcV2CborClientProtocol::class, $protocol);
     }
 
     public function testDefaultsResolveRpcV2Json(): void
     {
         $protocol = ProtocolResolver::defaults()->resolveProtocol(
             new ProtocolServiceFixture([
-                RpcV2JsonProtocol::ID => true
+                RpcV2JsonClientProtocol::ID => true
             ])
         );
 
-        self::assertInstanceOf(RpcV2JsonProtocol::class, $protocol);
+        self::assertInstanceOf(RpcV2JsonClientProtocol::class, $protocol);
     }
 
     public function testDefaultsRegisterProtocolClasses(): void
     {
         self::assertSame(
             [
-                RpcV2CborProtocol::ID => RpcV2CborProtocol::class,
-                RpcV2JsonProtocol::ID => RpcV2JsonProtocol::class
+                RpcV2CborClientProtocol::ID => RpcV2CborClientProtocol::class,
+                RpcV2JsonClientProtocol::ID => RpcV2JsonClientProtocol::class
             ],
             ProtocolResolver::defaults()->getProtocols()
         );
@@ -64,7 +64,7 @@ final class ProtocolResolverTest extends TestCase
     public function testBuildsNewProtocolInstanceForEveryResolve(): void
     {
         $service = new ProtocolServiceFixture([
-            RpcV2CborProtocol::ID => true
+            RpcV2CborClientProtocol::ID => true
         ]);
         $resolver = ProtocolResolver::defaults();
 
@@ -78,19 +78,19 @@ final class ProtocolResolverTest extends TestCase
     {
         $resolver = ProtocolResolver::defaults();
         $service = new ProtocolServiceFixture([
-            RpcV2CborProtocol::ID => true,
-            RpcV2JsonProtocol::ID => true
+            RpcV2CborClientProtocol::ID => true,
+            RpcV2JsonClientProtocol::ID => true
         ]);
 
         self::assertSame(
             [
-                RpcV2CborProtocol::ID,
-                RpcV2JsonProtocol::ID
+                RpcV2CborClientProtocol::ID,
+                RpcV2JsonClientProtocol::ID
             ],
             \array_keys($resolver->getApplicableProtocols($service))
         );
         self::assertInstanceOf(
-            RpcV2CborProtocol::class,
+            RpcV2CborClientProtocol::class,
             $resolver->resolveProtocol($service)
         );
     }
@@ -222,7 +222,7 @@ final class ProtocolResolverTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(
             'Protocol mappings must contain protocol shape IDs mapped to '
-            . 'ProtocolInterface class names.'
+            . 'ClientProtocolInterface class names.'
         );
 
         new ProtocolResolver($protocols);

@@ -50,7 +50,7 @@ use Smithy\Core\Shape\Document\{
 use Smithy\Core\Shape\Exception\DocumentException;
 use Smithy\Core\Shape\Exception\InvalidShapeValueException;
 use Smithy\Http\Message\{Response, ResponseInterface};
-use Smithy\Protocol\RpcV2\RpcV2CborProtocol;
+use Smithy\Protocol\RpcV2\RpcV2CborClientProtocol;
 use Smithy\Tests\Client\Dynamic\Utils\{
     AlwaysTrueFunctionFixture,
     CustomServiceProtocolFixture,
@@ -86,11 +86,11 @@ final class DynamicClientTest extends TestCase
             $this->memberValue($output, 'message')
         );
         self::assertInstanceOf(
-            RpcV2CborProtocol::class,
+            RpcV2CborClientProtocol::class,
             $client->getConfig()->getProtocol()
         );
         self::assertSame(
-            RpcV2CborProtocol::ID,
+            RpcV2CborClientProtocol::ID,
             $client->getConfig()->getProtocol()->getId()
         );
         self::assertSame(
@@ -107,7 +107,7 @@ final class DynamicClientTest extends TestCase
     {
         $http = $this->httpClient();
         $config = new NonClientConfigFixture(
-            protocol: RpcV2CborProtocol::class,
+            protocol: RpcV2CborClientProtocol::class,
             transport: new \Smithy\Http\Client\HttpClientTransport(
                 $http
             ),
@@ -769,11 +769,11 @@ final class DynamicClientTest extends TestCase
             $client->getService()->getId()
         );
         self::assertInstanceOf(
-            RpcV2CborProtocol::class,
+            RpcV2CborClientProtocol::class,
             $client->getConfig()->getProtocol()
         );
         self::assertSame(
-            RpcV2CborProtocol::ID,
+            RpcV2CborClientProtocol::ID,
             $client->getConfig()->getProtocol()->getId()
         );
     }
@@ -902,7 +902,7 @@ final class DynamicClientTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(
-            'mapped to ProtocolInterface class names'
+            'mapped to ClientProtocolInterface class names'
         );
 
         DynamicClient::create(
@@ -1339,7 +1339,7 @@ final class DynamicClientTest extends TestCase
     {
         $http = $this->httpClient();
         $config = new ClientConfig(
-            protocol: RpcV2CborProtocol::class,
+            protocol: RpcV2CborClientProtocol::class,
             transport: new \Smithy\Http\Client\HttpClientTransport(
                 $http
             ),

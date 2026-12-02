@@ -27,7 +27,7 @@ use Smithy\Core\Shape\{
     OperationInterface,
     ShapeType
 };
-use Smithy\Protocol\RpcV2\RpcV2CborProtocol;
+use Smithy\Protocol\RpcV2\RpcV2CborClientProtocol;
 use Smithy\Tests\Protocol\RpcV2\Cbor\Support\RpcV2CborClientProtocolTestCase;
 use Smithy\Tests\Utils\Http\MockHttpClient;
 
@@ -47,7 +47,7 @@ final class DynamicClientProtocolTest extends RpcV2CborClientProtocolTestCase
             model: self::$model ??= SmithyModel::fromFile(
                 self::MODEL_PATH
             ),
-            protocol: RpcV2CborProtocol::class,
+            protocol: RpcV2CborClientProtocol::class,
             httpClient: $http,
             endpoint: $endpoint,
             supportedAuthSchemes: [NoAuthScheme::instance()],

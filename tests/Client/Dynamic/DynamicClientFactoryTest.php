@@ -21,7 +21,7 @@ use Smithy\Client\Endpoint\StaticEndpointResolver;
 use Smithy\Client\Plugin\PluginCollection;
 use Smithy\Core\Endpoint\Endpoint;
 use Smithy\Core\Model\SmithyModel;
-use Smithy\Protocol\RpcV2\RpcV2CborProtocol;
+use Smithy\Protocol\RpcV2\RpcV2CborClientProtocol;
 use Smithy\Tests\Client\Dynamic\Utils\{
     AuthSchemePluginFixture,
     IdentifiedProtocolFixture
@@ -49,7 +49,7 @@ final class DynamicClientFactoryTest extends TestCase
         self::assertInstanceOf(DynamicClient::class, $client);
         self::assertSame('example#Service', $client->getService()->getId());
         self::assertInstanceOf(
-            RpcV2CborProtocol::class,
+            RpcV2CborClientProtocol::class,
             $client->getConfig()->getProtocol()
         );
     }
@@ -142,7 +142,7 @@ final class DynamicClientFactoryTest extends TestCase
         DynamicClientFactory::create(
             model: __DIR__ . '/fixtures/dynamic-model.json',
             runtime: self::runtime(),
-            protocolId: RpcV2CborProtocol::ID,
+            protocolId: RpcV2CborClientProtocol::ID,
             protocol: new IdentifiedProtocolFixture(
                 'example.protocols#custom'
             )
@@ -284,7 +284,7 @@ final class DynamicClientFactoryTest extends TestCase
     {
         return new DynamicClientRuntime(
             protocols: [
-                RpcV2CborProtocol::ID => RpcV2CborProtocol::class
+                RpcV2CborClientProtocol::ID => RpcV2CborClientProtocol::class
             ],
             endpointFunctions: StdFunctions::all()
         );

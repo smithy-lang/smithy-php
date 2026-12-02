@@ -10,13 +10,11 @@ declare(strict_types=1);
 namespace Smithy\Protocol\Aws;
 
 /**
- * Implement the AWS JSON 1.1 protocol.
+ * Implement the AWS Query protocol.
  */
-final class AwsJson1_1Protocol extends AbstractAwsJsonProtocol
+final class AwsQueryClientProtocol extends AbstractQueryClientProtocol
 {
-    public const ID = 'aws.protocols#awsJson1_1';
-
-    protected static string $contentType = 'application/x-amz-json-1.1';
+    public const ID = 'aws.protocols#awsQuery';
 
     public function getId(): string
     {

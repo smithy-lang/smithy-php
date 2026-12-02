@@ -14,15 +14,15 @@ use PHPUnit\Framework\TestCase;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Http\Message\HttpTransportRequest;
-use Smithy\Protocol\Aws\AwsJson1_1Protocol;
+use Smithy\Protocol\Aws\AwsJson1_1ClientProtocol;
 use Smithy\Tests\Client\Protocol\Utils\ProtocolServiceFixture;
 
-#[CoversClass(AwsJson1_1Protocol::class)]
-final class AwsJson1_1ProtocolTest extends TestCase
+#[CoversClass(AwsJson1_1ClientProtocol::class)]
+final class AwsJson1_1ClientProtocolTest extends TestCase
 {
     public function testSendsQueryModeHeaderForQueryCompatibleServices(): void
     {
-        $protocol = new AwsJson1_1Protocol(new ProtocolServiceFixture([
+        $protocol = new AwsJson1_1ClientProtocol(new ProtocolServiceFixture([
             'aws.protocols#awsQueryCompatible' => []
         ]));
         $operation = $this->createStub(OperationInterface::class);

@@ -17,7 +17,7 @@ use Smithy\Core\Transport\{
     TransportRequestInterface,
     TransportResponseInterface
 };
-use Smithy\Protocol\ProtocolInterface;
+use Smithy\Protocol\ClientProtocolInterface;
 use Smithy\Tests\Client\Fake\{
     FakeInput,
     FakeOutput
@@ -26,7 +26,7 @@ use Smithy\Tests\Client\Fake\{
 /**
  * Protocol that uses the non-HTTP test message exchange.
  */
-final class TestProtocol implements ProtocolInterface
+final class TestProtocol implements ClientProtocolInterface
 {
     public function getId(): string
     {

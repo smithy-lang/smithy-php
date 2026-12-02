@@ -20,21 +20,21 @@ use Smithy\Core\Transport\{
     TransportRequestInterface,
     TransportResponseInterface
 };
-use Smithy\Protocol\ProtocolInterface;
-use Smithy\Protocol\RpcV2\RpcV2CborProtocol;
+use Smithy\Protocol\ClientProtocolInterface;
+use Smithy\Protocol\RpcV2\RpcV2CborClientProtocol;
 
 /**
  * Protocol with a custom ID that serializes like RPC v2 CBOR.
  */
-final class CustomServiceProtocolFixture implements ProtocolInterface
+final class CustomServiceProtocolFixture implements ClientProtocolInterface
 {
     public const ID = 'example.protocols#custom';
 
-    private readonly ProtocolInterface $delegate;
+    private readonly ClientProtocolInterface $delegate;
 
     public function __construct(public readonly ServiceInterface $service)
     {
-        $this->delegate = new RpcV2CborProtocol($service);
+        $this->delegate = new RpcV2CborClientProtocol($service);
     }
 
     public function getId(): string

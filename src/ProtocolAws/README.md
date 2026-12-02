@@ -34,71 +34,71 @@ the Amazon S3 `x-amz-id-2` value, through `getExtendedRequestId()`.
 
 ## AWS JSON
 
-`AwsJson1_0Protocol` implements `aws.protocols#awsJson1_0` with AWS JSON RPC
+`AwsJson1_0ClientProtocol` implements `aws.protocols#awsJson1_0` with AWS JSON RPC
 framing, the `application/x-amz-json-1.0` content type, and AWS JSON error
 envelopes.
 
 ```php
-use Smithy\Protocol\Aws\AwsJson1_0Protocol;
+use Smithy\Protocol\Aws\AwsJson1_0ClientProtocol;
 
-$protocol = new AwsJson1_0Protocol($service);
+$protocol = new AwsJson1_0ClientProtocol($service);
 ```
 
-`AwsJson1_1Protocol` implements `aws.protocols#awsJson1_1` with AWS JSON RPC
+`AwsJson1_1ClientProtocol` implements `aws.protocols#awsJson1_1` with AWS JSON RPC
 framing, the `application/x-amz-json-1.1` content type, and AWS JSON error
 envelopes.
 
 ```php
-use Smithy\Protocol\Aws\AwsJson1_1Protocol;
+use Smithy\Protocol\Aws\AwsJson1_1ClientProtocol;
 
-$protocol = new AwsJson1_1Protocol($service);
+$protocol = new AwsJson1_1ClientProtocol($service);
 ```
 
 ## Query-compatible services
 
 A service marked `aws.protocols#awsQueryCompatible` keeps the error codes of
-the AWS Query protocol. `AwsJson1_0Protocol`, `AwsJson1_1Protocol` and
-`AwsRpcV2CborProtocol` read the trait from the service. For
+the AWS Query protocol. `AwsJson1_0ClientProtocol`, `AwsJson1_1ClientProtocol` and
+`AwsRpcV2CborClientProtocol` read the trait from the service. For
 these services they send `x-amzn-query-mode: true` and expose the error code
 and fault from the `x-amzn-query-error` response header. The header holds
 `Code;Sender` or `Code;Receiver`. `Sender` is a client fault and `Receiver` is
 a server fault.
 
-`AwsRpcV2CborProtocol` extends `RpcV2CborProtocol` and shares
+`AwsRpcV2CborClientProtocol` extends `RpcV2CborClientProtocol` and shares
 its protocol ID, so a registry that holds it serves every AWS `rpcv2Cbor`
 service.
 
 ## AWS Rest JSON
 
-`RestJsonProtocol` implements `aws.protocols#restJson1` with Smithy HTTP
+`RestJsonClientProtocol` implements `aws.protocols#restJson1` with Smithy HTTP
 bindings, the JSON codec, and AWS JSON error envelopes.
 
 ```php
-use Smithy\Protocol\Aws\RestJsonProtocol;
+use Smithy\Protocol\Aws\RestJsonClientProtocol;
 
-$protocol = new RestJsonProtocol($service);
+$protocol = new RestJsonClientProtocol($service);
 ```
 
 ## AWS Rest XML
 
-`RestXmlProtocol` implements `aws.protocols#restXml` with Smithy HTTP bindings,
+`RestXmlClientProtocol` implements `aws.protocols#restXml` with Smithy HTTP bindings,
 the XML codec, and AWS XML error envelopes.
 
 ```php
-use Smithy\Protocol\Aws\RestXmlProtocol;
+use Smithy\Protocol\Aws\RestXmlClientProtocol;
 
-$protocol = new RestXmlProtocol($service);
+$protocol = new RestXmlClientProtocol($service);
 ```
 
 ## AWS Query
 
-`AwsQueryProtocol` implements `aws.protocols#awsQuery` with form URL-encoded
+`AwsQueryClientProtocol` implements `aws.protocols#awsQuery` with form URL-encoded
 requests and XML responses.
 
 ```php
-use Smithy\Protocol\Aws\AwsQueryProtocol;
+use Smithy\Protocol\Aws\AwsQueryClientProtocol;
 
-$protocol = new AwsQueryProtocol($service);
+$protocol = new AwsQueryClientProtocol($service);
 ```
 
 The protocol reads the service version from the service and sends it with the
@@ -106,13 +106,13 @@ operation action in every request body.
 
 ## EC2 Query
 
-`Ec2QueryProtocol` implements `aws.protocols#ec2Query` with EC2-specific form
+`Ec2QueryClientProtocol` implements `aws.protocols#ec2Query` with EC2-specific form
 member names, flattened lists, and XML response wrappers.
 
 ```php
-use Smithy\Protocol\Aws\Ec2QueryProtocol;
+use Smithy\Protocol\Aws\Ec2QueryClientProtocol;
 
-$protocol = new Ec2QueryProtocol($service);
+$protocol = new Ec2QueryClientProtocol($service);
 ```
 
 The protocol reads the service version from the service.

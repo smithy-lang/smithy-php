@@ -80,7 +80,7 @@ The caller may provide:
 4. Protocol implementations through runtime registration.
 
 An explicit protocol instance wins. When the caller also supplies its shape
-ID, it must match `ProtocolInterface::getId()`. Without an explicit ID, the
+ID, it must match `ClientProtocolInterface::getId()`. Without an explicit ID, the
 resolver uses the implementation's declared ID.
 
 The resolved ID must be modeled as a service trait. An explicit protocol ID

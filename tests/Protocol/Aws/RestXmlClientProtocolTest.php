@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Http\Message\HttpTransportRequest;
-use Smithy\Protocol\Aws\RestXmlProtocol;
+use Smithy\Protocol\Aws\RestXmlClientProtocol;
 use Smithy\ProtocolTests\RestXml\Operation\ConstantQueryStringOperation;
 use Smithy\ProtocolTests\RestXml\RestXmlService;
 use Smithy\ProtocolTests\RestXml\Operation\HttpPayloadTraitsOperation;
@@ -29,7 +29,7 @@ use Smithy\Tests\Client\Protocol\Utils\ProtocolServiceFixture;
  * Verify when the HTTP binding protocol sets Content-Length: for any request
  * that has a payload, including an empty one, and for no other request.
  */
-final class RestXmlProtocolTest extends TestCase
+final class RestXmlClientProtocolTest extends TestCase
 {
     /**
      * @return iterable<string, array{OperationInterface, SerializableStructInterface, string, ?string}>
@@ -89,7 +89,7 @@ final class RestXmlProtocolTest extends TestCase
     private function serializePayloadBody(ProtocolServiceFixture $service): string
     {
         $request = HttpTransportRequest::expect(
-            (new RestXmlProtocol($service))->serializeRequest(
+            (new RestXmlClientProtocol($service))->serializeRequest(
                 HttpPayloadWithStructureOperation::instance(),
                 new HttpPayloadWithStructureInputOutput(
                     new NestedPayload('hello', 'Phreddy')
@@ -109,7 +109,7 @@ final class RestXmlProtocolTest extends TestCase
     ): void
     {
         $request = HttpTransportRequest::expect(
-            (new RestXmlProtocol(RestXmlService::instance()))
+            (new RestXmlClientProtocol(RestXmlService::instance()))
                 ->serializeRequest($operation, $input)
         )->request;
 

@@ -34,7 +34,7 @@ use Smithy\Http\Message\{
     HttpTransportResponse,
     Request
 };
-use Smithy\Protocol\ProtocolInterface;
+use Smithy\Protocol\ClientProtocolInterface;
 use Smithy\Protocol\Utils\{
     ComponentUri,
     ResponseBody,
@@ -44,7 +44,7 @@ use Smithy\Protocol\Utils\{
 /**
  * Implement shared AWS JSON RPC request and response behavior.
  */
-abstract class AbstractAwsJsonProtocol implements ProtocolInterface
+abstract class AbstractAwsJsonClientProtocol implements ClientProtocolInterface
 {
     protected const HEADER_CONTENT_LENGTH = 'content-length';
     protected const HEADER_CONTENT_TYPE = 'content-type';

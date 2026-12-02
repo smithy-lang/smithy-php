@@ -33,17 +33,17 @@ use Smithy\Http\Message\{
     Response
 };
 use Smithy\Protocol\Aws\{
-    AwsJson1_0Protocol,
-    AwsJson1_1Protocol,
-    AwsQueryProtocol,
-    Ec2QueryProtocol,
-    RestJsonProtocol,
-    RestXmlProtocol
+    AwsJson1_0ClientProtocol,
+    AwsJson1_1ClientProtocol,
+    AwsQueryClientProtocol,
+    Ec2QueryClientProtocol,
+    RestJsonClientProtocol,
+    RestXmlClientProtocol
 };
-use Smithy\Protocol\ProtocolInterface;
+use Smithy\Protocol\ClientProtocolInterface;
 use Smithy\Protocol\RpcV2\{
-    RpcV2CborProtocol,
-    RpcV2JsonProtocol
+    RpcV2CborClientProtocol,
+    RpcV2JsonClientProtocol
 };
 
 require __DIR__ . '/bootstrap.php';
@@ -99,13 +99,13 @@ $protocols = [
         'namespace' => 'Smithy\\Benchmarks\\RpcV2Cbor',
         'directory' => $root
             . '/build/benchmarks/serde/rpcv2-cbor/src',
-        'protocolId' => RpcV2CborProtocol::ID,
+        'protocolId' => RpcV2CborClientProtocol::ID,
         'header' => 'rpc-v2-cbor',
         'contentType' => 'application/cbor',
         'emptyBody' => "\xa0",
         'base64Body' => true,
         'validation' => 'roundTrip',
-        'protocol' => RpcV2CborProtocol::class,
+        'protocol' => RpcV2CborClientProtocol::class,
         'codec' => new CborCodec()
     ],
     'rpcv2-json' => [
@@ -114,13 +114,13 @@ $protocols = [
         'namespace' => 'Smithy\\Benchmarks\\RpcV2Json',
         'directory' => $root
             . '/build/benchmarks/serde/rpcv2-json/src',
-        'protocolId' => RpcV2JsonProtocol::ID,
+        'protocolId' => RpcV2JsonClientProtocol::ID,
         'header' => 'rpc-v2-json',
         'contentType' => 'application/json',
         'emptyBody' => '{}',
         'base64Body' => false,
         'validation' => 'roundTrip',
-        'protocol' => RpcV2JsonProtocol::class,
+        'protocol' => RpcV2JsonClientProtocol::class,
         'codec' => $jsonCodec
     ],
     'aws-json-1-0' => awsConfig(
@@ -128,48 +128,48 @@ $protocols = [
         'AWS JSON 1.0',
         'aws-json-1-0',
         'AwsJson10',
-        AwsJson1_0Protocol::ID,
-        AwsJson1_0Protocol::class
+        AwsJson1_0ClientProtocol::ID,
+        AwsJson1_0ClientProtocol::class
     ),
     'aws-json-1-1' => awsConfig(
         $root,
         'AWS JSON 1.1',
         'aws-json-1-1',
         'AwsJson11',
-        AwsJson1_1Protocol::ID,
-        AwsJson1_1Protocol::class
+        AwsJson1_1ClientProtocol::ID,
+        AwsJson1_1ClientProtocol::class
     ),
     'aws-query' => awsConfig(
         $root,
         'AWS Query',
         'aws-query',
         'AwsQuery',
-        AwsQueryProtocol::ID,
-        AwsQueryProtocol::class
+        AwsQueryClientProtocol::ID,
+        AwsQueryClientProtocol::class
     ),
     'ec2-query' => awsConfig(
         $root,
         'EC2 Query',
         'ec2-query',
         'Ec2Query',
-        Ec2QueryProtocol::ID,
-        Ec2QueryProtocol::class
+        Ec2QueryClientProtocol::ID,
+        Ec2QueryClientProtocol::class
     ),
     'rest-json' => awsConfig(
         $root,
         'REST JSON',
         'rest-json',
         'RestJson',
-        RestJsonProtocol::ID,
-        RestJsonProtocol::class
+        RestJsonClientProtocol::ID,
+        RestJsonClientProtocol::class
     ),
     'rest-xml' => awsConfig(
         $root,
         'REST XML',
         'rest-xml',
         'RestXml',
-        RestXmlProtocol::ID,
-        RestXmlProtocol::class
+        RestXmlClientProtocol::ID,
+        RestXmlClientProtocol::class
     )
 ];
 
@@ -406,7 +406,7 @@ if ($updateReadme) {
  * Build the configuration for an AWS protocol benchmark. The fixtures carry
  * their own headers, so no protocol header or content type is forced.
  *
- * @param class-string<ProtocolInterface> $protocol
+ * @param class-string<ClientProtocolInterface> $protocol
  *
  * @return array<string, mixed>
  */
@@ -457,7 +457,7 @@ function resolveOperation(
  * @param array<string, mixed> $case
  */
 function validateSerialization(
-    ProtocolInterface $protocol,
+    ClientProtocolInterface $protocol,
     AbstractCodec $codec,
     string $protocolHeader,
     OperationInterface $operation,
@@ -503,7 +503,7 @@ function validateSerialization(
  * @param array<string, mixed> $case
  */
 function validateWireSerialization(
-    ProtocolInterface $protocol,
+    ClientProtocolInterface $protocol,
     OperationInterface $operation,
     SerializableStructInterface $input,
     array $case
@@ -547,7 +547,7 @@ function validateWireSerialization(
 }
 
 function deserializeResponse(
-    ProtocolInterface $protocol,
+    ClientProtocolInterface $protocol,
     OperationInterface $operation,
     HttpTransportResponse $response
 ): SerializableStructInterface

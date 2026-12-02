@@ -18,7 +18,7 @@ use Smithy\Core\Transport\{
     TransportRequestInterface,
     TransportResponseInterface
 };
-use Smithy\Protocol\ProtocolInterface;
+use Smithy\Protocol\ClientProtocolInterface;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Http\Message\{
@@ -30,12 +30,12 @@ use Smithy\Http\Message\{
 };
 
 /**
- * Test double for {@see ProtocolInterface}. Serializes to a POST with a
+ * Test double for {@see ClientProtocolInterface}. Serializes to a POST with a
  * body of `input:<value>` and reads the response body as the output
  * value. Enough shape to exercise the full pipeline without pulling in
  * XML or JSON codec dependencies.
  */
-final class FakeProtocol implements ProtocolInterface
+final class FakeProtocol implements ClientProtocolInterface
 {
     public const ID = 'smithy.tests#fakeProtocol';
 

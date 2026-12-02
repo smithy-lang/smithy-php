@@ -34,7 +34,7 @@ use Smithy\Core\Shape\{
     OperationInterface,
     ShapeType
 };
-use Smithy\Protocol\Aws\AwsJson1_1Protocol;
+use Smithy\Protocol\Aws\AwsJson1_1ClientProtocol;
 use Smithy\Tests\Protocol\Aws\AwsJson1_1\Support\AwsJson1_1ClientProtocolTestCase;
 use Smithy\Tests\Utils\Http\MockHttpClient;
 
@@ -55,9 +55,9 @@ final class DynamicClientProtocolTest extends AwsJson1_1ClientProtocolTestCase
                 self::MODEL_PATH
             ),
             protocols: [
-                AwsJson1_1Protocol::ID => AwsJson1_1Protocol::class
+                AwsJson1_1ClientProtocol::ID => AwsJson1_1ClientProtocol::class
             ],
-            protocolPreference: [AwsJson1_1Protocol::ID],
+            protocolPreference: [AwsJson1_1ClientProtocol::ID],
             httpClient: $http,
             endpoint: $endpoint,
             supportedAuthSchemes: [NoAuthScheme::instance()],

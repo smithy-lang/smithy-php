@@ -30,7 +30,7 @@ use Smithy\Core\Shape\{
     OperationInterface,
     ShapeType
 };
-use Smithy\Protocol\Aws\RestXmlProtocol;
+use Smithy\Protocol\Aws\RestXmlClientProtocol;
 use Smithy\Tests\Protocol\Aws\RestXml\Support\RestXmlClientProtocolTestCase;
 use Smithy\Tests\Utils\Http\MockHttpClient;
 
@@ -51,9 +51,9 @@ final class DynamicClientProtocolTest extends RestXmlClientProtocolTestCase
                 self::MODEL_PATH
             ),
             protocols: [
-                RestXmlProtocol::ID => RestXmlProtocol::class
+                RestXmlClientProtocol::ID => RestXmlClientProtocol::class
             ],
-            protocolPreference: [RestXmlProtocol::ID],
+            protocolPreference: [RestXmlClientProtocol::ID],
             httpClient: $http,
             endpoint: $endpoint,
             supportedAuthSchemes: [NoAuthScheme::instance()],

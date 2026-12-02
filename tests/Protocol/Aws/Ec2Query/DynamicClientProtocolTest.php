@@ -34,7 +34,7 @@ use Smithy\Core\Shape\{
     OperationInterface,
     ShapeType
 };
-use Smithy\Protocol\Aws\Ec2QueryProtocol;
+use Smithy\Protocol\Aws\Ec2QueryClientProtocol;
 use Smithy\Tests\Protocol\Aws\Ec2Query\Support\Ec2QueryClientProtocolTestCase;
 use Smithy\Tests\Protocol\Aws\Ec2Query\Utils\Ec2QueryDynamicClient;
 use Smithy\Tests\Utils\Http\MockHttpClient;
@@ -56,9 +56,9 @@ final class DynamicClientProtocolTest extends Ec2QueryClientProtocolTestCase
                 self::MODEL_PATH
             ),
             protocols: [
-                Ec2QueryProtocol::ID => Ec2QueryProtocol::class
+                Ec2QueryClientProtocol::ID => Ec2QueryClientProtocol::class
             ],
-            protocolPreference: [Ec2QueryProtocol::ID],
+            protocolPreference: [Ec2QueryClientProtocol::ID],
             httpClient: $http,
             endpoint: $endpoint,
             supportedAuthSchemes: [NoAuthScheme::instance()],
