@@ -32,7 +32,7 @@ final class NonClientConfigFixture extends AbstractClientConfig
         $protocolId = \array_key_exists('protocolId', $overrides)
             ? $overrides['protocolId']
             : $this->protocolId;
-        $explicitFields = $this->explicitFieldsFor($overrides);
+        $configSources = $this->configSourcesFor($overrides);
         $transport = $overrides['transport'] ?? $this->transport;
         $endpointResolver =
             $overrides['endpointResolver'] ?? $this->endpointResolver;
@@ -67,7 +67,7 @@ final class NonClientConfigFixture extends AbstractClientConfig
                 ?? $this->authSchemePreference,
             service: $service,
             pluginState: $pluginState,
-            explicitFields: $explicitFields,
+            configSources: $configSources,
             identityResolvers: $identityResolvers
         );
     }

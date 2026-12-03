@@ -24,7 +24,7 @@ use Smithy\Client\Auth\{
     StaticAuthSchemeResolver
 };
 use Smithy\Client\ClientConfig;
-use Smithy\Client\ExplicitClientConfigField;
+use Smithy\Client\Config\ConfigSources;
 use Smithy\Client\Endpoint\StaticEndpointResolver;
 use Smithy\Client\Interceptor\IdempotencyTokenInterceptor;
 use Smithy\Client\Protocol\{
@@ -693,37 +693,37 @@ final class ClientConfigTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{ExplicitClientConfigField, \Closure(): object, string}>
+     * @return iterable<string, array{string, \Closure(): object, string}>
      */
     public static function provenanceFields(): iterable
     {
         yield 'retryStrategy' => [
-            ExplicitClientConfigField::RetryStrategy,
+            'retryStrategy',
             static fn() => NoRetryStrategy::instance(),
             'withRetryStrategy'
         ];
         yield 'authSchemeResolver' => [
-            ExplicitClientConfigField::AuthSchemeResolver,
+            'authSchemeResolver',
             static fn() => new AuthSchemeResolver(),
             'withAuthSchemeResolver'
         ];
         yield 'protocolResolver' => [
-            ExplicitClientConfigField::ProtocolResolver,
+            'protocolResolver',
             static fn() => new ProtocolResolver([
                 FakeProtocol::ID => FakeServiceProtocolFixture::class
             ]),
             'withProtocolResolver'
         ];
         yield 'protocol' => [
-            ExplicitClientConfigField::Protocol,
+            'protocol',
             static fn() => new FakeProtocol(),
             'withProtocol'
         ];
     }
 
     #[DataProvider('provenanceFields')]
-    public function testTracksExplicitFields(
-        ExplicitClientConfigField $field,
+    public function testTracksConfigSources(
+        string $field,
         \Closure $value,
         string $with
     ): void
@@ -736,23 +736,37 @@ final class ClientConfigTest extends TestCase
         ];
         $defaulted = new ClientConfig(...$base);
         $ctorSet = new ClientConfig(
-            ...[...$base, $field->value => $value()]
+            ...[...$base, $field => $value()]
         );
         $withSet = $defaulted->{$with}($value());
 
-        self::assertFalse($defaulted->isExplicit($field));
-        self::assertTrue($ctorSet->isExplicit($field));
-        self::assertTrue($withSet->isExplicit($field));
+        self::assertSame(ConfigSources::Default, $defaulted->getConfigSource($field));
+        self::assertSame(ConfigSources::Code, $ctorSet->getConfigSource($field));
+        self::assertSame(ConfigSources::Code, $withSet->getConfigSource($field));
         // copyWith() passes resolved defaults back to the constructor.
-        self::assertFalse(
-            $defaulted->withRetryScope('x')->isExplicit($field)
+        self::assertSame(
+            ConfigSources::Default,
+            $defaulted->withRetryScope('x')->getConfigSource($field)
         );
-        self::assertTrue($ctorSet->withRetryScope('x')->isExplicit($field));
+        self::assertSame(
+            ConfigSources::Code,
+            $ctorSet->withRetryScope('x')->getConfigSource($field)
+        );
+        self::assertNull($defaulted->getConfigSource('region'));
+        self::assertSame(
+            [
+                'protocol' => ConfigSources::Default,
+                'protocolResolver' => ConfigSources::Default,
+                'authSchemeResolver' => ConfigSources::Default,
+                'retryStrategy' => ConfigSources::Default
+            ],
+            $defaulted->getConfigSources()
+        );
     }
 
     #[DataProvider('provenanceFields')]
-    public function testSubclassCopiesPreserveProvenance(
-        ExplicitClientConfigField $field,
+    public function testSubclassCopiesPreserveConfigSources(
+        string $field,
         \Closure $value,
         string $with
     ): void
@@ -765,12 +779,14 @@ final class ClientConfigTest extends TestCase
             region: 'test-region'
         );
 
-        self::assertFalse(
-            $config->withRetryScope('x')->isExplicit($field)
+        self::assertSame(
+            ConfigSources::Default,
+            $config->withRetryScope('x')->getConfigSource($field)
         );
-        self::assertTrue(
+        self::assertSame(
+            ConfigSources::Code,
             $config->{$with}($value())->withRetryScope('x')
-                ->isExplicit($field)
+                ->getConfigSource($field)
         );
     }
 
@@ -788,10 +804,14 @@ final class ClientConfigTest extends TestCase
         $resolved = $config->withService(FakeService::instance())
             ->resolveProtocol();
 
-        self::assertFalse($resolved->isExplicit(ExplicitClientConfigField::Protocol));
-        self::assertFalse(
+        self::assertSame(
+            ConfigSources::Default,
+            $resolved->getConfigSource('protocol')
+        );
+        self::assertSame(
+            ConfigSources::Default,
             $resolved->withProtocolId(FakeProtocol::ID)
-                ->isExplicit(ExplicitClientConfigField::Protocol)
+                ->getConfigSource('protocol')
         );
     }
 
@@ -812,8 +832,9 @@ final class ClientConfigTest extends TestCase
         self::assertSame(FakeProtocol::ID, $config->protocolId);
         self::assertInstanceOf(FakeServiceProtocolFixture::class, $protocol);
         self::assertSame(FakeService::instance(), $protocol->service);
-        self::assertFalse(
-            $resolved->isExplicit(ExplicitClientConfigField::Protocol)
+        self::assertSame(
+            ConfigSources::Default,
+            $resolved->getConfigSource('protocol')
         );
     }
 
