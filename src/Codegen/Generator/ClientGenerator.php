@@ -131,24 +131,14 @@ final class ClientGenerator
     private const METHOD_INDENT = '    ';
 
     /**
-     * Runtime client types whose method names are always reserved, also
-     * when no autoloader finds a configured base class or base interface
-     * where the generator runs.
-     */
-    private const RUNTIME_CLIENT_TYPES = [
-        'Smithy\\Client\\AbstractClient',
-        'Smithy\\Client\\ClientInterface'
-    ];
-
-    /**
      * Suffix appended to an operation method name that would redeclare an
      * inherited client method.
      */
     private const OPERATION_METHOD_SUFFIX = 'Operation';
 
     /**
-     * Lower-cased names of the non-private methods of the runtime client
-     * types and of the configured base class and base interface.
+     * Lower-cased names of the non-private methods of the configured base
+     * class and base interface.
      *
      * @var array<string, true>|null
      */
@@ -813,9 +803,9 @@ final class ClientGenerator
     }
 
     /**
-     * Collect the non-private method names of the runtime client types and
-     * of the configured base class and base interface. A configured type
-     * that no autoloader finds contributes no names.
+     * Collect the non-private method names of the configured base class
+     * and base interface. The generator stops when no autoloader finds one
+     * of them, because it cannot read the method names of that type.
      *
      * @return array<string, true>
      */
@@ -826,15 +816,16 @@ final class ClientGenerator
         }
 
         $types = [
-            ...self::RUNTIME_CLIENT_TYPES,
-            $this->settings->clientBaseClass,
-            $this->settings->clientBaseInterface
+            'clientBaseClass' => $this->settings->clientBaseClass,
+            'clientBaseInterface' => $this->settings->clientBaseInterface
         ];
         $names = [];
-        foreach ($types as $type) {
+        foreach ($types as $setting => $type) {
             $type = \ltrim($type, '\\');
             if (!\class_exists($type) && !\interface_exists($type)) {
-                continue;
+                throw new \InvalidArgumentException(
+                    "{$setting} does not exist: {$type}"
+                );
             }
             foreach ((new \ReflectionClass($type))->getMethods() as $method) {
                 if ($method->isPrivate()) {

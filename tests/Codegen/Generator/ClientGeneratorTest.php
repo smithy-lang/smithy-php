@@ -154,8 +154,7 @@ final class ClientGeneratorTest extends TestCase
             namespace: 'Smithy\\PetStore',
             outputDir: '/tmp/out',
             organization: 'flat',
-            clientBaseInterface:
-                'Vendor\\Runtime\\VendorClientInterface'
+            clientBaseInterface: DescribedClientInterface::class
         );
         $generator = new ClientGenerator(
             $model,
@@ -169,12 +168,12 @@ final class ClientGeneratorTest extends TestCase
         );
 
         $this->assertStringContainsString(
-            'use Vendor\\Runtime\\VendorClientInterface;',
+            'use ' . DescribedClientInterface::class . ';',
             $file->content
         );
         $this->assertStringContainsString(
             'interface PetStoreClientInterface '
-                . 'extends VendorClientInterface',
+                . 'extends DescribedClientInterface',
             $file->content
         );
         $this->assertStringContainsString(
@@ -340,7 +339,7 @@ final class ClientGeneratorTest extends TestCase
             namespace: 'Smithy\\Example',
             outputDir: '/tmp/out',
             organization: 'flat',
-            clientBaseClass: 'Vendor\\Runtime\\VendorClient',
+            clientBaseClass: DescribedClient::class,
             clientConfigClass: 'Vendor\\Runtime\\VendorClientConfig'
         );
         $generator = new ClientGenerator(
@@ -355,7 +354,7 @@ final class ClientGeneratorTest extends TestCase
         );
 
         $this->assertStringContainsString(
-            'use Vendor\\Runtime\\VendorClient;',
+            'use ' . DescribedClient::class . ';',
             $file->content
         );
         $this->assertStringContainsString(
@@ -803,7 +802,7 @@ final class ClientGeneratorTest extends TestCase
             namespace: 'Smithy\\Example',
             outputDir: '/tmp/out',
             organization: 'flat',
-            clientBaseClass: 'Vendor\\Runtime\\VendorClient',
+            clientBaseClass: DescribedClient::class,
             clientConfigClass: 'Vendor\\Runtime\\VendorClientConfig'
         );
         $generator = new ClientGenerator(
@@ -818,7 +817,7 @@ final class ClientGeneratorTest extends TestCase
         );
 
         $this->assertStringContainsString(
-            'final class ExampleClient extends VendorClient',
+            'final class ExampleClient extends DescribedClient',
             $file->content
         );
         $this->assertStringContainsString(
@@ -1026,16 +1025,15 @@ final class ClientGeneratorTest extends TestCase
             $client
         );
 
-        $unloadable = new CodegenSettings(
+        // The name is free when the base class has no such method.
+        $default = new CodegenSettings(
             namespace: 'Smithy\\Example',
-            outputDir: '/tmp/out',
-            clientBaseClass: 'Vendor\\Runtime\\VendorClient',
-            clientConfigClass: 'Vendor\\Runtime\\VendorClientConfig'
+            outputDir: '/tmp/out'
         );
-        $unloadableClient = (new ClientGenerator(
+        $defaultClient = (new ClientGenerator(
             $model,
-            new PhpSymbolProvider($model, $unloadable),
-            $unloadable
+            new PhpSymbolProvider($model, $default),
+            $default
         ))->generate(
             'smithy.example#Example',
             $this->projection($model)
@@ -1043,7 +1041,7 @@ final class ClientGeneratorTest extends TestCase
 
         $this->assertStringContainsString(
             'public function describeRuntime(',
-            $unloadableClient
+            $defaultClient
         );
     }
 
@@ -1065,17 +1063,14 @@ final class ClientGeneratorTest extends TestCase
             )->content;
         };
 
-        // The runtime names count when no configured type can be found.
-        $unloadable = $generate(new CodegenSettings(
+        // The names of the default base class count.
+        $default = $generate(new CodegenSettings(
             namespace: 'Smithy\\Example',
-            outputDir: '/tmp/out',
-            clientBaseClass: 'Vendor\\Runtime\\VendorClient',
-            clientConfigClass: 'Vendor\\Runtime\\VendorClientConfig',
-            clientBaseInterface: 'Vendor\\Runtime\\VendorClientInterface'
+            outputDir: '/tmp/out'
         ));
         $this->assertStringContainsString(
             'public function getConfigOperation(',
-            $unloadable
+            $default
         );
 
         $client = $generate(new CodegenSettings(
@@ -1092,6 +1087,85 @@ final class ClientGeneratorTest extends TestCase
         $this->assertStringContainsString(
             'public function describeEndpointOperation(',
             $client
+        );
+    }
+
+    public function testOperationMethodsIgnoreMethodsOutsideTheConfiguredTypes(): void
+    {
+        $model = $this->operationsModel(['CreateWaiter']);
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out',
+            clientBaseClass: \stdClass::class,
+            clientConfigClass: 'Smithy\\Client\\ClientConfig'
+        );
+
+        $client = (new ClientGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        ))->generate(
+            'smithy.example#Example',
+            $this->projection($model)
+        )->content;
+
+        // createWaiter() is a method of AbstractClient, and this base
+        // class does not extend it.
+        $this->assertStringContainsString(
+            'public function createWaiter(',
+            $client
+        );
+    }
+
+    public function testGenerateRaisesForMissingBaseClass(): void
+    {
+        $model = $this->operationsModel(['GetThing']);
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out',
+            clientBaseClass: 'Vendor\\Runtime\\VendorClient',
+            clientConfigClass: 'Vendor\\Runtime\\VendorClientConfig'
+        );
+        $generator = new ClientGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        );
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'clientBaseClass does not exist: Vendor\\Runtime\\VendorClient'
+        );
+
+        $generator->generate(
+            'smithy.example#Example',
+            $this->projection($model)
+        );
+    }
+
+    public function testGenerateInterfaceRaisesForMissingBaseInterface(): void
+    {
+        $model = $this->operationsModel(['GetThing']);
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out',
+            clientBaseInterface: 'Vendor\\Runtime\\VendorClientInterface'
+        );
+        $generator = new ClientGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        );
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'clientBaseInterface does not exist: '
+                . 'Vendor\\Runtime\\VendorClientInterface'
+        );
+
+        $generator->generateInterface(
+            'smithy.example#Example',
+            $this->projection($model)
         );
     }
 
