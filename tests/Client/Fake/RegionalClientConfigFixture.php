@@ -15,6 +15,7 @@ use Smithy\Auth\{
 };
 use Smithy\Client\Auth\AuthSchemeResolverInterface;
 use Smithy\Client\ClientConfig;
+use Smithy\Client\Config\ConfigSources;
 use Smithy\Client\Endpoint\EndpointResolverInterface;
 use Smithy\Client\Interceptor\InterceptorChain;
 use Smithy\Client\Plugin\PluginState;
@@ -34,7 +35,7 @@ final class RegionalClientConfigFixture extends ClientConfig
      * @param list<AuthSchemeInterface> $supportedAuthSchemes
      * @param list<string> $authSchemePreference
      * @param array<string, mixed> $context
-     * @param array<string, bool>|null $explicitFields
+     * @param array<string, ConfigSources>|null $configSources
      */
     public function __construct(
         TransportInterface $transport,
@@ -51,8 +52,7 @@ final class RegionalClientConfigFixture extends ClientConfig
         array $authSchemePreference = [],
         ?ServiceInterface $service = null,
         ?PluginState $pluginState = null,
-        ?bool $protocolIsExplicit = null,
-        ?array $explicitFields = null,
+        ?array $configSources = null,
         ?IdentityResolversInterface $identityResolvers = null,
         ?string $endpoint = null,
         public readonly string $region = ''
@@ -73,8 +73,7 @@ final class RegionalClientConfigFixture extends ClientConfig
             authSchemePreference: $authSchemePreference,
             service: $service,
             pluginState: $pluginState,
-            protocolIsExplicit: $protocolIsExplicit,
-            explicitFields: $explicitFields,
+            configSources: $configSources,
             identityResolvers: $identityResolvers,
             endpoint: $endpoint
         );
@@ -111,9 +110,7 @@ final class RegionalClientConfigFixture extends ClientConfig
             service: $overrides['service'] ?? $this->service,
             pluginState: $overrides['pluginState']
                 ?? $this->getPluginState(),
-            protocolIsExplicit: $overrides['protocolIsExplicit']
-                ?? $this->hasExplicitProtocol(),
-            explicitFields: $this->explicitFieldsFor($overrides),
+            configSources: $this->configSourcesFor($overrides),
             identityResolvers: $overrides['identityResolvers']
                 ?? $this->identityResolvers
         );
