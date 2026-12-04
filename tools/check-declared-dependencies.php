@@ -17,7 +17,7 @@ declare(strict_types=1);
 
 $root = \dirname(__DIR__);
 
-$alwaysLoaded = ['Core', 'date', 'json', 'pcre', 'random', 'Reflection', 'SPL', 'standard'];
+$alwaysLoaded = ['Core', 'date', 'hash', 'json', 'pcre', 'random', 'Reflection', 'SPL', 'standard'];
 
 $installedFile = "{$root}/vendor/composer/installed.json";
 if (!\is_file($installedFile)) {
@@ -161,7 +161,9 @@ foreach ($manifests as $directory => $manifest) {
         }
     }
     foreach ($declared as $dependency) {
-        if ($dependency !== 'php' && !isset($used[$dependency])) {
+        $alwaysLoadedExtension = \str_starts_with($dependency, 'ext-')
+            && \in_array(\substr($dependency, 4), $alwaysLoaded, true);
+        if ($dependency !== 'php' && !$alwaysLoadedExtension && !isset($used[$dependency])) {
             $problems[] = "{$relative}/composer.json: {$dependency} is in require but never used";
         }
     }
