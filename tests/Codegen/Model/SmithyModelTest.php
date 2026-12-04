@@ -581,6 +581,134 @@ final class SmithyModelTest extends TestCase
         );
     }
 
+    public function testIsMemberDefaultEmptyObjectTellsObjectFromList(): void
+    {
+        $json = '{"smithy": "2.0", "shapes": {'
+            . '"smithy.example#Tags": {"type": "map",'
+            . ' "key": {"target": "smithy.api#String"},'
+            . ' "value": {"target": "smithy.api#String"}},'
+            . '"smithy.example#Meta": {"type": "document"},'
+            . '"smithy.example#Settings": {'
+            . '"type": "structure", "members": {'
+            . '"plain": {"target": "smithy.api#Document"},'
+            . '"text": {"target": "smithy.api#String",'
+            . ' "traits": {"smithy.api#default": ""}},'
+            . '"emptyMap": {"target": "smithy.example#Tags",'
+            . ' "traits": {"smithy.api#default": {}}},'
+            . '"emptyList": {"target": "smithy.api#Document",'
+            . ' "traits": {"smithy.api#default": []}},'
+            . '"filled": {"target": "smithy.api#Document",'
+            . ' "traits": {"smithy.api#default": {"a": 1}}},'
+            . '"modelDocument": {"target": "smithy.example#Meta",'
+            . ' "traits": {"smithy.api#default": {}}},'
+            . '"emptyObject": {"target": "smithy.api#Document",'
+            . ' "traits": {"smithy.api#default": {}}}'
+            . '}}}}';
+        $shapeId = 'smithy.example#Settings';
+        $model = SmithyModel::fromJson($json);
+
+        $this->assertTrue(
+            $model->isMemberDefaultEmptyObject($shapeId, 'emptyObject')
+        );
+        // A member that targets a document shape of the model.
+        $this->assertTrue(
+            $model->isMemberDefaultEmptyObject($shapeId, 'modelDocument')
+        );
+        // Only document members are recorded.
+        $this->assertFalse(
+            $model->isMemberDefaultEmptyObject($shapeId, 'emptyMap')
+        );
+        $others = ['emptyList', 'text', 'filled', 'plain', 'missing'];
+        foreach ($others as $member) {
+            $this->assertFalse(
+                $model->isMemberDefaultEmptyObject($shapeId, $member),
+                $member
+            );
+        }
+        // The decoded model holds both as the same empty array.
+        $this->assertSame(
+            [],
+            $model->getMemberDefault($shapeId, 'emptyObject')
+        );
+        $this->assertSame([], $model->getMemberDefault($shapeId, 'emptyList'));
+
+        // A model built from a decoded array cannot tell them apart.
+        $decoded = SmithyModel::fromArray(
+            \json_decode($json, true, 512, JSON_THROW_ON_ERROR)
+        );
+        $this->assertFalse(
+            $decoded->isMemberDefaultEmptyObject($shapeId, 'emptyObject')
+        );
+    }
+
+    public function testIsMemberDefaultEmptyObjectResolvesMixinMembers(): void
+    {
+        $object = '{"target": "smithy.api#Document",'
+            . ' "traits": {"smithy.api#default": {}}}';
+        $list = '{"target": "smithy.api#Document",'
+            . ' "traits": {"smithy.api#default": []}}';
+        $model = SmithyModel::fromJson(
+            '{"smithy": "2.0", "shapes": {'
+            . '"smithy.example#Deep": {"type": "structure",'
+            . ' "traits": {"smithy.api#mixin": {}},'
+            . ' "members": {"deep": ' . $object . '}},'
+            . '"smithy.example#First": {"type": "structure",'
+            . ' "traits": {"smithy.api#mixin": {}},'
+            . ' "members": {"inherited": ' . $object . ','
+            . ' "replaced": ' . $object . ', "twice": ' . $object . '}},'
+            . '"smithy.example#Second": {"type": "structure",'
+            . ' "traits": {"smithy.api#mixin": {}},'
+            . ' "mixins": [{"target": "smithy.example#Deep"}],'
+            . ' "members": {"twice": ' . $list . '}},'
+            . '"smithy.example#Settings": {"type": "structure",'
+            . ' "mixins": [{"target": "smithy.example#First"},'
+            . ' {"target": "smithy.example#Second"}],'
+            . ' "members": {"replaced": ' . $list . '}}'
+            . '}}'
+        );
+        $shapeId = 'smithy.example#Settings';
+
+        // A member of a mixin, and of a mixin of a mixin.
+        $this->assertTrue(
+            $model->isMemberDefaultEmptyObject($shapeId, 'inherited')
+        );
+        $this->assertTrue(
+            $model->isMemberDefaultEmptyObject($shapeId, 'deep')
+        );
+        // A local member wins, then the last mixin that has the member.
+        $this->assertFalse(
+            $model->isMemberDefaultEmptyObject($shapeId, 'replaced')
+        );
+        $this->assertFalse(
+            $model->isMemberDefaultEmptyObject($shapeId, 'twice')
+        );
+        $this->assertTrue(
+            $model->isMemberDefaultEmptyObject('smithy.example#First', 'twice')
+        );
+    }
+
+    public function testObjectDecodeFailureLeavesDefaultsUnknown(): void
+    {
+        // PHP decodes this property name into an array, not into an object.
+        $model = SmithyModel::fromJson(
+            '{"smithy": "2.0", "metadata": {"\u0000note": true},'
+            . ' "shapes": {"smithy.example#Settings": {'
+            . '"type": "structure", "members": {'
+            . '"emptyObject": {"target": "smithy.api#Document",'
+            . ' "traits": {"smithy.api#default": {}}}'
+            . '}}}}'
+        );
+        $shapeId = 'smithy.example#Settings';
+
+        $this->assertFalse(
+            $model->isMemberDefaultEmptyObject($shapeId, 'emptyObject')
+        );
+        $this->assertSame(
+            [],
+            $model->getMemberDefault($shapeId, 'emptyObject')
+        );
+    }
+
     public function testGetMemberDefaultReturnsRawTraitValue(): void
     {
         $model = SmithyModel::fromFile(

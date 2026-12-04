@@ -19,6 +19,7 @@ use Smithy\Codegen\Model\SmithyModel;
 use Smithy\Codegen\PhpSymbolProvider;
 use Smithy\Codegen\PriorCodegenEvaluator;
 use Smithy\Core\Serde\Schema;
+use Smithy\Core\Shape\Document\AbstractDocument;
 
 final class StructureGeneratorTest extends TestCase
 {
@@ -250,6 +251,116 @@ final class StructureGeneratorTest extends TestCase
         );
         $this->assertStringContainsString(
             'public readonly ?int $clientOptional = null',
+            $content
+        );
+    }
+
+    public function testDocumentDefaultsRenderNonNullableDocuments(): void
+    {
+        $defaults = [
+            'emptyDefault' => [],
+            'stringDefault' => 'on',
+            'intDefault' => 3,
+            'floatDefault' => 1.5,
+            'boolDefault' => true,
+        ];
+        $members = [];
+        foreach ($defaults as $name => $value) {
+            $members[$name] = [
+                'target' => 'smithy.api#Document',
+                'traits' => ['smithy.api#default' => $value]
+            ];
+        }
+        $model = SmithyModel::fromArray([
+            'smithy' => '2.0',
+            'shapes' => [
+                'smithy.example#Settings' => [
+                    'type' => 'structure',
+                    'members' => $members
+                ]
+            ]
+        ]);
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out',
+            organization: 'flat'
+        );
+        $generator = new StructureGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        );
+
+        $content = $generator->generate('smithy.example#Settings')->content;
+
+        $this->assertStringNotContainsString(
+            'AbstractDocument::fromValue(',
+            $content
+        );
+        $expected = [
+            'emptyDefault' => 'new ListDocument([])',
+            'stringDefault' => "new StringDocument('on')",
+            'intDefault' => 'new IntegerDocument(3)',
+            'floatDefault' => 'new DoubleDocument(1.5)',
+            'boolDefault' => 'new BooleanDocument(true)',
+        ];
+        foreach ($expected as $name => $expression) {
+            $this->assertStringContainsString(
+                "public readonly DocumentInterface \${$name};",
+                $content
+            );
+            $this->assertStringContainsString(
+                "\$this->{$name} = \${$name} ?? {$expression};",
+                $content
+            );
+            $class = \substr($expression, 4, (int) \strpos($expression, '(') - 4);
+            $this->assertStringContainsString(
+                "use Smithy\\Core\\Shape\\Document\\{$class};",
+                $content
+            );
+            // The rendered class is the one the runtime picks for the value.
+            $this->assertSame(
+                'Smithy\\Core\\Shape\\Document\\' . $class,
+                \get_debug_type(AbstractDocument::fromValue($defaults[$name]))
+            );
+        }
+    }
+
+    public function testEmptyObjectDocumentDefaultRendersMapDocument(): void
+    {
+        // Only JSON text keeps `{}` apart from `[]`.
+        $model = SmithyModel::fromJson(
+            '{"smithy": "2.0", "shapes": {"smithy.example#Settings": {'
+            . '"type": "structure", "members": {'
+            . '"emptyObject": {"target": "smithy.api#Document",'
+            . ' "traits": {"smithy.api#default": {}}},'
+            . '"emptyList": {"target": "smithy.api#Document",'
+            . ' "traits": {"smithy.api#default": []}}'
+            . '}}}}'
+        );
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out',
+            organization: 'flat'
+        );
+        $generator = new StructureGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        );
+
+        $content = $generator->generate('smithy.example#Settings')->content;
+
+        $this->assertStringContainsString(
+            '$this->emptyObject = $emptyObject ?? new MapDocument([]);',
+            $content
+        );
+        $this->assertStringContainsString(
+            '$this->emptyList = $emptyList ?? new ListDocument([]);',
+            $content
+        );
+        $this->assertStringContainsString(
+            'use Smithy\\Core\\Shape\\Document\\MapDocument;',
             $content
         );
     }
