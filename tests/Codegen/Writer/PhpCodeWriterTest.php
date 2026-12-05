@@ -345,6 +345,177 @@ final class PhpCodeWriterTest extends TestCase
         );
     }
 
+    public function testWriteDocBlockEscapesQuotesThatSpanTagSections(): void
+    {
+        $writer = new PhpCodeWriter();
+        $writer->writeDocBlock([
+            '@param ?string $password Can\'t include the "&amp;" or the "\'"'
+                . ' character.',
+            '@param list<string>|null $groups',
+            '@param ?string $systemId The term "Oracle instance" names the SGA.'
+        ]);
+
+        $this->assertSame(
+            "/**\n"
+            . " * @param ?string \$password Can't include the &quot;&amp;&quot;"
+            . " or the &quot;'&quot; character.\n"
+            . " * @param list<string>|null \$groups\n"
+            . " * @param ?string \$systemId The term &quot;Oracle"
+            . " instance&quot; names the SGA.\n"
+            . " */\n",
+            $writer->getBuffer()
+        );
+    }
+
+    public function testWriteDocBlockKeepsQuotesOfOneTagSection(): void
+    {
+        $writer = new PhpCodeWriter();
+        $writer->writeDocBlock([
+            'Summary line.',
+            '',
+            '@param ?string $name Written as "name" or "alias".',
+            '       Use "" for no name.',
+            '@param list<string>|null $groups'
+        ]);
+
+        $this->assertSame(
+            "/**\n"
+            . " * Summary line.\n"
+            . " *\n"
+            . " * @param ?string \$name Written as \"name\" or \"alias\".\n"
+            . " *        Use \"\" for no name.\n"
+            . " * @param list<string>|null \$groups\n"
+            . " */\n",
+            $writer->getBuffer()
+        );
+    }
+
+    public function testWriteDocBlockEscapesQuotesOfDescriptionAndTag(): void
+    {
+        $writer = new PhpCodeWriter();
+        $writer->writeDocBlock([
+            'Sets the "mode" of the client.',
+            '',
+            '@param ?string $mode One of "fast" and "safe".'
+        ]);
+
+        $this->assertSame(
+            "/**\n"
+            . " * Sets the &quot;mode&quot; of the client.\n"
+            . " *\n"
+            . " * @param ?string \$mode One of &quot;fast&quot; and"
+            . " &quot;safe&quot;.\n"
+            . " */\n",
+            $writer->getBuffer()
+        );
+    }
+
+    public function testWriteDocBlockKeepsQuotesOfTheDescription(): void
+    {
+        $writer = new PhpCodeWriter();
+        $writer->writeDocBlock([
+            'Sets the "mode" of a 5" disk.',
+            'The default is "safe".',
+            '@param ?string $mode The mode.'
+        ]);
+
+        $this->assertSame(
+            "/**\n"
+            . " * Sets the \"mode\" of a 5\" disk.\n"
+            . " * The default is \"safe\".\n"
+            . " * @param ?string \$mode The mode.\n"
+            . " */\n",
+            $writer->getBuffer()
+        );
+    }
+
+    public function testWriteDocBlockReadsTagSectionsFromWrappedLines(): void
+    {
+        // The wrap puts `@note` at the start of the second line, where a
+        // parser reads a tag. A quote is before it and a quote is after it.
+        $words = str_repeat('word ', 22);
+        $writer = new PhpCodeWriter();
+        $writer->writeDocBlock(['Use "' . $words . '@note more" text.']);
+
+        $this->assertSame(
+            "/**\n"
+            . ' * Use &quot;' . rtrim(str_repeat('word ', 21)) . "\n"
+            . " * word @note more&quot; text.\n"
+            . " */\n",
+            $writer->getBuffer()
+        );
+    }
+
+    public function testWriteDocBlockReadsAnIndentedTagLineAsTagSection(): void
+    {
+        $writer = new PhpCodeWriter();
+        $writer->writeDocBlock([
+            '@param ?string $first Written as "a".',
+            '       @see "b" for the second form.'
+        ]);
+
+        $this->assertSame(
+            "/**\n"
+            . " * @param ?string \$first Written as &quot;a&quot;.\n"
+            . " *        @see &quot;b&quot; for the second form.\n"
+            . " */\n",
+            $writer->getBuffer()
+        );
+    }
+
+    public function testWriteDocBlockWrapsAfterItEscapesQuotes(): void
+    {
+        // 115 chars before the escape, 305 chars after it.
+        $long = '@param ?string $text ' . rtrim(str_repeat('"aa" ', 19));
+        $writer = new PhpCodeWriter();
+        $writer->writeDocBlock([$long, '@param ?string $other Is "b".']);
+
+        $buffer = $writer->getBuffer();
+        $this->assertStringNotContainsString('"', $buffer);
+        $this->assertSame(40, substr_count($buffer, '&quot;'));
+        foreach (explode("\n", $buffer) as $line) {
+            $this->assertLessThanOrEqual(
+                PhpCodeWriter::DOC_WRAP_WIDTH + 3,
+                strlen($line),
+                "Docblock line exceeds budget: {$line}"
+            );
+        }
+    }
+
+    public function testWriteDocBlockKeepsAnEscapedQuoteWholeOnHardBreak(): void
+    {
+        // No whitespace, and the escape of the first quote passes the width.
+        $token = str_repeat('x', 114) . '"y"';
+        $writer = new PhpCodeWriter();
+        $writer->writeDocBlock([$token, '@param ?string $other Is "b".']);
+
+        $this->assertSame(
+            "/**\n"
+            . ' * ' . str_repeat('x', 114) . "\n"
+            . " * &quot;y&quot;\n"
+            . " * @param ?string \$other Is &quot;b&quot;.\n"
+            . " */\n",
+            $writer->getBuffer()
+        );
+    }
+
+    public function testWriteDocBlockEscapesClosingDelimiterAndQuotes(): void
+    {
+        $writer = new PhpCodeWriter();
+        $writer->writeDocBlock([
+            'Text "a" with */ inside.',
+            '@param ?string $value Is "b".'
+        ]);
+
+        $this->assertSame(
+            "/**\n"
+            . " * Text &quot;a&quot; with * / inside.\n"
+            . " * @param ?string \$value Is &quot;b&quot;.\n"
+            . " */\n",
+            $writer->getBuffer()
+        );
+    }
+
     public function testExportLiteralPreservesNestedValues(): void
     {
         $this->assertSame(
@@ -448,6 +619,63 @@ final class PhpCodeWriterTest extends TestCase
         $this->assertCount(2, $result);
         $this->assertSame(100, strlen($result[0]));
         $this->assertSame(30, strlen($result[1]));
+    }
+
+    /**
+     * @param list<string> $expected
+     */
+    #[DataProvider('hardBreakEntityVariants')]
+    public function testWrapDocLineHardBreakKeepsAnEscapedQuoteWhole(
+        string $input,
+        int $width,
+        array $expected
+    ): void {
+        $this->assertSame(
+            $expected,
+            PhpCodeWriter::wrapDocLine($input, $width)
+        );
+    }
+
+    /**
+     * @return array<string, array{string, int, list<string>}>
+     */
+    public static function hardBreakEntityVariants(): array
+    {
+        $x = str_repeat('x', 94);
+        $y = str_repeat('y', 10);
+
+        return [
+            'over the boundary: moves whole' => [
+                $x . 'xxxx&quot;' . $y,
+                100,
+                [$x . 'xxxx', '&quot;' . $y]
+            ],
+            'starts five before the boundary: moves whole' => [
+                $x . 'x&quot;' . $y,
+                100,
+                [$x . 'x', '&quot;' . $y]
+            ],
+            'ends at the boundary: stays' => [
+                $x . '&quot;' . $y,
+                100,
+                [$x . '&quot;', $y]
+            ],
+            'after the boundary: stays' => [
+                $x . 'xxxxxxxxxx&quot;' . $y,
+                100,
+                [$x . 'xxxxxx', 'xxxx&quot;' . $y]
+            ],
+            'an ampersand alone: split as before' => [
+                $x . 'xxxx&y=' . $y,
+                100,
+                [$x . 'xxxx&y', '=' . $y]
+            ],
+            'a width under the entity length: still ends' => [
+                '&quot;&quot;',
+                5,
+                ['&quot', ';', '&quot', ';']
+            ]
+        ];
     }
 
     public function testResetClearsBufferImportsAndIndentation(): void
