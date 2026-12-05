@@ -15,6 +15,8 @@ use Smithy\Codegen\Generator\ClientGenerator;
 use Smithy\Codegen\Model\SmithyModel;
 use Smithy\Codegen\PhpSymbolProvider;
 use Smithy\Codegen\ServiceProjection;
+use Smithy\Tests\Codegen\Fixtures\DescribedClient;
+use Smithy\Tests\Codegen\Fixtures\DescribedClientInterface;
 
 final class ClientGeneratorTest extends TestCase
 {
@@ -152,8 +154,7 @@ final class ClientGeneratorTest extends TestCase
             namespace: 'Smithy\\PetStore',
             outputDir: '/tmp/out',
             organization: 'flat',
-            clientBaseInterface:
-                'Vendor\\Runtime\\VendorClientInterface'
+            clientBaseInterface: DescribedClientInterface::class
         );
         $generator = new ClientGenerator(
             $model,
@@ -167,12 +168,12 @@ final class ClientGeneratorTest extends TestCase
         );
 
         $this->assertStringContainsString(
-            'use Vendor\\Runtime\\VendorClientInterface;',
+            'use ' . DescribedClientInterface::class . ';',
             $file->content
         );
         $this->assertStringContainsString(
             'interface PetStoreClientInterface '
-                . 'extends VendorClientInterface',
+                . 'extends DescribedClientInterface',
             $file->content
         );
         $this->assertStringContainsString(
@@ -338,7 +339,7 @@ final class ClientGeneratorTest extends TestCase
             namespace: 'Smithy\\Example',
             outputDir: '/tmp/out',
             organization: 'flat',
-            clientBaseClass: 'Vendor\\Runtime\\VendorClient',
+            clientBaseClass: DescribedClient::class,
             clientConfigClass: 'Vendor\\Runtime\\VendorClientConfig'
         );
         $generator = new ClientGenerator(
@@ -353,7 +354,7 @@ final class ClientGeneratorTest extends TestCase
         );
 
         $this->assertStringContainsString(
-            'use Vendor\\Runtime\\VendorClient;',
+            'use ' . DescribedClient::class . ';',
             $file->content
         );
         $this->assertStringContainsString(
@@ -801,7 +802,7 @@ final class ClientGeneratorTest extends TestCase
             namespace: 'Smithy\\Example',
             outputDir: '/tmp/out',
             organization: 'flat',
-            clientBaseClass: 'Vendor\\Runtime\\VendorClient',
+            clientBaseClass: DescribedClient::class,
             clientConfigClass: 'Vendor\\Runtime\\VendorClientConfig'
         );
         $generator = new ClientGenerator(
@@ -816,7 +817,7 @@ final class ClientGeneratorTest extends TestCase
         );
 
         $this->assertStringContainsString(
-            'final class ExampleClient extends VendorClient',
+            'final class ExampleClient extends DescribedClient',
             $file->content
         );
         $this->assertStringContainsString(
@@ -917,6 +918,285 @@ final class ClientGeneratorTest extends TestCase
             'use Smithy\\Client\\Waiter\\Matcher;',
             $file->content
         );
+    }
+
+    public function testOperationMethodsStayClearOfInheritedClientMethods(): void
+    {
+        $model = $this->operationsModel([
+            'ExecuteOperation',
+            'CreateWaiter',
+            'CreateWaiterOperation',
+            'GetThing'
+        ]);
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out'
+        );
+        $generator = new ClientGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        );
+
+        $client = $generator->generate(
+            'smithy.example#Example',
+            $this->projection($model)
+        )->content;
+        $interface = $generator->generateInterface(
+            'smithy.example#Example',
+            $this->projection($model)
+        )->content;
+
+        foreach ([$client, $interface] as $content) {
+            $this->assertStringContainsString(
+                'public function executeOperationOperation(',
+                $content
+            );
+            $this->assertStringContainsString(
+                'public function createWaiterOperationOperation(',
+                $content
+            );
+            $this->assertStringContainsString(
+                'public function createWaiterOperation(',
+                $content
+            );
+            $this->assertStringContainsString(
+                'public function getThing(',
+                $content
+            );
+            $this->assertStringNotContainsString(
+                'public function executeOperation(',
+                $content
+            );
+            $this->assertStringNotContainsString(
+                'public function createWaiter(',
+                $content
+            );
+        }
+
+        // Each method still calls the operation class of its own shape.
+        $this->assertMatchesRegularExpression(
+            '/public function executeOperationOperation\([^{]+'
+                . '\{[^}]*ExecuteOperationOperation::instance\(\)/',
+            $client
+        );
+        $this->assertMatchesRegularExpression(
+            '/public function createWaiterOperationOperation\([^{]+'
+                . '\{[^}]*CreateWaiterOperation::instance\(\)/',
+            $client
+        );
+        $this->assertMatchesRegularExpression(
+            '/public function createWaiterOperation\([^{]+'
+                . '\{[^}]*CreateWaiterOperationOperation::instance\(\)/',
+            $client
+        );
+    }
+
+    public function testOperationMethodsStayClearOfConfiguredBaseMethods(): void
+    {
+        $model = $this->operationsModel(['DescribeRuntime', 'HiddenHelper']);
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out',
+            clientBaseClass: DescribedClient::class,
+            clientConfigClass: 'Smithy\\Client\\ClientConfig'
+        );
+
+        $client = (new ClientGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        ))->generate(
+            'smithy.example#Example',
+            $this->projection($model)
+        )->content;
+
+        $this->assertStringContainsString(
+            'public function describeRuntimeOperation(',
+            $client
+        );
+        $this->assertStringNotContainsString(
+            'public function describeRuntime(',
+            $client
+        );
+        // A private method of the base class is not inherited.
+        $this->assertStringContainsString(
+            'public function hiddenHelper(',
+            $client
+        );
+
+        // The name is free when the base class has no such method.
+        $default = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out'
+        );
+        $defaultClient = (new ClientGenerator(
+            $model,
+            new PhpSymbolProvider($model, $default),
+            $default
+        ))->generate(
+            'smithy.example#Example',
+            $this->projection($model)
+        )->content;
+
+        $this->assertStringContainsString(
+            'public function describeRuntime(',
+            $defaultClient
+        );
+    }
+
+    public function testOperationMethodNamesIgnoreCaseAndKeepRuntimeNames(): void
+    {
+        $model = $this->operationsModel([
+            'GetConfig',
+            'EXECUTEOperation',
+            'DescribeEndpoint'
+        ]);
+        $generate = function (CodegenSettings $settings) use ($model): string {
+            return (new ClientGenerator(
+                $model,
+                new PhpSymbolProvider($model, $settings),
+                $settings
+            ))->generate(
+                'smithy.example#Example',
+                $this->projection($model)
+            )->content;
+        };
+
+        // The names of the default base class count.
+        $default = $generate(new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out'
+        ));
+        $this->assertStringContainsString(
+            'public function getConfigOperation(',
+            $default
+        );
+
+        $client = $generate(new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out',
+            clientBaseInterface: '\\' . DescribedClientInterface::class
+        ));
+        // PHP method names ignore case.
+        $this->assertStringContainsString(
+            'public function eXECUTEOperationOperation(',
+            $client
+        );
+        // A method of the configured base interface counts.
+        $this->assertStringContainsString(
+            'public function describeEndpointOperation(',
+            $client
+        );
+    }
+
+    public function testOperationMethodsIgnoreMethodsOutsideTheConfiguredTypes(): void
+    {
+        $model = $this->operationsModel(['CreateWaiter']);
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out',
+            clientBaseClass: \stdClass::class,
+            clientConfigClass: 'Smithy\\Client\\ClientConfig'
+        );
+
+        $client = (new ClientGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        ))->generate(
+            'smithy.example#Example',
+            $this->projection($model)
+        )->content;
+
+        // createWaiter() is a method of AbstractClient, and this base
+        // class does not extend it.
+        $this->assertStringContainsString(
+            'public function createWaiter(',
+            $client
+        );
+    }
+
+    public function testGenerateRaisesForMissingBaseClass(): void
+    {
+        $model = $this->operationsModel(['GetThing']);
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out',
+            clientBaseClass: 'Vendor\\Runtime\\VendorClient',
+            clientConfigClass: 'Vendor\\Runtime\\VendorClientConfig'
+        );
+        $generator = new ClientGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        );
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'clientBaseClass does not exist: Vendor\\Runtime\\VendorClient'
+        );
+
+        $generator->generate(
+            'smithy.example#Example',
+            $this->projection($model)
+        );
+    }
+
+    public function testGenerateInterfaceRaisesForMissingBaseInterface(): void
+    {
+        $model = $this->operationsModel(['GetThing']);
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out',
+            clientBaseInterface: 'Vendor\\Runtime\\VendorClientInterface'
+        );
+        $generator = new ClientGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        );
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'clientBaseInterface does not exist: '
+                . 'Vendor\\Runtime\\VendorClientInterface'
+        );
+
+        $generator->generateInterface(
+            'smithy.example#Example',
+            $this->projection($model)
+        );
+    }
+
+    /**
+     * Build a service with one operation per name, each with no input and
+     * no output.
+     *
+     * @param list<string> $operationNames
+     */
+    private function operationsModel(array $operationNames): SmithyModel
+    {
+        $shapes = [
+            'smithy.example#Example' => [
+                'type' => 'service',
+                'version' => '2026-11-30',
+                'operations' => \array_map(
+                    static fn(string $name): array => [
+                        'target' => 'smithy.example#' . $name
+                    ],
+                    $operationNames
+                )
+            ]
+        ];
+        foreach ($operationNames as $name) {
+            $shapes['smithy.example#' . $name] = ['type' => 'operation'];
+        }
+
+        return SmithyModel::fromJson(\json_encode([
+            'smithy' => '2.0',
+            'shapes' => $shapes
+        ], JSON_THROW_ON_ERROR));
     }
 
     private function projection(SmithyModel $model): ServiceProjection
