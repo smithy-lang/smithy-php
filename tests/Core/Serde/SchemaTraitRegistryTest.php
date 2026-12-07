@@ -74,6 +74,16 @@ final class SchemaTraitRegistryTest extends TestCase
         self::assertSame([], $traits['byId']['example#config']);
     }
 
+    public function testReportsRegisteredTraits(): void
+    {
+        $registry = new SchemaTraitRegistry();
+        $registry->register('example#config', 99);
+
+        self::assertTrue($registry->isRegistered('smithy.api#required'));
+        self::assertTrue($registry->isRegistered('example#config'));
+        self::assertFalse($registry->isRegistered('example#unknown'));
+    }
+
     public function testExposesDefaultTraitKeyMappings(): void
     {
         self::assertSame(

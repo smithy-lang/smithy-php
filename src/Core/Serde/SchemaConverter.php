@@ -81,7 +81,8 @@ final class SchemaConverter
         $shapeType = $this->toShapeType($shape['type'] ?? null);
         $building[$shapeId] = true;
 
-        $traitViews = $this->traitRegistry->materialize(
+        $traitViews = $this->materializeRootTraits(
+            $shapeType,
             $this->model->getTraits($shapeId)
         );
         if ($shapeType === ShapeType::Operation) {
@@ -192,9 +193,21 @@ final class SchemaConverter
             );
         }
 
-        $inherited = $this->traitRegistry->materialize($targetTraits);
-        unset($inherited['dense'][Schema::T_XML_NAME]);
-        $direct = $this->traitRegistry->materialize($memberTraits);
+        $inherited = $this->traitRegistry->materialize(
+            $this->retain(
+                $targetTraits,
+                \array_fill_keys(SchemaTraits::PROPAGATE_BY_ID, true)
+                    + SchemaTraits::DYNAMIC_ONLY_BY_ID
+            )
+        );
+        $direct = $this->traitRegistry->materialize(
+            $this->retain(
+                $memberTraits,
+                SchemaTraits::INDEX_BY_ID
+                    + SchemaTraits::DYNAMIC_ONLY_BY_ID
+                    + SchemaTraits::DIRECT_MEMBER_BY_ID
+            )
+        );
         $effective = [
             'dense' => \array_replace(
                 $inherited['dense'],
@@ -202,9 +215,16 @@ final class SchemaConverter
             ),
             'byId' => \array_replace(
                 $inherited['byId'],
-                $direct['byId']
+                \array_diff_key(
+                    $direct['byId'],
+                    SchemaTraits::DIRECT_MEMBER_BY_ID
+                )
             )
         ];
+        $directById = $this->retain(
+            $direct['byId'],
+            SchemaTraits::DIRECT_MEMBER_BY_ID
+        );
 
         $target = isset($building[$targetId])
             ? new SchemaReference(
@@ -248,10 +268,86 @@ final class SchemaConverter
             traits: $effective['dense'],
             directTraits: $direct['dense'],
             traitsById: $effective['byId'],
-            directTraitsById: $direct['byId'],
+            directTraitsById: $directById,
             target: $target,
             enumValues: $enumValues
         );
+    }
+
+    /**
+     * Materialize the traits a shape of this type retains.
+     *
+     * Services keep every trait by shape ID and only registered traits by
+     * dense key. Operations keep their runtime traits and the endpoint
+     * traits read by shape ID. Other shapes keep the traits generated
+     * schemas keep.
+     *
+     * @param array<string, mixed> $traits Trait shape ID to raw value.
+     *
+     * @return array{
+     *     dense: array<int, mixed>,
+     *     byId: array<string, mixed>
+     * }
+     */
+    private function materializeRootTraits(
+        ShapeType $shapeType,
+        array $traits
+    ): array
+    {
+        if ($shapeType === ShapeType::Service) {
+            return [
+                'dense' => $this->traitRegistry->materialize(
+                    $this->retain($traits, [])
+                )['dense'],
+                'byId' => $this->traitRegistry->materialize($traits)['byId']
+            ];
+        }
+
+        return $this->traitRegistry->materialize(
+            $this->retain(
+                $traits,
+                SchemaTraits::DYNAMIC_ONLY_BY_ID + match ($shapeType) {
+                    ShapeType::Operation => SchemaTraits::KEY_BY_ID
+                        + SchemaTraits::DIRECT_OPERATION_BY_ID,
+                    ShapeType::Structure => \array_fill_keys(
+                        SchemaTraits::STRUCTURE_ROOT_BY_ID,
+                        true
+                    ),
+                    ShapeType::Union => \array_fill_keys(
+                        SchemaTraits::UNION_ROOT_BY_ID,
+                        true
+                    ),
+                    ShapeType::Enum, ShapeType::IntEnum => \array_fill_keys(
+                        SchemaTraits::ENUM_ROOT_BY_ID,
+                        true
+                    ),
+                    default => SchemaTraits::INDEX_BY_ID
+                }
+            )
+        );
+    }
+
+    /**
+     * Keep the listed traits and the traits registered with the registry.
+     *
+     * @param array<string, mixed> $traits Trait shape ID to raw value.
+     * @param array<string, mixed> $retained Retained shape IDs as keys.
+     *
+     * @return array<string, mixed>
+     */
+    private function retain(array $traits, array $retained): array
+    {
+        $kept = [];
+        foreach ($traits as $traitId => $value) {
+            if (isset($retained[$traitId])
+                || (!isset(SchemaTraits::KEY_BY_ID[$traitId])
+                    && $this->traitRegistry->isRegistered($traitId))
+            ) {
+                $kept[$traitId] = $value;
+            }
+        }
+
+        return $kept;
     }
 
     /**

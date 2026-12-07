@@ -16,7 +16,8 @@ use Smithy\Core\Model\SmithyModel;
 use Smithy\Core\Serde\{
     Schema,
     SchemaConverter,
-    SchemaReference
+    SchemaReference,
+    SchemaTraitRegistry
 };
 use Smithy\Core\Shape\Document\StructDocument;
 use Smithy\Core\Shape\ShapeType;
@@ -65,7 +66,9 @@ final class SchemaConverterTest extends TestCase
 
     public function testConvertsAndCachesRuntimeShapeGraphs(): void
     {
-        $converter = new SchemaConverter($this->model());
+        $registry = new SchemaTraitRegistry();
+        $registry->register('example#customTrait');
+        $converter = new SchemaConverter($this->model(), $registry);
 
         $node = $converter->getSchema('example#Node');
 
@@ -104,10 +107,7 @@ final class SchemaConverterTest extends TestCase
             'member',
             $name->getDirectTraitById('example#customTrait')
         );
-        self::assertSame(
-            '^[a-z]+$',
-            $name->getTraitById('smithy.api#pattern')
-        );
+        self::assertNull($name->getTraitById('smithy.api#pattern'));
         self::assertNull(
             $name->getDirectTraitById('smithy.api#pattern')
         );
@@ -129,8 +129,11 @@ final class SchemaConverterTest extends TestCase
 
     public function testConvertsCollectionsEnumsOperationsAndServices(): void
     {
+        $registry = new SchemaTraitRegistry();
+        $registry->register('example#tagging');
         $converter = new SchemaConverter(
             $this->model(),
+            $registry,
             errorDiscriminatorTraits: [
                 'example.protocols#errorCode' => 'code'
             ]
@@ -176,10 +179,7 @@ final class SchemaConverterTest extends TestCase
             ['team' => 'sprockets'],
             $operation->getTraitById('example#tagging')
         );
-        self::assertSame(
-            'platform',
-            $operation->getTraitById('example#owner')
-        );
+        self::assertNull($operation->getTraitById('example#owner'));
 
         $service = $converter->getSchema('example#Service');
         self::assertSame(ShapeType::Service->value, $service->type);
@@ -360,10 +360,7 @@ final class SchemaConverterTest extends TestCase
 
         self::assertNotNull($implicit);
         self::assertFalse($implicit->hasTrait(Schema::T_XML_NAME));
-        self::assertSame(
-            'TargetName',
-            $implicit->getTraitById('smithy.api#xmlName')
-        );
+        self::assertNull($implicit->getTraitById('smithy.api#xmlName'));
 
         self::assertNotNull($explicit);
         self::assertSame(
