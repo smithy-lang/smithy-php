@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Smithy\Tests\Codegen\Generator;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Smithy\Client\Dynamic\DynamicService;
 use Smithy\Codegen\CodegenSettings;
@@ -19,43 +20,143 @@ use Smithy\Codegen\PriorCodegenEvaluator;
 use Smithy\Core\Model\SmithyModel as RuntimeSmithyModel;
 use Smithy\Core\Serde\Schema;
 use Smithy\Core\Serde\SchemaConverter;
+use Smithy\Core\Serde\SchemaTraitRegistry;
 use Smithy\Core\Shape\ServiceInterface;
 use Smithy\Core\Shape\ShapeType;
+use Smithy\ProtocolTests\AwsJson1_0\AwsJson1_0Service;
+use Smithy\ProtocolTests\AwsJson1_1\AwsJson1_1Service;
+use Smithy\ProtocolTests\AwsQuery\AwsQueryService;
+use Smithy\ProtocolTests\Ec2Query\Ec2QueryService;
+use Smithy\ProtocolTests\RestJson\RestJsonService;
+use Smithy\ProtocolTests\RestXml\RestXmlService;
 use Smithy\ProtocolTests\RpcV2Cbor\RpcV2CborService;
 use Smithy\ProtocolTests\RpcV2Json\RpcV2JsonService;
 
 final class SchemasGeneratorTest extends TestCase
 {
-    public function testGeneratedSchemasMatchRuntimeSemantics(): void
+    /**
+     * Traits the dynamic client keeps for document defaults and signing.
+     * Generated schemas omit them: generated classes carry the defaults
+     * in code.
+     */
+    private const DYNAMIC_ONLY_TRAIT_IDS = [
+        'smithy.api#default' => true,
+        'smithy.api#clientOptional' => true,
+        'smithy.api#input' => true,
+        'aws.auth#unsignedPayload' => true
+    ];
+
+    private const DIRECT_TRAIT_IDS = [
+        'smithy.rules#contextParam',
+        'smithy.rules#operationContextParams',
+        'smithy.rules#staticContextParams'
+    ];
+
+    /**
+     * Compare every committed generated service with the same model loaded
+     * by the dynamic client: shape type, members, traits and trait values.
+     *
+     * @param array<string, int> $schemaTraitIndices Traits the codegen
+     *     output registers by dense key.
+     * @param array<string, string> $errorDiscriminatorTraits Error trait IDs
+     *     mapped to the member that names the error code.
+     */
+    #[DataProvider('generatedServiceProvider')]
+    public function testGeneratedSchemasMatchRuntimeSemantics(
+        ServiceInterface $generated,
+        string $modelFile,
+        array $schemaTraitIndices = [],
+        array $errorDiscriminatorTraits = []
+    ): void
     {
-        $root = \dirname(__DIR__, 3);
-        $cases = [
-            [
-                RpcV2CborService::instance(),
-                $root . '/tools/codegen-output/models/rpcv2-cbor.json',
-                'smithy.protocoltests.rpcv2Cbor#RpcV2Protocol'
+        $model = RuntimeSmithyModel::fromFile(
+            \dirname(__DIR__, 3) . '/tools/codegen-output/models/'
+                . $modelFile
+        );
+        $serviceId = $generated->getSchema()->id;
+        // Register the traits the codegen output configures with
+        // `schemaTraitIndices` and `errorDiscriminators`.
+        $registry = new SchemaTraitRegistry();
+        foreach ($schemaTraitIndices as $traitId => $index) {
+            $registry->register($traitId, $index);
+        }
+        $runtime = new DynamicService(
+            $model,
+            new SchemaConverter(
+                $model,
+                $registry,
+                $errorDiscriminatorTraits
+            ),
+            $serviceId
+        );
+
+        self::assertSame(
+            $this->normalizeServiceSchemas($runtime),
+            $this->normalizeServiceSchemas($generated),
+            "Generated schema semantics differ for {$serviceId}."
+        );
+    }
+
+    /**
+     * @return array<string, array{
+     *     ServiceInterface,
+     *     string,
+     *     array<string, int>,
+     *     array<string, string>
+     * }>
+     */
+    public static function generatedServiceProvider(): array
+    {
+        return [
+            'awsJson1.0' => [
+                AwsJson1_0Service::instance(),
+                'aws-json-1-0.json',
+                [],
+                []
             ],
-            [
+            'awsJson1.1' => [
+                AwsJson1_1Service::instance(),
+                'aws-json-1-1.json',
+                [],
+                []
+            ],
+            'awsQuery' => [
+                AwsQueryService::instance(),
+                'aws-query.json',
+                [],
+                ['aws.protocols#awsQueryError' => 'code']
+            ],
+            'ec2Query' => [
+                Ec2QueryService::instance(),
+                'ec2-query.json',
+                ['aws.protocols#ec2QueryName' => Schema::T_EC2_QUERY_NAME],
+                []
+            ],
+            'restJson1' => [
+                RestJsonService::instance(),
+                'rest-json.json',
+                [],
+                []
+            ],
+            'restXml' => [
+                RestXmlService::instance(),
+                'rest-xml.json',
+                [],
+                []
+            ],
+            'rpcv2Cbor' => [
+                RpcV2CborService::instance(),
+                'rpcv2-cbor.json',
+                [],
+                []
+            ],
+            'rpcv2Json' => [
                 RpcV2JsonService::instance(),
-                $root . '/tools/codegen-output/models/rpcv2-json.json',
-                'smithy.protocoltests.rpcv2Json#RpcV2JsonProtocol'
+                'rpcv2-json.json',
+                [],
+                []
             ]
         ];
-
-        foreach ($cases as [$generated, $modelPath, $serviceId]) {
-            $model = RuntimeSmithyModel::fromFile($modelPath);
-            $runtime = new DynamicService(
-                $model,
-                new SchemaConverter($model),
-                $serviceId
-            );
-
-            self::assertSame(
-                $this->normalizeServiceSchemas($runtime),
-                $this->normalizeServiceSchemas($generated),
-                "Generated schema semantics differ for {$serviceId}."
-            );
-        }
     }
 
     public function testGeneratesSchemasClassAtBaseNamespace(): void
@@ -510,6 +611,8 @@ final class SchemasGeneratorTest extends TestCase
             'name' => $schema->memberName,
             'index' => $schema->memberIndex,
             'traits' => $this->normalizeValue($schema->getTraits()),
+            'traitsById' => $this->normalizeTraitsById($schema),
+            'directTraitsById' => $this->normalizeDirectTraitsById($schema),
             'target' => $target,
             'members' => $members,
             'listMember' => $schema->getListMember() === null
@@ -531,6 +634,45 @@ final class SchemasGeneratorTest extends TestCase
                     $visiting
                 )
         ];
+    }
+
+    /**
+     * Return effective traits by shape ID, without the traits only the
+     * dynamic client reads.
+     *
+     * @return array<string, mixed>
+     */
+    private function normalizeTraitsById(Schema $schema): array
+    {
+        $traits = \array_diff_key(
+            $schema->getTraitsById(),
+            self::DYNAMIC_ONLY_TRAIT_IDS
+        );
+        \ksort($traits, SORT_STRING);
+
+        return $this->normalizeValue($traits);
+    }
+
+    /**
+     * Return directly applied traits for every ID the schema exposes and
+     * for the endpoint traits read by direct ID.
+     *
+     * @return array<string, mixed>
+     */
+    private function normalizeDirectTraitsById(Schema $schema): array
+    {
+        $ids = \array_keys($schema->getTraitsById());
+        $ids = \array_merge($ids, self::DIRECT_TRAIT_IDS);
+        $traits = [];
+        foreach (\array_unique($ids) as $id) {
+            $value = $schema->getDirectTraitById($id);
+            if ($value !== null && !isset(self::DYNAMIC_ONLY_TRAIT_IDS[$id])) {
+                $traits[$id] = $value;
+            }
+        }
+        \ksort($traits, SORT_STRING);
+
+        return $this->normalizeValue($traits);
     }
 
     private function assertPopulatedInlineIdsMatchTarget(
