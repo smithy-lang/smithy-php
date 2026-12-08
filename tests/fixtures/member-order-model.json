@@ -1,0 +1,99 @@
+{
+    "smithy": "2.0",
+    "shapes": {
+        "example#Service": {
+            "type": "service",
+            "version": "2020-01-01",
+            "operations": [
+                {
+                    "target": "example#GetThing"
+                }
+            ]
+        },
+        "example#GetThing": {
+            "type": "operation",
+            "input": {
+                "target": "example#GetThingInput"
+            },
+            "output": {
+                "target": "example#Thing"
+            },
+            "traits": {
+                "smithy.api#http": {
+                    "method": "GET",
+                    "uri": "/{key}",
+                    "code": 200
+                }
+            }
+        },
+        "example#GetThingInput": {
+            "type": "structure",
+            "members": {
+                "filter": {
+                    "target": "smithy.api#String",
+                    "traits": {
+                        "smithy.api#httpQuery": "filter"
+                    }
+                },
+                "limit": {
+                    "target": "smithy.api#Integer",
+                    "traits": {
+                        "smithy.api#default": 10,
+                        "smithy.api#httpQuery": "limit"
+                    }
+                },
+                "key": {
+                    "target": "smithy.api#String",
+                    "traits": {
+                        "smithy.api#httpLabel": {},
+                        "smithy.api#required": {}
+                    }
+                }
+            }
+        },
+        "example#Thing": {
+            "type": "structure",
+            "members": {
+                "note": {
+                    "target": "smithy.api#String"
+                },
+                "count": {
+                    "target": "smithy.api#Integer",
+                    "traits": {
+                        "smithy.api#default": 0
+                    }
+                },
+                "label": {
+                    "target": "smithy.api#String",
+                    "traits": {
+                        "smithy.api#clientOptional": {},
+                        "smithy.api#default": ""
+                    }
+                },
+                "id": {
+                    "target": "smithy.api#String",
+                    "traits": {
+                        "smithy.api#required": {}
+                    }
+                },
+                "choice": {
+                    "target": "example#Choice"
+                }
+            }
+        },
+        "example#Choice": {
+            "type": "union",
+            "members": {
+                "text": {
+                    "target": "smithy.api#String"
+                },
+                "number": {
+                    "target": "smithy.api#Integer",
+                    "traits": {
+                        "smithy.api#required": {}
+                    }
+                }
+            }
+        }
+    }
+}

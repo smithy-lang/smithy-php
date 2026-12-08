@@ -13,6 +13,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Smithy\Codegen\Model\SmithyModel;
 use Smithy\Codegen\ShapeCategory;
+use Smithy\Core\Model\SmithyModel as RuntimeSmithyModel;
+use Smithy\Core\Serde\SchemaConverter;
 
 final class SmithyModelTest extends TestCase
 {
@@ -1025,6 +1027,32 @@ final class SmithyModelTest extends TestCase
         // Client-optional semantics are unchanged.
         $this->assertFalse(
             $model->isMemberRequired('smithy.example#HeadThingInput', 'key')
+        );
+    }
+
+    public function testGetMembersOrderedMatchesConvertedSchemaOrder(): void
+    {
+        $path = __DIR__ . '/../../fixtures/member-order-model.json';
+        $model = SmithyModel::fromFile($path);
+        $converter = new SchemaConverter(RuntimeSmithyModel::fromFile($path));
+
+        foreach (['example#Thing', 'example#GetThingInput'] as $shapeId) {
+            $converted = [];
+            foreach ($converter->getSchema($shapeId)->getMembersByIndex()
+                as $member
+            ) {
+                $converted[] = $member->memberName;
+            }
+
+            $this->assertSame(
+                array_keys($model->getMembersOrdered($shapeId)),
+                $converted,
+                "Member order differs for {$shapeId}."
+            );
+        }
+        $this->assertSame(
+            ['id', 'count', 'note', 'label', 'choice'],
+            array_keys($model->getMembersOrdered('example#Thing'))
         );
     }
 
