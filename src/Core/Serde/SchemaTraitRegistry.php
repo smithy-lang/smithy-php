@@ -40,6 +40,8 @@ final class SchemaTraitRegistry
 
     /**
      * Return true when a materializer is registered for a trait shape ID.
+     *
+     * @internal
      */
     public function isRegistered(string $traitId): bool
     {
