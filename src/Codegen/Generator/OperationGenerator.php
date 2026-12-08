@@ -137,7 +137,13 @@ final class OperationGenerator
             );
 
         // Imports - schema + interface(s) + provider when needed
-        $writer->addImport('Smithy\\Core\\Serde\\Schema');
+        // The input, output and error classes are imported above, so a model
+        // class with the short name `Schema` keeps it, and the runtime schema
+        // class gets an alias.
+        $schemaClass = $writer->addImportReference(
+            'Smithy\\Core\\Serde\\Schema',
+            'SmithySchema'
+        );
         $writer->addImport('Smithy\\Core\\Serde\\SerializableStructInterface');
         $writer->addImport('Smithy\\Core\\Shape\\ShapeType');
         $operationInterface = $writer->addImportReference(
@@ -242,7 +248,9 @@ final class OperationGenerator
         $writer->writeLine();
 
         $writer->writeLine('private static ?self $INSTANCE = null;');
-        $writer->writeLine('private static ?Schema $SCHEMA = null;');
+        $writer->writeLine(
+            "private static ?{$schemaClass} \$SCHEMA = null;"
+        );
         $writer->writeLine();
 
         $writer->writeLine('public static function instance(): self');
@@ -313,42 +321,53 @@ final class OperationGenerator
             $this->filterDirectTraitsById(
                 $traits,
                 SchemaTraits::DIRECT_OPERATION_BY_ID
-            )
+            ),
+            $schemaClass
         );
         $writer->writeLine();
 
-        $writer->writeLine('public function getSchema(): Schema');
+        $writer->writeLine(
+            "public function getSchema(): {$schemaClass}"
+        );
         $writer->openBlock('{');
         $writer->writeLine('return self::schema();');
         $writer->closeBlock();
         $writer->writeLine();
 
-        $writer->writeLine('public static function inputSchema(): Schema');
+        $writer->writeLine(
+            "public static function inputSchema(): {$schemaClass}"
+        );
         $writer->openBlock('{');
         $writer->writeLine("return {$inputClass}::schema();");
         $writer->closeBlock();
         $writer->writeLine();
 
-        $writer->writeLine('public function getInputSchema(): Schema');
+        $writer->writeLine(
+            "public function getInputSchema(): {$schemaClass}"
+        );
         $writer->openBlock('{');
         $writer->writeLine('return self::inputSchema();');
         $writer->closeBlock();
         $writer->writeLine();
 
-        $writer->writeLine('public static function outputSchema(): Schema');
+        $writer->writeLine(
+            "public static function outputSchema(): {$schemaClass}"
+        );
         $writer->openBlock('{');
         $writer->writeLine("return {$outputClass}::schema();");
         $writer->closeBlock();
         $writer->writeLine();
 
-        $writer->writeLine('public function getOutputSchema(): Schema');
+        $writer->writeLine(
+            "public function getOutputSchema(): {$schemaClass}"
+        );
         $writer->openBlock('{');
         $writer->writeLine('return self::outputSchema();');
         $writer->closeBlock();
         $writer->writeLine();
 
         $writer->writeDocBlock([
-            '@return list<Schema> Modeled error schemas.'
+            "@return list<{$schemaClass}> Modeled error schemas."
         ]);
         $writer->writeLine('public function getErrorSchemas(): array');
         $writer->openBlock('{');
@@ -399,7 +418,8 @@ final class OperationGenerator
         $writer->writeLine();
 
         $writer->writeLine(
-            'public function resolveErrorSchema(string $discriminator): ?Schema'
+            'public function resolveErrorSchema(string $discriminator): '
+                . "?{$schemaClass}"
         );
         $writer->openBlock('{');
         if ($errorMap === []) {
@@ -425,7 +445,8 @@ final class OperationGenerator
             'getInputStreamMember',
             $inputStreamMember,
             $inputClass,
-            null
+            null,
+            $schemaClass
         );
         $writer->writeLine();
 
@@ -434,7 +455,8 @@ final class OperationGenerator
             'getOutputStreamMember',
             $outputStreamMember,
             null,
-            $outputClass
+            $outputClass,
+            $schemaClass
         );
 
         // The HTTP binding extension lives on the operation schema.
@@ -489,10 +511,13 @@ final class OperationGenerator
         string $methodName,
         ?array $memberInfo,
         ?string $inputShortClass,
-        ?string $outputShortClass
+        ?string $outputShortClass,
+        string $schemaClass
     ): void
     {
-        $returnType = $memberInfo === null ? '?Schema' : 'Schema';
+        $returnType = $memberInfo === null
+            ? "?{$schemaClass}"
+            : $schemaClass;
         $writer->writeLine("public function {$methodName}(): {$returnType}");
         $writer->openBlock('{');
         if ($memberInfo === null) {
@@ -542,13 +567,18 @@ final class OperationGenerator
         bool $idempotent,
         ?array $requestCompressionEncodings,
         array $configuredTraits,
-        array $directTraitsById
+        array $directTraitsById,
+        string $schemaClass
     ): void
     {
         $writer->writeDocBlock(['Get the shape schema.']);
-        $writer->writeLine('public static function schema(): Schema');
+        $writer->writeLine(
+            "public static function schema(): {$schemaClass}"
+        );
         $writer->openBlock('{');
-        $writer->writeLine('return self::$SCHEMA ??= new Schema(');
+        $writer->writeLine(
+            "return self::\$SCHEMA ??= new {$schemaClass}("
+        );
         $writer->pushIndent();
         $writer->writeLine("id: '{$shapeId}',");
         $writer->writeLine('type: ShapeType::Operation,');
@@ -557,28 +587,34 @@ final class OperationGenerator
         if ($httpTrait !== null) {
             $traitParts[] = $this->buildHttpTraitArrayLiteral(
                 $httpTrait,
-                $inputTarget
+                $inputTarget,
+                $schemaClass
             );
         }
         if ($paginatedTrait !== null) {
-            $traitParts[] =
-                $this->buildPaginatedTraitArrayLiteral($paginatedTrait);
+            $traitParts[] = $this->buildPaginatedTraitArrayLiteral(
+                $paginatedTrait,
+                $schemaClass
+            );
         }
         if ($waitableTrait !== null) {
-            $traitParts[] =
-                $this->buildWaitableTraitArrayLiteral($waitableTrait);
+            $traitParts[] = $this->buildWaitableTraitArrayLiteral(
+                $waitableTrait,
+                $schemaClass
+            );
         }
         if ($errorMap !== []) {
-            $traitParts[] = 'Schema::T_ERRORS => self::ERRORS,';
+            $traitParts[] = $schemaClass . '::T_ERRORS => self::ERRORS,';
         }
         if ($httpChecksumRequired) {
-            $traitParts[] = 'Schema::T_HTTP_CHECKSUM_REQUIRED => true,';
+            $traitParts[] = $schemaClass
+                . '::T_HTTP_CHECKSUM_REQUIRED => true,';
         }
         if ($readOnly) {
-            $traitParts[] = 'Schema::T_READ_ONLY => true,';
+            $traitParts[] = $schemaClass . '::T_READ_ONLY => true,';
         }
         if ($idempotent) {
-            $traitParts[] = 'Schema::T_IDEMPOTENT => true,';
+            $traitParts[] = $schemaClass . '::T_IDEMPOTENT => true,';
         }
         if ($requestCompressionEncodings !== null
             && $requestCompressionEncodings !== []
@@ -587,7 +623,7 @@ final class OperationGenerator
             foreach ($requestCompressionEncodings as $encoding) {
                 $encodings[] = $this->exportLiteral((string) $encoding);
             }
-            $traitParts[] = 'Schema::T_REQUEST_COMPRESSION => ['
+            $traitParts[] = $schemaClass . '::T_REQUEST_COMPRESSION => ['
                 . \implode(', ', $encodings)
                 . '],';
         }
@@ -657,10 +693,11 @@ final class OperationGenerator
      * @param array<string, string> $paginatedTrait
      */
     private function buildPaginatedTraitArrayLiteral(
-        array $paginatedTrait
+        array $paginatedTrait,
+        string $schemaClass
     ): string
     {
-        $lines = ['Schema::T_PAGINATED => ['];
+        $lines = [$schemaClass . '::T_PAGINATED => ['];
         $fields = ['inputToken', 'outputToken', 'items', 'pageSize'];
         foreach ($fields as $field) {
             if (!isset($paginatedTrait[$field])) {
@@ -681,11 +718,12 @@ final class OperationGenerator
      * @param array<string, mixed> $waitableTrait
      */
     private function buildWaitableTraitArrayLiteral(
-        array $waitableTrait
+        array $waitableTrait,
+        string $schemaClass
     ): string
     {
         $lines = $this->arrayLiteralLines($waitableTrait);
-        $lines[0] = 'Schema::T_WAITABLE => ' . \ltrim($lines[0]);
+        $lines[0] = $schemaClass . '::T_WAITABLE => ' . \ltrim($lines[0]);
         $last = \array_key_last($lines);
         $lines[$last] .= ',';
 
@@ -759,7 +797,11 @@ final class OperationGenerator
      * @param string $inputTarget Input shape ID used to resolve label member
      *                           indexes.
      */
-    private function buildHttpTraitArrayLiteral(array $httpTrait, string $inputTarget): string
+    private function buildHttpTraitArrayLiteral(
+        array $httpTrait,
+        string $inputTarget,
+        string $schemaClass
+    ): string
     {
         $method = $httpTrait['method'] ?? null;
         $uri = $httpTrait['uri'] ?? null;
@@ -771,7 +813,7 @@ final class OperationGenerator
             [$pathOnly, $queryLiteral] = \explode('?', $uri, 2);
         }
 
-        $lines = ['Schema::T_HTTP => ['];
+        $lines = [$schemaClass . '::T_HTTP => ['];
         if ($method !== null) {
             $lines[] = "    'method' => "
                 . $this->exportLiteral($method)

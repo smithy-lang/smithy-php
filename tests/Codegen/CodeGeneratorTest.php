@@ -534,6 +534,758 @@ final class CodeGeneratorTest extends TestCase
         );
     }
 
+    public function testRuntimeSchemaImportAvoidsStructureNamedSchema(): void
+    {
+        // Shapes of the Amazon Forecast model, trimmed. `Schema` is a
+        // structure. An input member has that type, and so does a member of
+        // a structure in the namespace of the generated `Schema` class.
+        $model = SmithyModel::fromJson(<<<'JSON'
+{
+    "smithy": "2.0",
+    "shapes": {
+        "com.amazonaws.forecast#AmazonForecast": {
+            "type": "service",
+            "version": "2018-06-26",
+            "operations": [
+                {"target": "com.amazonaws.forecast#CreateDataset"},
+                {"target": "com.amazonaws.forecast#CreateForecast"}
+            ]
+        },
+        "com.amazonaws.forecast#CreateDataset": {
+            "type": "operation",
+            "input": {"target": "com.amazonaws.forecast#CreateDatasetRequest"},
+            "output": {
+                "target": "com.amazonaws.forecast#CreateDatasetResponse"
+            }
+        },
+        "com.amazonaws.forecast#CreateDatasetRequest": {
+            "type": "structure",
+            "members": {
+                "DatasetName": {
+                    "target": "smithy.api#String",
+                    "traits": {"smithy.api#required": {}}
+                },
+                "Schema": {
+                    "target": "com.amazonaws.forecast#Schema",
+                    "traits": {"smithy.api#required": {}}
+                }
+            },
+            "traits": {"smithy.api#input": {}}
+        },
+        "com.amazonaws.forecast#CreateDatasetResponse": {
+            "type": "structure",
+            "members": {"DatasetArn": {"target": "smithy.api#String"}},
+            "traits": {"smithy.api#output": {}}
+        },
+        "com.amazonaws.forecast#CreateForecast": {
+            "type": "operation",
+            "input": {"target": "com.amazonaws.forecast#CreateForecastRequest"}
+        },
+        "com.amazonaws.forecast#CreateForecastRequest": {
+            "type": "structure",
+            "members": {
+                "ForecastName": {"target": "smithy.api#String"},
+                "TimeSeriesSelector": {
+                    "target": "com.amazonaws.forecast#TimeSeriesSelector"
+                }
+            },
+            "traits": {"smithy.api#input": {}}
+        },
+        "com.amazonaws.forecast#TimeSeriesSelector": {
+            "type": "structure",
+            "members": {
+                "TimeSeriesIdentifiers": {
+                    "target": "com.amazonaws.forecast#TimeSeriesIdentifiers"
+                }
+            }
+        },
+        "com.amazonaws.forecast#TimeSeriesIdentifiers": {
+            "type": "structure",
+            "members": {
+                "Schema": {"target": "com.amazonaws.forecast#Schema"},
+                "Format": {"target": "smithy.api#String"}
+            }
+        },
+        "com.amazonaws.forecast#Schema": {
+            "type": "structure",
+            "members": {
+                "Attributes": {
+                    "target": "com.amazonaws.forecast#SchemaAttributes"
+                }
+            }
+        },
+        "com.amazonaws.forecast#SchemaAttributes": {
+            "type": "list",
+            "member": {"target": "com.amazonaws.forecast#SchemaAttribute"}
+        },
+        "com.amazonaws.forecast#SchemaAttribute": {
+            "type": "structure",
+            "members": {
+                "AttributeName": {"target": "smithy.api#String"},
+                "AttributeType": {"target": "smithy.api#String"}
+            }
+        }
+    }
+}
+JSON);
+        $suffix = \bin2hex(\random_bytes(4));
+        $namespace = 'Smithy\\Tests\\Generated\\SchemaStructure' . $suffix;
+        $outputDir = \sys_get_temp_dir() . '/smithy-schema-struct-' . $suffix;
+        $files = $this->generateCategorized($model, $namespace, $outputDir);
+
+        $alias = 'use Smithy\\Core\\Serde\\Schema as SmithySchema;';
+        $schema = $this->findFile($files, 'Schema.php');
+        $input = $this->findFile($files, 'CreateDatasetRequest.php');
+        $sibling = $this->findFile($files, 'TimeSeriesIdentifiers.php');
+        $plain = $this->findFile($files, 'SchemaAttribute.php');
+        $this->assertNotNull($schema);
+        $this->assertNotNull($input);
+        $this->assertNotNull($sibling);
+        $this->assertNotNull($plain);
+        $this->assertStringContainsString(
+            'final class Schema implements SerializableStructInterface',
+            $schema->content
+        );
+        $this->assertStringContainsString($alias, $schema->content);
+        $this->assertStringContainsString($alias, $input->content);
+        $this->assertStringContainsString($alias, $sibling->content);
+        $this->assertStringContainsString(
+            "use {$namespace}\\Shape\\Schema;",
+            $input->content
+        );
+        $this->assertStringContainsString(
+            'public readonly ?Schema $schema = null',
+            $sibling->content
+        );
+        // A class that names no model class `Schema` keeps the plain import.
+        $this->assertStringContainsString(
+            'use Smithy\\Core\\Serde\\Schema;',
+            $plain->content
+        );
+        $this->assertStringNotContainsString('SmithySchema', $plain->content);
+
+        try {
+            $this->loadGeneratedClasses($files, $outputDir);
+            $runtime = \Smithy\Core\Serde\Schema::class;
+            $struct = \Smithy\Core\Serde\SerializableStructInterface::class;
+            $schemaClass = $namespace . '\\Shape\\Schema';
+            $inputClass = $namespace . '\\Input\\CreateDatasetRequest';
+            $siblingClass = $namespace . '\\Shape\\TimeSeriesIdentifiers';
+            $this->assertTrue(\class_exists($schemaClass));
+            $this->assertTrue(\class_exists($inputClass));
+            $this->assertTrue(\class_exists($siblingClass));
+
+            $value = new $schemaClass();
+            $request = new $inputClass(datasetName: 'demand', schema: $value);
+            $identifiers = new $siblingClass(schema: $value);
+            $this->assertInstanceOf($struct, $value);
+            $this->assertInstanceOf($struct, $request);
+            $this->assertInstanceOf($struct, $identifiers);
+
+            $this->assertInstanceOf($runtime, $value->getSchema());
+            $this->assertSame(
+                'com.amazonaws.forecast#Schema',
+                $value->getSchema()->id
+            );
+            $member = $request->getSchema()->getMember('Schema');
+            $this->assertInstanceOf($runtime, $member);
+            $this->assertSame($value, $request->getMemberValue($member));
+            $other = new $schemaClass();
+            $copy = $request->withMemberValue($member, $other);
+            $this->assertSame($other, $copy->getMemberValue($member));
+            $siblingMember = $identifiers->getSchema()->getMember('Schema');
+            $this->assertInstanceOf($runtime, $siblingMember);
+            $this->assertSame(
+                $value,
+                $identifiers->getMemberValue($siblingMember)
+            );
+        } finally {
+            $this->removeDir($outputDir);
+        }
+    }
+
+    public function testRuntimeSchemaImportAvoidsEnumNamedSchema(): void
+    {
+        // Shapes of the AWS AppFabric model, trimmed. `Schema` is an enum,
+        // and a member of a structure in its namespace has that type.
+        $model = SmithyModel::fromJson(<<<'JSON'
+{
+    "smithy": "2.0",
+    "shapes": {
+        "com.amazonaws.appfabric#FabricFrontEndService": {
+            "type": "service",
+            "version": "2023-05-19",
+            "operations": [
+                {
+                    "target": "com.amazonaws.appfabric#CreateIngestionDestination"
+                }
+            ]
+        },
+        "com.amazonaws.appfabric#CreateIngestionDestination": {
+            "type": "operation",
+            "input": {
+                "target": "com.amazonaws.appfabric#CreateIngestionDestinationRequest"
+            }
+        },
+        "com.amazonaws.appfabric#CreateIngestionDestinationRequest": {
+            "type": "structure",
+            "members": {
+                "processingConfiguration": {
+                    "target": "com.amazonaws.appfabric#ProcessingConfiguration",
+                    "traits": {"smithy.api#required": {}}
+                }
+            },
+            "traits": {"smithy.api#input": {}}
+        },
+        "com.amazonaws.appfabric#ProcessingConfiguration": {
+            "type": "union",
+            "members": {
+                "auditLog": {
+                    "target": "com.amazonaws.appfabric#AuditLogProcessingConfiguration"
+                }
+            }
+        },
+        "com.amazonaws.appfabric#AuditLogProcessingConfiguration": {
+            "type": "structure",
+            "members": {
+                "schema": {
+                    "target": "com.amazonaws.appfabric#Schema",
+                    "traits": {"smithy.api#required": {}}
+                },
+                "format": {
+                    "target": "com.amazonaws.appfabric#Format",
+                    "traits": {"smithy.api#required": {}}
+                }
+            }
+        },
+        "com.amazonaws.appfabric#Schema": {
+            "type": "enum",
+            "members": {
+                "OCSF": {
+                    "target": "smithy.api#Unit",
+                    "traits": {"smithy.api#enumValue": "ocsf"}
+                },
+                "RAW": {
+                    "target": "smithy.api#Unit",
+                    "traits": {"smithy.api#enumValue": "raw"}
+                }
+            }
+        },
+        "com.amazonaws.appfabric#Format": {
+            "type": "enum",
+            "members": {
+                "JSON": {
+                    "target": "smithy.api#Unit",
+                    "traits": {"smithy.api#enumValue": "json"}
+                },
+                "PARQUET": {
+                    "target": "smithy.api#Unit",
+                    "traits": {"smithy.api#enumValue": "parquet"}
+                }
+            }
+        }
+    }
+}
+JSON);
+        $suffix = \bin2hex(\random_bytes(4));
+        $namespace = 'Smithy\\Tests\\Generated\\SchemaEnum' . $suffix;
+        $outputDir = \sys_get_temp_dir() . '/smithy-schema-enum-' . $suffix;
+        $files = $this->generateCategorized($model, $namespace, $outputDir);
+
+        $alias = 'use Smithy\\Core\\Serde\\Schema as SmithySchema;';
+        $schema = $this->findFile($files, 'Schema.php');
+        $holder = $this->findFile(
+            $files,
+            'AuditLogProcessingConfiguration.php'
+        );
+        $this->assertNotNull($schema);
+        $this->assertNotNull($holder);
+        $this->assertStringContainsString(
+            'final class Schema implements EnumInterface',
+            $schema->content
+        );
+        $this->assertStringContainsString($alias, $schema->content);
+        $this->assertStringContainsString($alias, $holder->content);
+
+        try {
+            $this->loadGeneratedClasses($files, $outputDir);
+            $runtime = \Smithy\Core\Serde\Schema::class;
+            $enumClass = $namespace . '\\Shape\\Schema';
+            $holderClass = $namespace
+                . '\\Shape\\AuditLogProcessingConfiguration';
+            $this->assertTrue(\class_exists($enumClass));
+            $this->assertTrue(\class_exists($holderClass));
+
+            $ocsf = $enumClass::ocsf();
+            $this->assertInstanceOf(
+                \Smithy\Core\Shape\EnumInterface::class,
+                $ocsf
+            );
+            $this->assertSame('ocsf', $ocsf->getValue());
+            $this->assertInstanceOf($runtime, $ocsf->getSchema());
+            $this->assertSame($enumClass::schema(), $ocsf->getSchema());
+
+            $configuration = new $holderClass(schema: 'raw', format: 'json');
+            $this->assertInstanceOf(
+                \Smithy\Core\Serde\SerializableStructInterface::class,
+                $configuration
+            );
+            $member = $configuration->getSchema()->getMember('schema');
+            $this->assertInstanceOf($runtime, $member);
+            $stored = $configuration->getMemberValue($member);
+            $this->assertInstanceOf($enumClass, $stored);
+            $this->assertInstanceOf(
+                \Smithy\Core\Shape\EnumInterface::class,
+                $stored
+            );
+            $this->assertSame('raw', $stored->getValue());
+        } finally {
+            $this->removeDir($outputDir);
+        }
+    }
+
+    public function testRuntimeSchemaImportAvoidsOperationOutputNamedSchema(): void
+    {
+        // No AWS model has these forms today: an operation output named
+        // `Schema`, with each trait that an operation schema names through
+        // the runtime class, and a union member with that type.
+        $model = SmithyModel::fromJson(<<<'JSON'
+{
+    "smithy": "2.0",
+    "shapes": {
+        "smithy.example#Layouts": {
+            "type": "service",
+            "version": "2026-12-06",
+            "operations": [
+                {"target": "smithy.example#DescribeLayout"},
+                {"target": "smithy.example#PutLayout"}
+            ]
+        },
+        "smithy.example#DescribeLayout": {
+            "type": "operation",
+            "input": {"target": "smithy.example#DescribeLayoutInput"},
+            "output": {"target": "smithy.example#Schema"},
+            "errors": [{"target": "smithy.example#Failure"}],
+            "traits": {
+                "smithy.api#readonly": {},
+                "smithy.api#http": {
+                    "method": "GET",
+                    "uri": "/layout",
+                    "code": 200
+                },
+                "smithy.api#paginated": {
+                    "inputToken": "nextToken",
+                    "outputToken": "nextToken",
+                    "items": "names"
+                },
+                "smithy.waiters#waitable": {
+                    "LayoutExists": {
+                        "acceptors": [
+                            {"state": "success", "matcher": {"success": true}}
+                        ]
+                    }
+                }
+            }
+        },
+        "smithy.example#DescribeLayoutInput": {
+            "type": "structure",
+            "members": {
+                "nextToken": {
+                    "target": "smithy.api#String",
+                    "traits": {"smithy.api#httpQuery": "nextToken"}
+                },
+                "choice": {"target": "smithy.example#Choice"}
+            }
+        },
+        "smithy.example#PutLayout": {
+            "type": "operation",
+            "input": {"target": "smithy.example#PutLayoutInput"},
+            "output": {"target": "smithy.example#Schema"},
+            "traits": {
+                "smithy.api#idempotent": {},
+                "smithy.api#httpChecksumRequired": {},
+                "smithy.api#requestCompression": {"encodings": ["gzip"]},
+                "smithy.api#http": {
+                    "method": "PUT",
+                    "uri": "/layout",
+                    "code": 200
+                }
+            }
+        },
+        "smithy.example#PutLayoutInput": {
+            "type": "structure",
+            "members": {
+                "body": {
+                    "target": "smithy.example#Stream",
+                    "traits": {"smithy.api#httpPayload": {}}
+                }
+            }
+        },
+        "smithy.example#Stream": {
+            "type": "blob",
+            "traits": {"smithy.api#streaming": {}}
+        },
+        "smithy.example#Choice": {
+            "type": "union",
+            "members": {
+                "schema": {"target": "smithy.example#Schema"},
+                "name": {"target": "smithy.api#String"}
+            }
+        },
+        "smithy.example#Schema": {
+            "type": "structure",
+            "members": {
+                "name": {"target": "smithy.api#String"},
+                "nextToken": {"target": "smithy.api#String"},
+                "names": {"target": "smithy.example#Names"}
+            }
+        },
+        "smithy.example#Names": {
+            "type": "list",
+            "member": {"target": "smithy.api#String"}
+        },
+        "smithy.example#Failure": {
+            "type": "structure",
+            "members": {"message": {"target": "smithy.api#String"}},
+            "traits": {"smithy.api#error": "client"}
+        }
+    }
+}
+JSON);
+        $suffix = \bin2hex(\random_bytes(4));
+        $namespace = 'Smithy\\Tests\\Generated\\SchemaOutput' . $suffix;
+        $outputDir = \sys_get_temp_dir() . '/smithy-schema-output-' . $suffix;
+        $files = $this->generateCategorized($model, $namespace, $outputDir);
+
+        $alias = 'use Smithy\\Core\\Serde\\Schema as SmithySchema;';
+        $describe = $this->findFile($files, 'DescribeLayoutOperation.php');
+        $put = $this->findFile($files, 'PutLayoutOperation.php');
+        $choice = $this->findFile($files, 'Choice.php');
+        $this->assertNotNull($describe);
+        $this->assertNotNull($put);
+        $this->assertNotNull($choice);
+        foreach ([$describe, $put, $choice] as $file) {
+            $this->assertStringContainsString($alias, $file->content);
+            $this->assertStringContainsString(
+                "use {$namespace}\\Output\\Schema;",
+                $file->content
+            );
+        }
+        $this->assertStringContainsString(
+            'public const OUTPUT_CLASS = Schema::class;',
+            $describe->content
+        );
+        $this->assertStringContainsString(
+            'public static function schemaValue(Schema $value): self',
+            $choice->content
+        );
+
+        try {
+            $this->loadGeneratedClasses($files, $outputDir);
+            $runtime = \Smithy\Core\Serde\Schema::class;
+            $outputClass = $namespace . '\\Output\\Schema';
+            $describeClass = $namespace
+                . '\\Operation\\DescribeLayoutOperation';
+            $putClass = $namespace . '\\Operation\\PutLayoutOperation';
+            $choiceClass = $namespace . '\\Shape\\Choice';
+            $this->assertTrue(\class_exists($outputClass));
+            $this->assertTrue(\class_exists($describeClass));
+            $this->assertTrue(\class_exists($putClass));
+            $this->assertTrue(\class_exists($choiceClass));
+
+            $operation = $describeClass::instance();
+            $this->assertInstanceOf(OperationInterface::class, $operation);
+            foreach ([
+                \Smithy\Core\Serde\Schema::T_HTTP,
+                \Smithy\Core\Serde\Schema::T_PAGINATED,
+                \Smithy\Core\Serde\Schema::T_WAITABLE,
+                \Smithy\Core\Serde\Schema::T_ERRORS,
+                \Smithy\Core\Serde\Schema::T_READ_ONLY
+            ] as $trait) {
+                $this->assertTrue($operation->getSchema()->hasTrait($trait));
+            }
+            $this->assertSame(
+                $outputClass::schema(),
+                $operation->getOutputSchema()
+            );
+            $this->assertSame(
+                'smithy.example#DescribeLayoutInput',
+                $operation->getInputSchema()->id
+            );
+            $this->assertCount(1, $operation->getErrorSchemas());
+            $this->assertInstanceOf(
+                $runtime,
+                $operation->resolveErrorSchema('Failure')
+            );
+            $this->assertNull($operation->getInputStreamMember());
+            $this->assertNull($operation->getOutputStreamMember());
+            $this->assertInstanceOf(
+                $outputClass,
+                $operation->createOutput([])
+            );
+
+            $operation = $putClass::instance();
+            $this->assertInstanceOf(OperationInterface::class, $operation);
+            foreach ([
+                \Smithy\Core\Serde\Schema::T_HTTP,
+                \Smithy\Core\Serde\Schema::T_HTTP_CHECKSUM_REQUIRED,
+                \Smithy\Core\Serde\Schema::T_IDEMPOTENT,
+                \Smithy\Core\Serde\Schema::T_REQUEST_COMPRESSION
+            ] as $trait) {
+                $this->assertTrue($operation->getSchema()->hasTrait($trait));
+            }
+            $this->assertNull($operation->resolveErrorSchema('Failure'));
+            $this->assertInstanceOf(
+                $runtime,
+                $operation->getInputStreamMember()
+            );
+
+            $variant = $choiceClass::schemaValue(new $outputClass());
+            $this->assertInstanceOf(
+                \Smithy\Core\Shape\UnionInterface::class,
+                $variant
+            );
+            $this->assertInstanceOf($runtime, $variant->getSchema());
+            $this->assertInstanceOf($outputClass, $variant->value());
+        } finally {
+            $this->removeDir($outputDir);
+        }
+    }
+
+    public function testRuntimeSchemaImportIsPlainAfterOperationOutputNamedSchema(): void
+    {
+        // One generator writes the operation classes in the order of the
+        // operation shapes in the model. The class of `DescribeLayout`, whose
+        // output is named `Schema`, needs the alias. The class of
+        // `ListLayouts` comes after it and names no model class `Schema`.
+        $model = SmithyModel::fromJson(<<<'JSON'
+{
+    "smithy": "2.0",
+    "shapes": {
+        "smithy.example#Layouts": {
+            "type": "service",
+            "version": "2026-12-06",
+            "operations": [
+                {"target": "smithy.example#DescribeLayout"},
+                {"target": "smithy.example#ListLayouts"}
+            ]
+        },
+        "smithy.example#DescribeLayout": {
+            "type": "operation",
+            "input": {"target": "smithy.example#DescribeLayoutInput"},
+            "output": {"target": "smithy.example#Schema"}
+        },
+        "smithy.example#ListLayouts": {
+            "type": "operation",
+            "input": {"target": "smithy.example#ListLayoutsInput"},
+            "output": {"target": "smithy.example#ListLayoutsOutput"}
+        },
+        "smithy.example#DescribeLayoutInput": {
+            "type": "structure",
+            "members": {"name": {"target": "smithy.api#String"}}
+        },
+        "smithy.example#Schema": {
+            "type": "structure",
+            "members": {"name": {"target": "smithy.api#String"}}
+        },
+        "smithy.example#ListLayoutsInput": {
+            "type": "structure",
+            "members": {"nextToken": {"target": "smithy.api#String"}}
+        },
+        "smithy.example#ListLayoutsOutput": {
+            "type": "structure",
+            "members": {"names": {"target": "smithy.example#Names"}}
+        },
+        "smithy.example#Names": {
+            "type": "list",
+            "member": {"target": "smithy.api#String"}
+        }
+    }
+}
+JSON);
+        $suffix = \bin2hex(\random_bytes(4));
+        $namespace = 'Smithy\\Tests\\Generated\\SchemaPlain' . $suffix;
+        $outputDir = \sys_get_temp_dir() . '/smithy-schema-plain-' . $suffix;
+        $files = $this->generateCategorized($model, $namespace, $outputDir);
+
+        $fileNames = \array_map(
+            static fn(GeneratedFile $file): string => \basename($file->path),
+            $files
+        );
+        $describePos = \array_search(
+            'DescribeLayoutOperation.php',
+            $fileNames,
+            true
+        );
+        $listPos = \array_search('ListLayoutsOperation.php', $fileNames, true);
+        $this->assertIsInt($describePos);
+        $this->assertIsInt($listPos);
+        $this->assertLessThan($listPos, $describePos);
+
+        $describe = $files[$describePos];
+        $list = $files[$listPos];
+        $this->assertStringContainsString(
+            'use Smithy\\Core\\Serde\\Schema as SmithySchema;',
+            $describe->content
+        );
+        $this->assertStringContainsString(
+            'use Smithy\\Core\\Serde\\Schema;',
+            $list->content
+        );
+        $this->assertStringContainsString(
+            'public function getSchema(): Schema',
+            $list->content
+        );
+        $this->assertStringNotContainsString('SmithySchema', $list->content);
+
+        try {
+            $this->loadGeneratedClasses($files, $outputDir);
+            $listClass = $namespace . '\\Operation\\ListLayoutsOperation';
+            $this->assertTrue(\class_exists($listClass));
+            $operation = $listClass::instance();
+            $this->assertInstanceOf(OperationInterface::class, $operation);
+            $this->assertInstanceOf(
+                \Smithy\Core\Serde\Schema::class,
+                $operation->getSchema()
+            );
+            $this->assertSame(
+                'smithy.example#ListLayoutsOutput',
+                $operation->getOutputSchema()->id
+            );
+        } finally {
+            $this->removeDir($outputDir);
+        }
+    }
+
+    public function testRuntimeSchemaImportAvoidsUnionNamedSchema(): void
+    {
+        // No AWS model has this form today: a union named `Schema`.
+        $model = SmithyModel::fromJson(<<<'JSON'
+{
+    "smithy": "2.0",
+    "shapes": {
+        "smithy.example#Layouts": {
+            "type": "service",
+            "version": "2026-12-06",
+            "operations": [{"target": "smithy.example#PutLayout"}]
+        },
+        "smithy.example#PutLayout": {
+            "type": "operation",
+            "input": {"target": "smithy.example#PutLayoutInput"}
+        },
+        "smithy.example#PutLayoutInput": {
+            "type": "structure",
+            "members": {"schema": {"target": "smithy.example#Schema"}}
+        },
+        "smithy.example#Schema": {
+            "type": "union",
+            "members": {
+                "name": {"target": "smithy.api#String"},
+                "size": {"target": "smithy.api#Integer"}
+            }
+        }
+    }
+}
+JSON);
+        $suffix = \bin2hex(\random_bytes(4));
+        $namespace = 'Smithy\\Tests\\Generated\\SchemaUnion' . $suffix;
+        $outputDir = \sys_get_temp_dir() . '/smithy-schema-union-' . $suffix;
+        $files = $this->generateCategorized($model, $namespace, $outputDir);
+
+        $schema = $this->findFile($files, 'Schema.php');
+        $this->assertNotNull($schema);
+        $this->assertStringContainsString(
+            'abstract readonly class Schema implements UnionInterface',
+            $schema->content
+        );
+        $this->assertStringContainsString(
+            'use Smithy\\Core\\Serde\\Schema as SmithySchema;',
+            $schema->content
+        );
+
+        try {
+            $this->loadGeneratedClasses($files, $outputDir);
+            $unionClass = $namespace . '\\Shape\\Schema';
+            $this->assertTrue(\class_exists($unionClass));
+            $named = $unionClass::name('grid');
+            $this->assertInstanceOf($unionClass, $named);
+            $this->assertInstanceOf(
+                \Smithy\Core\Shape\UnionInterface::class,
+                $named
+            );
+            $this->assertInstanceOf(
+                \Smithy\Core\Serde\Schema::class,
+                $named->getSchema()
+            );
+            $this->assertSame('grid', $named->value());
+        } finally {
+            $this->removeDir($outputDir);
+        }
+    }
+
+    public function testRuntimeSchemaImportAvoidsUnionVariantNamedSchema(): void
+    {
+        // No AWS model has this form today. The variant class of the member
+        // `ema` of the union `Sch` is `SchEma`, and PHP class names compare
+        // without case.
+        $model = SmithyModel::fromJson(<<<'JSON'
+{
+    "smithy": "2.0",
+    "shapes": {
+        "smithy.example#Layouts": {
+            "type": "service",
+            "version": "2026-12-06",
+            "operations": [{"target": "smithy.example#PutLayout"}]
+        },
+        "smithy.example#PutLayout": {
+            "type": "operation",
+            "input": {"target": "smithy.example#PutLayoutInput"}
+        },
+        "smithy.example#PutLayoutInput": {
+            "type": "structure",
+            "members": {"sch": {"target": "smithy.example#Sch"}}
+        },
+        "smithy.example#Sch": {
+            "type": "union",
+            "members": {"ema": {"target": "smithy.api#String"}}
+        }
+    }
+}
+JSON);
+        $suffix = \bin2hex(\random_bytes(4));
+        $namespace = 'Smithy\\Tests\\Generated\\SchemaVariant' . $suffix;
+        $outputDir = \sys_get_temp_dir() . '/smithy-schema-variant-' . $suffix;
+        $files = $this->generateCategorized($model, $namespace, $outputDir);
+
+        $union = $this->findFile($files, 'Sch.php');
+        $this->assertNotNull($union);
+        $this->assertNotNull($this->findFile($files, 'SchEma.php'));
+        $this->assertStringContainsString(
+            'use Smithy\\Core\\Serde\\Schema as SmithySchema;',
+            $union->content
+        );
+
+        try {
+            $this->loadGeneratedClasses($files, $outputDir);
+            $unionClass = $namespace . '\\Shape\\Sch';
+            $variantClass = $namespace . '\\Shape\\SchEma';
+            $this->assertTrue(\class_exists($unionClass));
+            $this->assertTrue(\class_exists($variantClass));
+            $variant = $unionClass::ema('grid');
+            $this->assertInstanceOf($variantClass, $variant);
+            $this->assertInstanceOf(
+                \Smithy\Core\Shape\UnionInterface::class,
+                $variant
+            );
+            $this->assertInstanceOf(
+                \Smithy\Core\Serde\Schema::class,
+                $variant->getSchema()
+            );
+        } finally {
+            $this->removeDir($outputDir);
+        }
+    }
+
     public function testArrayTraitsApplyToUnit(): void
     {
         $model = SmithyModel::fromFile(
@@ -1521,6 +2273,69 @@ XML)
             }
         }
         return null;
+    }
+
+    /**
+     * Generate shape and operation classes in the categorized organization.
+     *
+     * @return GeneratedFile[]
+     */
+    private function generateCategorized(
+        SmithyModel $model,
+        string $namespace,
+        string $outputDir
+    ): array
+    {
+        $settings = new CodegenSettings(
+            namespace: $namespace,
+            outputDir: $outputDir,
+            organization: 'categorized',
+            generateClient: false,
+            generateClientConfig: false
+        );
+
+        return (new CodeGenerator($settings, $model))->generate();
+    }
+
+    /**
+     * Check each generated file, write it to disk, and load each class.
+     *
+     * A file that fails here would end the PHP process when it loads. In a
+     * file with the alias `SmithySchema`, the name `Schema` is a model class,
+     * so no schema type, schema trait key or schema constructor may use it.
+     *
+     * @param GeneratedFile[] $files
+     */
+    private function loadGeneratedClasses(array $files, string $outputDir): void
+    {
+        $paths = [];
+        foreach ($files as $file) {
+            $this->assertValidPhp($file->content);
+            if (\str_contains($file->content, ' as SmithySchema;')) {
+                $this->assertDoesNotMatchRegularExpression(
+                    '/\): \??Schema$|\(Schema \$member|static \??Schema \$'
+                        . '|new Schema\(|\bSchema::T_|list<Schema>/m',
+                    $file->content
+                );
+            }
+            $file->writeToDisk($outputDir);
+            \preg_match('/^namespace ([^;]+);$/m', $file->content, $match);
+            $class = ($match[1] ?? '') . '\\' . \basename($file->path, '.php');
+            $paths[$class] = $file->path;
+        }
+        $loader = static function (string $class) use ($paths): void {
+            if (isset($paths[$class])) {
+                require_once $paths[$class];
+            }
+        };
+        \spl_autoload_register($loader);
+        try {
+            foreach ($paths as $path) {
+                require_once $path;
+            }
+        } finally {
+            \spl_autoload_unregister($loader);
+        }
     }
 
     private function assertValidPhp(string $source): void
