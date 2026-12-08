@@ -444,6 +444,44 @@ final class SchemaConverterTest extends TestCase
         );
     }
 
+    public function testOrdersStructureMembersRequiredThenDefaultedThenRest(): void
+    {
+        $converter = new SchemaConverter(SmithyModel::fromFile(
+            __DIR__ . '/../../fixtures/member-order-model.json'
+        ));
+
+        $thing = $converter->getSchema('example#Thing');
+        self::assertSame(
+            ['id', 'count', 'note', 'label', 'choice'],
+            self::memberNamesByIndex($thing)
+        );
+        // Operation input members are client optional, so a default does
+        // not move a member forward.
+        $input = $converter->getSchema('example#GetThingInput');
+        self::assertSame(
+            ['key', 'filter', 'limit'],
+            self::memberNamesByIndex($input)
+        );
+        // Unions keep declaration order.
+        self::assertSame(
+            ['text', 'number'],
+            self::memberNamesByIndex($converter->getSchema('example#Choice'))
+        );
+        // Nested member schemas use the same order as their target.
+        self::assertSame(
+            ['text', 'number'],
+            self::memberNamesByIndex(
+                $thing->getMember('choice') ?? self::fail('No choice member.')
+            )
+        );
+        // HTTP labels point at the ordered member index.
+        self::assertSame(
+            [['/', null, false], [null, 0, false]],
+            $converter->getSchema('example#GetThing')
+                ->getTrait(Schema::T_HTTP)['pathSegments']
+        );
+    }
+
     public function testCompilesRuntimeHttpUriMetadata(): void
     {
         $converter = new SchemaConverter(
@@ -794,5 +832,18 @@ final class SchemaConverterTest extends TestCase
                 ]
             ]
         ]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function memberNamesByIndex(Schema $schema): array
+    {
+        $names = [];
+        foreach ($schema->getMembersByIndex() as $member) {
+            $names[] = (string) $member->memberName;
+        }
+
+        return $names;
     }
 }
