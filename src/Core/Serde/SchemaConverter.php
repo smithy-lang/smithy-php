@@ -85,9 +85,19 @@ final class SchemaConverter
             $shapeType,
             $this->model->getTraits($shapeId)
         );
+        $directTraitsById = [];
         if ($shapeType === ShapeType::Operation) {
+            $this->preparePaginatedTrait($shapeId, $traitViews);
             $this->prepareHttpTrait($shapeId, $traitViews);
             $this->prepareRequestCompressionTrait($traitViews);
+            $directTraitsById = \array_intersect_key(
+                $traitViews['byId'],
+                SchemaTraits::DIRECT_OPERATION_BY_ID
+            );
+            $traitViews['byId'] = \array_diff_key(
+                $traitViews['byId'],
+                SchemaTraits::DIRECT_OPERATION_BY_ID
+            );
             $errors = $this->createErrorMap($shapeId, $shape);
             if ($errors !== []) {
                 $traitViews['dense'][Schema::T_ERRORS] = $errors;
@@ -152,6 +162,7 @@ final class SchemaConverter
             mapValue: $mapValue,
             traits: $traitViews['dense'],
             traitsById: $traitViews['byId'],
+            directTraitsById: $directTraitsById,
             enumValues: $enumValues
         );
 
@@ -491,6 +502,49 @@ final class SchemaConverter
         }
 
         return $this->serviceIdsByOperation[$operationId] ?? [];
+    }
+
+    /**
+     * Merge the containing service's `@paginated` defaults into an
+     * operation's `@paginated` trait. Operation values take precedence.
+     *
+     * @param array{
+     *     dense: array<int, mixed>,
+     *     byId: array<string, mixed>
+     * } $traitViews Materialized trait views.
+     *
+     * @return void
+     */
+    private function preparePaginatedTrait(
+        string $operationId,
+        array &$traitViews
+    ): void
+    {
+        $paginated = $traitViews['dense'][Schema::T_PAGINATED] ?? null;
+        if (!\is_array($paginated)) {
+            return;
+        }
+
+        $defaults = [];
+        foreach ($this->resolveServiceIdsForOperation($operationId)
+            as $serviceId
+        ) {
+            $servicePaginated = $this->model->getTraits($serviceId)[
+                'smithy.api#paginated'
+            ] ?? null;
+            if (\is_array($servicePaginated)) {
+                $defaults = $servicePaginated;
+            }
+            // Codegen reads the first containing service only.
+            break;
+        }
+        if ($defaults === []) {
+            return;
+        }
+
+        $paginated = \array_merge($defaults, $paginated);
+        $traitViews['dense'][Schema::T_PAGINATED] = $paginated;
+        $traitViews['byId']['smithy.api#paginated'] = $paginated;
     }
 
     /**

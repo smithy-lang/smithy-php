@@ -185,6 +185,81 @@ final class SchemaConverterTest extends TestCase
         self::assertSame(ShapeType::Service->value, $service->type);
     }
 
+    public function testOperationMergesServicePaginationDefaults(): void
+    {
+        $converter = new SchemaConverter(
+            SmithyModel::fromArray([
+                'smithy' => '2.0',
+                'shapes' => [
+                    'example#Service' => [
+                        'type' => 'service',
+                        'operations' => [['target' => 'example#List']],
+                        'traits' => [
+                            'smithy.api#paginated' => [
+                                'inputToken' => 'Marker',
+                                'outputToken' => 'NextMarker',
+                                'pageSize' => 'MaxItems'
+                            ]
+                        ]
+                    ],
+                    'example#List' => [
+                        'type' => 'operation',
+                        'traits' => [
+                            'smithy.api#paginated' => ['items' => 'Things']
+                        ]
+                    ]
+                ]
+            ])
+        );
+
+        $expected = [
+            'inputToken' => 'Marker',
+            'outputToken' => 'NextMarker',
+            'pageSize' => 'MaxItems',
+            'items' => 'Things'
+        ];
+        $operation = $converter->getSchema('example#List');
+        self::assertSame(
+            $expected,
+            $operation->getTrait(Schema::T_PAGINATED)
+        );
+        self::assertSame(
+            $expected,
+            $operation->getTraitById('smithy.api#paginated')
+        );
+    }
+
+    public function testOperationKeepsEndpointContextTraitsDirect(): void
+    {
+        $converter = new SchemaConverter(
+            SmithyModel::fromArray([
+                'smithy' => '2.0',
+                'shapes' => [
+                    'example#Op' => [
+                        'type' => 'operation',
+                        'traits' => [
+                            'smithy.rules#staticContextParams' => [
+                                'Flag' => ['value' => true]
+                            ]
+                        ]
+                    ]
+                ]
+            ])
+        );
+
+        $operation = $converter->getSchema('example#Op');
+        self::assertArrayNotHasKey(
+            'smithy.rules#staticContextParams',
+            $operation->getTraitsById()
+        );
+        self::assertSame(
+            ['Flag' => ['value' => true]],
+            $operation->getDirectTraitById(
+                'smithy.rules#staticContextParams'
+            )
+        );
+    }
+
     public function testOperationErrorsIncludeAllContainingServiceErrors(): void
     {
         $converter = new SchemaConverter(
