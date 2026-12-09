@@ -49,6 +49,7 @@ use Smithy\Http\Message\{
     StringResponseStream
 };
 use Smithy\Tests\Http\Client\Curl\Utils\{
+    ConcurrentServerFixture,
     FailingCleanupAsyncRequestStreamFixture,
     FailingResourceStreamWrapperFixture,
     FailingStreamFixture,
@@ -942,6 +943,36 @@ final class CurlClientTest extends TestCase
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame('HTTP/2', $capture['protocol']);
         $this->assertSame('payload', $capture['body']);
+    }
+
+    public function testAutomaticVersionPolicyOverlapsConcurrentHttp1Requests(): void
+    {
+        $server = ConcurrentServerFixture::start();
+        $client = new CurlClient();
+        $request = static fn() => new Request(
+            'GET',
+            $server->endpoint() . '/slow'
+        );
+
+        try {
+            $responses = Async::all(
+                static fn() => $client->sendRequest(
+                    $request(),
+                    new HttpRequestOptions(timeout: 5.0)
+                ),
+                static fn() => $client->sendRequest(
+                    $request(),
+                    new HttpRequestOptions(timeout: 5.0)
+                )
+            );
+            $connections = $server->connectionCount();
+        } finally {
+            $server->stop();
+        }
+
+        $this->assertSame(200, $responses[0]->getStatusCode());
+        $this->assertSame(200, $responses[1]->getStatusCode());
+        $this->assertSame(2, $connections);
     }
 
     public function testAutomaticHttpVersionStreamsUnknownBodyOverTls(): void
