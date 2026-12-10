@@ -74,7 +74,8 @@ final class CodegenSettings
      *     service exception. It must extend
      *     \Smithy\Core\Exception\ApiException, and its public constructor must
      *     accept a string message, an ErrorFault, and an optional nullable
-     *     Throwable for exception chaining, in that order.
+     *     Throwable for exception chaining, in that order. The structure
+     *     generator loads it to read its property names.
      * @param string|null $serviceExceptionClass Service exception class to
      *     generate. Its short name is emitted in the configured error
      *     namespace.

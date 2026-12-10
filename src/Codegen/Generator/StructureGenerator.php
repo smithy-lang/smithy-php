@@ -16,6 +16,7 @@ use Smithy\Codegen\PhpSymbolProviderInterface;
 use Smithy\Codegen\PriorCodegenEvaluator;
 use Smithy\Codegen\ShapeCategory;
 use Smithy\Codegen\Writer\PhpCodeWriter;
+use Smithy\Core\Exception\ApiException;
 
 /**
  * Generates PHP classes from Smithy structure shapes.
@@ -29,15 +30,15 @@ use Smithy\Codegen\Writer\PhpCodeWriter;
 final class StructureGenerator
 {
     /**
-     * Exception owns these properties, so modeled error members need private
-     * backing properties instead of constructor promotion.
+     * Names of the non-private properties that a generated error inherits,
+     * for example `message` and `retryAfter`. A modeled error member with
+     * one of these names is stored in a property of another name, because
+     * PHP refuses a class that declares `retryAfter` again as a readonly
+     * property. Null until the generator reads the names.
+     *
+     * @var array<string, true>|null
      */
-    private const INHERITED_EXCEPTION_PROPERTIES = [
-        'message' => 'modeledMessage',
-        'code' => 'modeledCode',
-        'file' => 'modeledFile',
-        'line' => 'modeledLine'
-    ];
+    private ?array $inheritedExceptionProperties = null;
 
     private readonly SensitiveShapeDetector $sensitiveShapeDetector;
 
@@ -1364,6 +1365,43 @@ final class StructureGenerator
             ?? 'Smithy\\Core\\Exception\\ApiException';
     }
 
+    /**
+     * Collect the names of the non-private properties of the parent of the
+     * generated service exception: the configured `baseServiceException`,
+     * or the runtime exception class when none is configured. They include
+     * the properties that the parent inherits. The generator stops when no
+     * autoloader finds a configured parent, because it cannot read the
+     * property names of that class. Members that an integration writes
+     * into the generated service exception are not read.
+     *
+     * @return array<string, true>
+     */
+    private function inheritedExceptionProperties(): array
+    {
+        if ($this->inheritedExceptionProperties !== null) {
+            return $this->inheritedExceptionProperties;
+        }
+
+        $type = \ltrim(
+            $this->settings->baseServiceException ?? ApiException::class,
+            '\\'
+        );
+        if (!\class_exists($type)) {
+            throw new \InvalidArgumentException(
+                "baseServiceException does not exist: {$type}"
+            );
+        }
+        $names = [];
+        $parent = new \ReflectionClass($type);
+        foreach ($parent->getProperties() as $property) {
+            if (!$property->isPrivate()) {
+                $names[$property->getName()] = true;
+            }
+        }
+
+        return $this->inheritedExceptionProperties = $names;
+    }
+
     private function errorParentReference(
         PhpCodeWriter $writer,
         string $className
@@ -1791,7 +1829,7 @@ final class StructureGenerator
 
         $propertyName = $this->symbolProvider->toPropertyName($memberName);
 
-        return isset(self::INHERITED_EXCEPTION_PROPERTIES[$propertyName]);
+        return isset($this->inheritedExceptionProperties()[$propertyName]);
     }
 
     private function toMemberStoragePropertyName(
@@ -1804,7 +1842,7 @@ final class StructureGenerator
             return $propertyName;
         }
 
-        $candidate = self::INHERITED_EXCEPTION_PROPERTIES[$propertyName];
+        $candidate = 'modeled' . \ucfirst($propertyName);
         $memberProperties = [];
         foreach ($this->model->getMembers($shapeId) as $name => $_) {
             $memberProperties[] = $this->symbolProvider->toPropertyName(

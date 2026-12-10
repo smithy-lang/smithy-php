@@ -1248,18 +1248,19 @@ use Smithy\Core\Exception\ApiException;
 class JsonSerializable extends ApiException {}
 PHP, $parentNamespace)
         );
-        $errorFile = (new StructureGenerator(
-            $model,
-            $symbols,
-            $settings
-        ))->generate('example#SensitiveFailure');
-        $files = [$parentFile, $errorFile];
+        $files = [$parentFile];
 
         try {
-            foreach ($files as $file) {
-                $file->writeToDisk();
-            }
+            // The generator reads the parent class, so it loads first.
+            $parentFile->writeToDisk();
             require $parentFile->path;
+            $errorFile = (new StructureGenerator(
+                $model,
+                $symbols,
+                $settings
+            ))->generate('example#SensitiveFailure');
+            $files[] = $errorFile;
+            $errorFile->writeToDisk();
             require $errorFile->path;
 
             $errorClass = $symbols->toClassName(
@@ -1274,8 +1275,567 @@ PHP, $parentNamespace)
             foreach ($files as $file) {
                 @\unlink($file->path);
             }
+            @\rmdir(\dirname(\end($files)->path));
+            @\rmdir($outputDir);
+        }
+    }
+
+    public function testErrorMemberNamedRetryAfterGetsPrivateStorage(): void
+    {
+        // The ConflictException shape of the AWS Systems Manager Incident
+        // Manager model. ApiException has a property named retryAfter too.
+        $model = SmithyModel::fromJson(<<<'JSON'
+{
+    "smithy": "2.0",
+    "shapes": {
+        "com.amazonaws.ssmincidents#ConflictException": {
+            "type": "structure",
+            "members": {
+                "message": {
+                    "target": "com.amazonaws.ssmincidents#ExceptionMessage",
+                    "traits": {
+                        "smithy.api#required": {}
+                    }
+                },
+                "resourceIdentifier": {
+                    "target": "smithy.api#String",
+                    "traits": {
+                        "smithy.api#documentation": "The identifier of the requested resource"
+                    }
+                },
+                "resourceType": {
+                    "target": "com.amazonaws.ssmincidents#ResourceType",
+                    "traits": {
+                        "smithy.api#documentation": "The resource type"
+                    }
+                },
+                "retryAfter": {
+                    "target": "smithy.api#Timestamp",
+                    "traits": {
+                        "smithy.api#documentation": "If present in the output, the operation can be retried after this time"
+                    }
+                }
+            },
+            "traits": {
+                "smithy.api#documentation": "<p>Updating or deleting a resource causes an inconsistent state.</p>",
+                "smithy.api#error": "client",
+                "smithy.api#httpError": 409
+            }
+        },
+        "com.amazonaws.ssmincidents#ExceptionMessage": {
+            "type": "string"
+        },
+        "com.amazonaws.ssmincidents#ResourceType": {
+            "type": "string",
+            "traits": {
+                "smithy.api#enum": [
+                    {"value": "RESPONSE_PLAN", "name": "RESPONSE_PLAN"},
+                    {"value": "INCIDENT_RECORD", "name": "INCIDENT_RECORD"},
+                    {"value": "TIMELINE_EVENT", "name": "TIMELINE_EVENT"},
+                    {"value": "REPLICATION_SET", "name": "REPLICATION_SET"},
+                    {"value": "RESOURCE_POLICY", "name": "RESOURCE_POLICY"}
+                ]
+            }
+        }
+    }
+}
+JSON);
+        $outputDir = \sys_get_temp_dir()
+            . '/smithy-error-retry-after-'
+            . \bin2hex(\random_bytes(4));
+        $namespace = 'Smithy\\Tests\\Generated\\ErrorRetryAfter'
+            . \bin2hex(\random_bytes(4));
+        $settings = new CodegenSettings(
+            namespace: $namespace,
+            outputDir: $outputDir
+        );
+        $symbols = new PhpSymbolProvider($model, $settings);
+        $errorFile = (new StructureGenerator(
+            $model,
+            $symbols,
+            $settings
+        ))->generate('com.amazonaws.ssmincidents#ConflictException');
+        $content = $errorFile->content;
+
+        // The member keeps its constructor parameter and gets private
+        // storage, as `message` does.
+        $this->assertStringContainsString(
+            "    private readonly ?string \$modeledMessage;\n"
+            . "    private readonly ?float \$modeledRetryAfter;\n",
+            $content
+        );
+        $this->assertStringContainsString(
+            "        ?float \$retryAfter = null\n    ) {\n",
+            $content
+        );
+        $this->assertStringContainsString(
+            '$this->modeledRetryAfter = $retryAfter;',
+            $content
+        );
+        $this->assertStringNotContainsString(
+            'readonly ?float $retryAfter',
+            $content
+        );
+        $this->assertStringContainsString(
+            'public readonly ?string $resourceIdentifier = null,',
+            $content
+        );
+
+        try {
+            $errorFile->writeToDisk();
+            require $errorFile->path;
+
+            $errorClass = $symbols->toClassName(
+                'com.amazonaws.ssmincidents#ConflictException'
+            );
+            $error = new $errorClass(
+                message: 'conflict',
+                resourceIdentifier: 'plan-1',
+                retryAfter: 1765000000.0
+            );
+
+            $this->assertInstanceOf(
+                \Smithy\Core\Exception\ApiException::class,
+                $error
+            );
+            $this->assertSame('conflict', $error->getMessage());
+            $this->assertSame(
+                'plan-1',
+                \get_object_vars($error)['resourceIdentifier']
+            );
+            // The inherited property is the retry hint of the runtime.
+            // The modeled timestamp does not set it.
+            $this->assertNull($error->getRetryAfter());
+            $stored = new \ReflectionProperty(
+                $error,
+                'modeledRetryAfter'
+            );
+            $this->assertTrue($stored->isPrivate());
+            $this->assertSame(1765000000.0, $stored->getValue($error));
+        } finally {
+            @\unlink($errorFile->path);
             @\rmdir(\dirname($errorFile->path));
             @\rmdir($outputDir);
+        }
+    }
+
+    public function testEveryRuntimeExceptionPropertyNameGetsPrivateStorage(): void
+    {
+        // A property that ApiException gets later must not break an
+        // error that has a member of the same name.
+        $names = [];
+        $runtime = new \ReflectionClass(
+            \Smithy\Core\Exception\ApiException::class
+        );
+        foreach ($runtime->getProperties() as $property) {
+            if (!$property->isPrivate()) {
+                $names[] = $property->getName();
+            }
+        }
+        foreach (['message', 'code', 'fault', 'retryAfter'] as $name) {
+            $this->assertContains($name, $names);
+        }
+
+        $members = ['detail' => ['target' => 'smithy.api#String']];
+        foreach ($names as $name) {
+            $members[$name] = ['target' => 'smithy.api#String'];
+        }
+        $model = SmithyModel::fromArray([
+            'smithy' => '2.0',
+            'shapes' => [
+                'example#EveryNameFailure' => [
+                    'type' => 'structure',
+                    'traits' => ['smithy.api#error' => 'server'],
+                    'members' => $members
+                ]
+            ]
+        ]);
+        $outputDir = \sys_get_temp_dir()
+            . '/smithy-error-every-name-'
+            . \bin2hex(\random_bytes(4));
+        $namespace = 'Smithy\\Tests\\Generated\\ErrorEveryName'
+            . \bin2hex(\random_bytes(4));
+        $settings = new CodegenSettings(
+            namespace: $namespace,
+            outputDir: $outputDir
+        );
+        $symbols = new PhpSymbolProvider($model, $settings);
+        $errorFile = (new StructureGenerator(
+            $model,
+            $symbols,
+            $settings
+        ))->generate('example#EveryNameFailure');
+        $content = $errorFile->content;
+
+        foreach ($names as $name) {
+            $this->assertStringContainsString(
+                'private readonly ?string $modeled' . \ucfirst($name) . ';',
+                $content
+            );
+            $this->assertStringNotContainsString(
+                'readonly ?string $' . $name . ' =',
+                $content
+            );
+        }
+        $this->assertStringContainsString(
+            'public readonly ?string $detail = null',
+            $content
+        );
+
+        try {
+            $errorFile->writeToDisk();
+            // PHP refuses the file here if a property is declared again.
+            require $errorFile->path;
+
+            $errorClass = $symbols->toClassName('example#EveryNameFailure');
+            $values = ['detail' => 'more'];
+            foreach ($names as $name) {
+                $values[$name] = 'modeled ' . $name;
+            }
+            $error = new $errorClass(...$values);
+
+            $this->assertInstanceOf(
+                \Smithy\Core\Exception\ApiException::class,
+                $error
+            );
+            $this->assertSame('modeled message', $error->getMessage());
+            $this->assertSame(0, $error->getCode());
+            $this->assertSame(
+                \Smithy\Core\Exception\ErrorFault::Server,
+                $error->fault
+            );
+            $this->assertNull($error->getRetryAfter());
+            $this->assertSame('more', \get_object_vars($error)['detail']);
+            foreach ($names as $name) {
+                $stored = new \ReflectionProperty(
+                    $error,
+                    'modeled' . \ucfirst($name)
+                );
+                $this->assertTrue($stored->isPrivate());
+                $this->assertSame(
+                    'modeled ' . $name,
+                    $stored->getValue($error)
+                );
+            }
+        } finally {
+            @\unlink($errorFile->path);
+            @\rmdir(\dirname($errorFile->path));
+            @\rmdir($outputDir);
+        }
+    }
+
+    public function testOnlyErrorMembersWithTheExactNameGetPrivateStorage(): void
+    {
+        $model = SmithyModel::fromJson(<<<'JSON'
+{
+    "smithy": "2.0",
+    "shapes": {
+        "example#RetryPlan": {
+            "type": "structure",
+            "members": {
+                "retryAfter": {"target": "smithy.api#Timestamp"},
+                "fault": {"target": "smithy.api#String"},
+                "message": {"target": "smithy.api#String"}
+            }
+        },
+        "example#NearNameFailure": {
+            "type": "structure",
+            "traits": {"smithy.api#error": "client"},
+            "members": {
+                "Retryafter": {"target": "smithy.api#Timestamp"},
+                "retryAfterSeconds": {"target": "smithy.api#Integer"},
+                "messageId": {"target": "smithy.api#String"},
+                "profile": {"target": "smithy.api#String"},
+                "deadline": {"target": "smithy.api#Timestamp"}
+            }
+        }
+    }
+}
+JSON);
+        $outputDir = \sys_get_temp_dir()
+            . '/smithy-error-near-name-'
+            . \bin2hex(\random_bytes(4));
+        $namespace = 'Smithy\\Tests\\Generated\\ErrorNearName'
+            . \bin2hex(\random_bytes(4));
+        $settings = new CodegenSettings(
+            namespace: $namespace,
+            outputDir: $outputDir
+        );
+        $symbols = new PhpSymbolProvider($model, $settings);
+        $generator = new StructureGenerator($model, $symbols, $settings);
+
+        // A structure with no error trait inherits no property.
+        $plan = $generator->generate('example#RetryPlan')->content;
+        $this->assertStringContainsString(
+            'public readonly ?float $retryAfter = null,',
+            $plan
+        );
+        $this->assertStringContainsString(
+            'public readonly ?string $fault = null,',
+            $plan
+        );
+        $this->assertStringContainsString(
+            'public readonly ?string $message = null',
+            $plan
+        );
+        $this->assertStringNotContainsString('$modeled', $plan);
+
+        // PHP property names keep their case, and a name that starts or
+        // ends with an inherited name is another name.
+        $errorFile = $generator->generate('example#NearNameFailure');
+        $content = $errorFile->content;
+        $this->assertStringContainsString(
+            'public readonly ?float $retryafter = null,',
+            $content
+        );
+        $this->assertStringContainsString(
+            'public readonly ?int $retryAfterSeconds = null,',
+            $content
+        );
+        $this->assertStringContainsString(
+            'public readonly ?string $messageId = null,',
+            $content
+        );
+        $this->assertStringContainsString(
+            'public readonly ?string $profile = null,',
+            $content
+        );
+        $this->assertStringContainsString(
+            'public readonly ?float $deadline = null',
+            $content
+        );
+        $this->assertStringNotContainsString('$modeled', $content);
+
+        try {
+            $errorFile->writeToDisk();
+            require $errorFile->path;
+
+            $errorClass = $symbols->toClassName('example#NearNameFailure');
+            $error = new $errorClass(retryafter: 12.5, profile: 'main');
+
+            $this->assertInstanceOf(
+                \Smithy\Core\Exception\ApiException::class,
+                $error
+            );
+            $fields = \get_object_vars($error);
+            $this->assertSame(12.5, $fields['retryafter']);
+            $this->assertSame('main', $fields['profile']);
+            $this->assertNull($error->getRetryAfter());
+        } finally {
+            @\unlink($errorFile->path);
+            @\rmdir(\dirname($errorFile->path));
+            @\rmdir($outputDir);
+        }
+    }
+
+    public function testConfiguredBaseExceptionPropertyNamesGetPrivateStorage(): void
+    {
+        $model = SmithyModel::fromJson(<<<'JSON'
+{
+    "smithy": "2.0",
+    "shapes": {
+        "example#TracedFailure": {
+            "type": "structure",
+            "traits": {"smithy.api#error": "client"},
+            "members": {
+                "requestId": {"target": "smithy.api#String"},
+                "attempts": {"target": "smithy.api#Integer"},
+                "traceToken": {"target": "smithy.api#String"},
+                "region": {"target": "smithy.api#String"},
+                "retryAfter": {"target": "smithy.api#Timestamp"},
+                "detail": {"target": "smithy.api#String"}
+            }
+        }
+    }
+}
+JSON);
+        $outputDir = \sys_get_temp_dir()
+            . '/smithy-error-configured-parent-'
+            . \bin2hex(\random_bytes(4));
+        $namespace = 'Smithy\\Tests\\Generated\\ConfiguredParent'
+            . \bin2hex(\random_bytes(4));
+        $parentNamespace = $namespace . '\\Parent';
+        $parentClass = $parentNamespace . '\\TracedException';
+        $settings = new CodegenSettings(
+            namespace: $namespace,
+            outputDir: $outputDir,
+            baseServiceException: $parentClass
+        );
+        $symbols = new PhpSymbolProvider($model, $settings);
+        $parentFile = new GeneratedFile(
+            path: $outputDir . '/TracedException.php',
+            content: \sprintf(<<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace %s;
+
+use Smithy\Core\Exception\ApiException;
+
+class TracedException extends ApiException
+{
+    public ?string $requestId = null;
+    protected int $attempts = 0;
+    private string $traceToken = 'parent';
+    public static ?string $region = null;
+}
+PHP, $parentNamespace)
+        );
+        $files = [$parentFile];
+        // The generator loads the parent class through the autoloader.
+        $autoload = static function (string $class) use (
+            $parentClass,
+            $parentFile
+        ): void {
+            if ($class === $parentClass) {
+                require $parentFile->path;
+            }
+        };
+
+        try {
+            $parentFile->writeToDisk();
+            \spl_autoload_register($autoload);
+            $this->assertFalse(\class_exists($parentClass, false));
+            try {
+                $errorFile = (new StructureGenerator(
+                    $model,
+                    $symbols,
+                    $settings
+                ))->generate('example#TracedFailure');
+            } catch (\InvalidArgumentException $exception) {
+                $this->fail(
+                    'The generator did not load the parent class: '
+                    . $exception->getMessage()
+                );
+            }
+            $files[] = $errorFile;
+            $content = $errorFile->content;
+
+            foreach ([
+                '?string $modeledRequestId;',
+                '?int $modeledAttempts;',
+                '?string $modeledRegion;',
+                '?float $modeledRetryAfter;'
+            ] as $storage) {
+                $this->assertStringContainsString(
+                    'private readonly ' . $storage,
+                    $content
+                );
+            }
+            $this->assertDoesNotMatchRegularExpression(
+                '/readonly \S+ \$(requestId|attempts|region|retryAfter) /',
+                $content
+            );
+            // A private property of the parent is not inherited.
+            $this->assertStringContainsString(
+                'public readonly ?string $traceToken = null,',
+                $content
+            );
+            $this->assertStringContainsString(
+                'public readonly ?string $detail = null',
+                $content
+            );
+            $this->assertStringNotContainsString(
+                '$modeledTraceToken',
+                $content
+            );
+
+            $errorFile->writeToDisk();
+            // PHP refuses the file here if a property is declared again.
+            require $errorFile->path;
+
+            $errorClass = $symbols->toClassName('example#TracedFailure');
+            $error = new $errorClass(
+                requestId: 'modeled request',
+                attempts: 3,
+                traceToken: 'modeled token',
+                retryAfter: 1765000000.0,
+                detail: 'more'
+            );
+
+            $this->assertTrue(\class_exists($parentClass));
+            $this->assertInstanceOf($parentClass, $error);
+            $this->assertInstanceOf(
+                \Smithy\Core\Exception\ApiException::class,
+                $error
+            );
+            $fields = \get_object_vars($error);
+            $this->assertNull($fields['requestId']);
+            $this->assertNull($error->getRetryAfter());
+            foreach ([
+                'modeledRequestId' => 'modeled request',
+                'modeledAttempts' => 3,
+                'modeledRetryAfter' => 1765000000.0
+            ] as $property => $value) {
+                $stored = new \ReflectionProperty($error, $property);
+                $this->assertTrue($stored->isPrivate());
+                $this->assertSame($value, $stored->getValue($error));
+            }
+            $this->assertSame('modeled token', $fields['traceToken']);
+            $this->assertSame('more', $fields['detail']);
+        } finally {
+            \spl_autoload_unregister($autoload);
+            foreach ($files as $file) {
+                @\unlink($file->path);
+            }
+            @\rmdir(\dirname(\end($files)->path));
+            @\rmdir($outputDir);
+        }
+    }
+
+    public function testUnknownBaseServiceExceptionStopsErrorGeneration(): void
+    {
+        $model = SmithyModel::fromJson(<<<'JSON'
+{
+    "smithy": "2.0",
+    "shapes": {
+        "example#Plan": {
+            "type": "structure",
+            "members": {
+                "detail": {"target": "smithy.api#String"}
+            }
+        },
+        "example#MissingParentFailure": {
+            "type": "structure",
+            "traits": {"smithy.api#error": "client"},
+            "members": {
+                "detail": {"target": "smithy.api#String"}
+            }
+        }
+    }
+}
+JSON);
+        foreach ([
+            'Vendor\\Missing\\BaseException',
+            '\\Vendor\\Missing\\BaseException'
+        ] as $parentClass) {
+            $settings = new CodegenSettings(
+                namespace: 'Smithy\\Tests\\Generated\\MissingParent',
+                outputDir: '/tmp/out',
+                baseServiceException: $parentClass
+            );
+            $generator = new StructureGenerator(
+                $model,
+                new PhpSymbolProvider($model, $settings),
+                $settings
+            );
+
+            // A structure with no error trait reads no parent class.
+            $this->assertStringContainsString(
+                'public readonly ?string $detail = null',
+                $generator->generate('example#Plan')->content
+            );
+            try {
+                $generator->generate('example#MissingParentFailure');
+                $this->fail("The error generates with {$parentClass}.");
+            } catch (\InvalidArgumentException $exception) {
+                $this->assertSame(
+                    'baseServiceException does not exist: '
+                        . 'Vendor\\Missing\\BaseException',
+                    $exception->getMessage()
+                );
+            }
         }
     }
 

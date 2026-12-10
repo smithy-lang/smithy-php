@@ -14,6 +14,7 @@ use Smithy\Codec\Xml\XmlCodec;
 use Smithy\Codegen\CodeGenerator;
 use Smithy\Codegen\CodegenSettings;
 use Smithy\Codegen\Generator\GeneratedFile;
+use Smithy\Codegen\Integration\AbstractCodegenIntegration;
 use Smithy\Codegen\Model\SmithyModel;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Http\Message\Response;
@@ -2256,6 +2257,259 @@ XML)
             self::assertSame('modeled-request-id', $fields['requestId']);
             self::assertSame('modeled-code', $fields['awsErrorCode']);
             self::assertSame(123, $fields['httpStatusCode']);
+        } finally {
+            $this->removeDir($outputDir);
+        }
+    }
+
+    public function testRuntimeRetryStateDoesNotCollideWithGeneratedErrorMembers(): void
+    {
+        $model = SmithyModel::fromJson(<<<'JSON'
+{
+    "smithy": "2.0",
+    "shapes": {
+        "example#Service": {
+            "type": "service",
+            "version": "2026-11-12",
+            "operations": [{"target": "example#UpdateThing"}]
+        },
+        "example#UpdateThing": {
+            "type": "operation",
+            "errors": [{"target": "example#Conflict"}]
+        },
+        "example#Conflict": {
+            "type": "structure",
+            "traits": {"smithy.api#error": "client"},
+            "members": {
+                "RetryAfter": {"target": "smithy.api#Timestamp"},
+                "Fault": {"target": "smithy.api#String"},
+                "ThrottleOverride": {"target": "smithy.api#Boolean"},
+                "RetrySafetyOverride": {"target": "smithy.api#String"},
+                "Detail": {"target": "smithy.api#String"}
+            }
+        }
+    }
+}
+JSON);
+        $suffix = \bin2hex(\random_bytes(4));
+        $namespace = 'Smithy\\Tests\\Generated\\RetryState' . $suffix;
+        $outputDir = \sys_get_temp_dir() . '/smithy-retry-state-' . $suffix;
+        $settings = new CodegenSettings(
+            namespace: $namespace,
+            outputDir: $outputDir,
+            organization: 'flat',
+            serviceExceptionClass: 'RetryServiceException',
+            baseServiceException: AwsProtocolException::class,
+            generateClient: false,
+            generateClientConfig: false
+        );
+        $files = (new CodeGenerator($settings, $model))->generate();
+        $errorFile = $this->findFile($files, 'ConflictException.php');
+        self::assertNotNull($errorFile);
+        foreach ([
+            'RetryAfter',
+            'Fault',
+            'ThrottleOverride',
+            'RetrySafetyOverride'
+        ] as $name) {
+            self::assertStringContainsString(
+                ' $modeled' . $name . ';',
+                $errorFile->content
+            );
+        }
+        self::assertDoesNotMatchRegularExpression(
+            '/readonly \S+ \$(retryAfter|fault|throttleOverride'
+            . '|retrySafetyOverride) /',
+            $errorFile->content
+        );
+
+        try {
+            foreach ([
+                'Schemas.php',
+                'RetryServiceException.php',
+                'ConflictException.php'
+            ] as $name) {
+                $file = $this->findFile($files, $name);
+                self::assertNotNull($file);
+                $file->writeToDisk($outputDir);
+                require $file->path;
+            }
+            $errorClass = $namespace . '\\ConflictException';
+            self::assertTrue(\class_exists($errorClass));
+            $operation = $this->createStub(OperationInterface::class);
+            $operation->method('getServiceExceptionClass')
+                ->willReturn($namespace . '\\RetryServiceException');
+            $operation->method('resolveErrorSchema')
+                ->willReturn($errorClass::schema());
+            $deserializer = new RestXmlErrorDeserializer(new XmlCodec());
+            $error = $deserializer->deserialize(
+                $operation,
+                new Response(409, ['x-amz-retry-after' => '1500'], <<<'XML'
+<ErrorResponse>
+    <Error>
+        <Code>Conflict</Code>
+        <RetryAfter>1796083200</RetryAfter>
+        <Fault>modeled-fault</Fault>
+        <ThrottleOverride>true</ThrottleOverride>
+        <RetrySafetyOverride>modeled-safety</RetrySafetyOverride>
+        <Detail>more</Detail>
+    </Error>
+</ErrorResponse>
+XML)
+            );
+
+            self::assertInstanceOf($errorClass, $error);
+            self::assertInstanceOf(AwsProtocolException::class, $error);
+            self::assertInstanceOf(
+                \Smithy\Core\Serde\SerializableStructInterface::class,
+                $error
+            );
+            // The runtime keeps its own retry state.
+            self::assertSame(1.5, $error->getRetryAfter());
+            self::assertSame(
+                \Smithy\Core\Exception\ErrorFault::Client,
+                $error->fault
+            );
+            self::assertFalse($error->isThrottle());
+            // Each modeled member keeps its value.
+            $modeled = [];
+            foreach ([
+                'RetryAfter',
+                'Fault',
+                'ThrottleOverride',
+                'RetrySafetyOverride'
+            ] as $name) {
+                $member = $error->getSchema()->getMember($name);
+                self::assertNotNull($member);
+                $modeled[$name] = $error->getMemberValue($member);
+            }
+            self::assertSame(
+                [
+                    'RetryAfter' => 1796083200.0,
+                    'Fault' => 'modeled-fault',
+                    'ThrottleOverride' => true,
+                    'RetrySafetyOverride' => 'modeled-safety'
+                ],
+                $modeled
+            );
+            self::assertSame('more', \get_object_vars($error)['detail']);
+        } finally {
+            $this->removeDir($outputDir);
+        }
+    }
+
+    public function testIntegrationBaseExceptionPropertyNamesGetPrivateStorage(): void
+    {
+        $model = SmithyModel::fromJson(<<<'JSON'
+{
+    "smithy": "2.0",
+    "shapes": {
+        "example#Service": {
+            "type": "service",
+            "version": "2026-11-12",
+            "operations": [{"target": "example#GetThing"}]
+        },
+        "example#GetThing": {
+            "type": "operation",
+            "errors": [{"target": "example#Failure"}]
+        },
+        "example#Failure": {
+            "type": "structure",
+            "traits": {"smithy.api#error": "client"},
+            "members": {
+                "RequestId": {"target": "smithy.api#String"},
+                "Detail": {"target": "smithy.api#String"}
+            }
+        }
+    }
+}
+JSON);
+        $suffix = \bin2hex(\random_bytes(4));
+        $namespace = 'Smithy\\Tests\\Generated\\IntegrationBase' . $suffix;
+        $outputDir = \sys_get_temp_dir()
+            . '/smithy-integration-base-'
+            . $suffix;
+        $parentClass = $namespace . '\\Parent\\TracedException';
+        $parentFile = new GeneratedFile(
+            path: $outputDir . '/Parent/TracedException.php',
+            content: \sprintf(<<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace %s\Parent;
+
+use Smithy\Core\Exception\ApiException;
+
+class TracedException extends ApiException
+{
+    public ?string $requestId = null;
+}
+PHP, $namespace)
+        );
+        // The consumer sets the parent class in an integration, as the SDK
+        // does. The settings given to the generator have no parent class.
+        $integration = new class extends AbstractCodegenIntegration {
+            public string $parent = '';
+
+            public function customizeSettings(
+                CodegenSettings $settings,
+                SmithyModel $model
+            ): CodegenSettings
+            {
+                return $settings->copyWith([
+                    'baseServiceException' => $this->parent
+                ]);
+            }
+        };
+        $integration->parent = $parentClass;
+        $settings = new CodegenSettings(
+            namespace: $namespace,
+            outputDir: $outputDir,
+            organization: 'flat',
+            serviceExceptionClass: 'TracedServiceException',
+            generateClient: false,
+            generateClientConfig: false
+        );
+
+        try {
+            // The generator reads the parent class, so it loads first.
+            $parentFile->writeToDisk();
+            require $parentFile->path;
+            $files = (new CodeGenerator($settings, $model, [$integration]))
+                ->generate();
+            $errorFile = $this->findFile($files, 'FailureException.php');
+            self::assertNotNull($errorFile);
+            self::assertStringContainsString(
+                'private readonly ?string $modeledRequestId;',
+                $errorFile->content
+            );
+            self::assertDoesNotMatchRegularExpression(
+                '/readonly \S+ \$requestId /',
+                $errorFile->content
+            );
+
+            foreach ([
+                'Schemas.php',
+                'TracedServiceException.php',
+                'FailureException.php'
+            ] as $name) {
+                $file = $this->findFile($files, $name);
+                self::assertNotNull($file);
+                $file->writeToDisk($outputDir);
+                require $file->path;
+            }
+            $errorClass = $namespace . '\\FailureException';
+            $error = new $errorClass(
+                requestId: 'modeled request',
+                detail: 'more'
+            );
+
+            $serviceClass = $namespace . '\\TracedServiceException';
+            self::assertTrue(\class_exists($parentClass));
+            self::assertTrue(\class_exists($serviceClass));
+            self::assertInstanceOf($parentClass, $error);
+            self::assertInstanceOf($serviceClass, $error);
         } finally {
             $this->removeDir($outputDir);
         }
