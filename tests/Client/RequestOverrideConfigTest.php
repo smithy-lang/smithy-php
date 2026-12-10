@@ -23,6 +23,7 @@ use Smithy\Http\Client\{
 };
 use Smithy\Http\Client\Cancellation\Cancellation;
 use Smithy\Tests\Client\Plugin\Utils\RecordingPluginFixture;
+use Smithy\Tests\Client\Transport\Utils\TestRequestOverride;
 
 #[CoversClass(RequestOverrideConfig::class)]
 #[CoversClass(HttpRequestOverride::class)]
@@ -83,11 +84,13 @@ final class RequestOverrideConfigTest extends TestCase
         ]);
         $httpOverrides = $this->httpOverrides($overrides);
 
-        self::assertSame($options, $httpOverrides->options);
-        self::assertSame(
-            $options,
-            $httpOverrides->resolveHttpOptions(new HttpRequestOptions())
+        $resolved = $httpOverrides->resolveHttpOptions(
+            new HttpRequestOptions(proxy: 'http://proxy.example')
         );
+
+        self::assertNotNull($resolved);
+        self::assertSame(2.0, $resolved->timeout);
+        self::assertNull($resolved->proxy);
     }
 
     public function testResolvesPartialHttpOptions(): void
@@ -137,7 +140,7 @@ final class RequestOverrideConfigTest extends TestCase
         );
     }
 
-    public function testExplicitNullClearsOnlyNullableOverrides(): void
+    public function testExplicitNullClearsOnlyProxy(): void
     {
         $trailers = RequestTrailers::fromArray(['x-checksum' => 'value']);
         $cancellation = new Cancellation();
@@ -169,8 +172,8 @@ final class RequestOverrideConfigTest extends TestCase
         self::assertSame(9.0, $resolved->timeout);
         self::assertNull($resolved->proxy);
         self::assertTrue($resolved->decodeContent);
-        self::assertNull($resolved->trailers);
-        self::assertNull($resolved->cancellation);
+        self::assertSame($trailers, $resolved->trailers);
+        self::assertSame($cancellation, $resolved->cancellation);
         self::assertSame(32768, $resolved->responseBufferSize);
         self::assertNull($overrides->maxAttempts);
         self::assertNull($overrides->authSchemePreference);
@@ -355,6 +358,124 @@ final class RequestOverrideConfigTest extends TestCase
         RequestOverrideConfig::fromArray([
             RequestOverrideConfig::AUTH => ['preferred' => 'sigv4']
         ]);
+    }
+
+    public function testConstructorDefaultsMatchEmptyArray(): void
+    {
+        $overrides = new RequestOverrideConfig();
+
+        self::assertEquals(
+            RequestOverrideConfig::fromArray([]),
+            $overrides
+        );
+    }
+
+    public function testConstructorAcceptsTypedHttpOverride(): void
+    {
+        $http = new HttpRequestOverride(
+            headers: ['x-one' => 'one'],
+            timeout: 3.0
+        );
+
+        $overrides = new RequestOverrideConfig(http: $http);
+
+        self::assertSame($http, $overrides->transportOverrides);
+        self::assertEquals(
+            RequestOverrideConfig::fromArray([
+                RequestOverrideConfig::HTTP => [
+                    'headers' => ['x-one' => 'one'],
+                    'timeout' => 3.0
+                ]
+            ]),
+            $overrides
+        );
+    }
+
+    public function testTypedHttpOverrideKeepsClientDefaults(): void
+    {
+        $overrides = new RequestOverrideConfig(
+            http: new HttpRequestOverride(timeout: 10.0)
+        );
+        $defaults = new HttpRequestOptions(
+            proxy: 'http://proxy.example',
+            readTimeout: 8.0
+        );
+
+        $resolved = $this->httpOverrides($overrides)
+            ->resolveHttpOptions($defaults);
+
+        self::assertNotNull($resolved);
+        self::assertSame(10.0, $resolved->timeout);
+        self::assertSame('http://proxy.example', $resolved->proxy);
+        self::assertSame(8.0, $resolved->readTimeout);
+    }
+
+    public function testConstructorAcceptsTransportOverride(): void
+    {
+        $transport = new TestRequestOverride('value');
+
+        $overrides = new RequestOverrideConfig(transport: $transport);
+
+        self::assertSame($transport, $overrides->transportOverrides);
+    }
+
+    public function testConstructorRejectsHttpAndTransportTogether(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new RequestOverrideConfig(
+            http: new HttpRequestOverride(),
+            transport: new TestRequestOverride('value')
+        );
+    }
+
+    public function testConstructorAcceptsMaxAttempts(): void
+    {
+        $overrides = new RequestOverrideConfig(maxAttempts: 3);
+
+        self::assertSame(3, $overrides->maxAttempts);
+        self::assertEquals(
+            RequestOverrideConfig::fromArray([
+                RequestOverrideConfig::RETRIES => 2
+            ]),
+            $overrides
+        );
+    }
+
+    public function testConstructorRejectsMaxAttemptsBelowOne(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new RequestOverrideConfig(maxAttempts: 0);
+    }
+
+    public function testConstructorAcceptsAuthSchemePreference(): void
+    {
+        $overrides = new RequestOverrideConfig(
+            authSchemePreference: ['sigv4a', 'sigv4', 'sigv4a']
+        );
+
+        self::assertSame(
+            ['sigv4a', 'sigv4'],
+            $overrides->authSchemePreference
+        );
+    }
+
+    public function testConstructorRejectsInvalidAuthSchemePreference(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new RequestOverrideConfig(authSchemePreference: []);
+    }
+
+    public function testConstructorAcceptsPlugins(): void
+    {
+        $plugin = new RecordingPluginFixture('plugin', new \ArrayObject());
+        $collection = new PluginCollection($plugin);
+
+        $overrides = new RequestOverrideConfig(plugins: $collection);
+
+        self::assertSame($collection, $overrides->plugins);
     }
 
     private function httpOverrides(
