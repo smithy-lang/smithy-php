@@ -19,20 +19,23 @@ use Smithy\Core\Transport\{
     TransportRequestInterface,
     TransportRequestOverrideInterface
 };
-use Smithy\Http\Client\{
-    HttpRequestOptions,
-    HttpRequestOverride
-};
+use Smithy\Http\Client\HttpRequestOverride;
 
 /**
  * Configure per-request behavior outside modeled operation input.
  *
  * Build overrides with the typed constructor, or from `@`-prefixed operation
  * input entries with `fromArray()`. Both produce the same configuration.
+ * Unset HTTP options keep the client's values. `fromArray()` also accepts a
+ * complete HttpRequestOptions for `@http`, which replaces the client's
+ * options whole.
  *
  * ```php
  * $overrides = new RequestOverrideConfig(
- *     http: new HttpRequestOptions(timeout: 5.0),
+ *     http: new HttpRequestOverride(
+ *         headers: ['x-trace' => 'abc'],
+ *         timeout: 10.0
+ *     ),
  *     maxAttempts: 3,
  *     authSchemePreference: ['sigv4a', 'sigv4']
  * );
@@ -55,8 +58,9 @@ final readonly class RequestOverrideConfig
     /**
      * Create typed per-request overrides. Every argument is optional.
      *
-     * @param HttpRequestOptions|null $http HTTP request options. Cannot be
-     *        combined with `$transport`.
+     * @param HttpRequestOverride|null $http HTTP headers and partial
+     *        options applied over the client's. Cannot be combined with
+     *        `$transport`.
      * @param TransportRequestOverrideInterface|null $transport
      *        Transport-specific request behavior.
      * @param int|null $maxAttempts Maximum attempts for this request,
@@ -69,7 +73,7 @@ final readonly class RequestOverrideConfig
      * @throws \InvalidArgumentException If an argument is invalid.
      */
     public function __construct(
-        ?HttpRequestOptions $http = null,
+        ?HttpRequestOverride $http = null,
         ?TransportRequestOverrideInterface $transport = null,
         ?int $maxAttempts = null,
         ?array $authSchemePreference = null,
@@ -87,7 +91,7 @@ final readonly class RequestOverrideConfig
         }
 
         $this->transportOverrides = $http !== null
-            ? HttpRequestOverride::fromValue($http)
+            ? $http
             : $transport;
         $this->maxAttempts = $maxAttempts;
         $this->authSchemePreference = $authSchemePreference !== null

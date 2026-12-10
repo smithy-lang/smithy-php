@@ -368,22 +368,44 @@ final class RequestOverrideConfigTest extends TestCase
         );
     }
 
-    public function testConstructorAcceptsTypedHttpOptions(): void
+    public function testConstructorAcceptsTypedHttpOverride(): void
     {
-        $options = new HttpRequestOptions(timeout: 3.0);
+        $http = new HttpRequestOverride(
+            headers: ['x-one' => 'one'],
+            timeout: 3.0
+        );
 
-        $overrides = new RequestOverrideConfig(http: $options);
+        $overrides = new RequestOverrideConfig(http: $http);
 
+        self::assertSame($http, $overrides->transportOverrides);
         self::assertEquals(
             RequestOverrideConfig::fromArray([
-                RequestOverrideConfig::HTTP => $options
+                RequestOverrideConfig::HTTP => [
+                    'headers' => ['x-one' => 'one'],
+                    'timeout' => 3.0
+                ]
             ]),
             $overrides
         );
-        self::assertSame(
-            $options,
-            $this->httpOverrides($overrides)->options
+    }
+
+    public function testTypedHttpOverrideKeepsClientDefaults(): void
+    {
+        $overrides = new RequestOverrideConfig(
+            http: new HttpRequestOverride(timeout: 10.0)
         );
+        $defaults = new HttpRequestOptions(
+            proxy: 'http://proxy.example',
+            readTimeout: 8.0
+        );
+
+        $resolved = $this->httpOverrides($overrides)
+            ->resolveHttpOptions($defaults);
+
+        self::assertNotNull($resolved);
+        self::assertSame(10.0, $resolved->timeout);
+        self::assertSame('http://proxy.example', $resolved->proxy);
+        self::assertSame(8.0, $resolved->readTimeout);
     }
 
     public function testConstructorAcceptsTransportOverride(): void
@@ -400,7 +422,7 @@ final class RequestOverrideConfigTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
 
         new RequestOverrideConfig(
-            http: new HttpRequestOptions(),
+            http: new HttpRequestOverride(),
             transport: new TestRequestOverride('value')
         );
     }

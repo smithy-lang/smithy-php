@@ -25,29 +25,107 @@ use Smithy\Http\Message\{
 
 /**
  * Apply HTTP headers and request options to one client request.
+ *
+ * Every argument is optional. A null option keeps the client's value, so
+ * only the options you set change for the call. `trailers` and
+ * `cancellation` have no clear flag: null keeps the client's value. Use
+ * `clearProxy: true` to send the call directly when the client has a proxy.
+ *
+ * ```php
+ * new HttpRequestOverride(headers: ['x-trace' => 'abc'], timeout: 10.0);
+ * ```
  */
 final readonly class HttpRequestOverride implements
     TransportRequestOverrideInterface
 {
     public const KEY = '@http';
 
+    /** @var array<string, string|list<string>> */
+    public array $headers;
+
     /** @var array<string, array{0: string, 1: list<string>}> */
     private array $normalizedHeaders;
 
+    /** @var array<string, mixed> */
+    private array $optionOverrides;
+
     /**
-     * @param array<string, mixed> $optionOverrides Partial HTTP options.
      * @param array<string, string|list<string>> $headers Request headers.
+     * @param float|null $timeout Request timeout in seconds.
+     * @param string|null $proxy Proxy URL for this call.
+     * @param bool|null $decodeContent Decode content-encoded responses.
+     * @param RequestTrailers|null $trailers Request trailer fields.
+     * @param CancellationInterface|null $cancellation Cancellation signal.
+     * @param int|null $responseBufferSize Buffered response bytes before
+     *        backpressure.
+     * @param int|null $maxBufferedResponseBytes Largest response body
+     *        buffered in memory.
+     * @param float|null $readTimeout Response read inactivity timeout.
+     * @param int|null $maxResponseBodyBytes Maximum decoded response bytes.
+     * @param int|null $uploadBufferSize Upload buffer size in bytes.
+     * @param int|null $bufferedDownloadBufferSize Buffered download size.
+     * @param bool $clearProxy Send this call without the client's proxy.
+     * @param HttpRequestOptions|null $options Complete options that replace
+     *        the client's options. Cannot be combined with option arguments.
+     * @param array<string, mixed> $rawOptionOverrides Validated partial
+     *        options keyed by array-form name. Used by `fromValue()`.
      *
-     * @throws \InvalidArgumentException If a header name or value is invalid.
+     * @throws \InvalidArgumentException If a header or option is invalid.
      */
-    private function __construct(
-        private array $optionOverrides,
-        public array $headers,
-        public ?HttpRequestOptions $options
-    )
-    {
+    public function __construct(
+        array $headers = [],
+        ?float $timeout = null,
+        ?string $proxy = null,
+        ?bool $decodeContent = null,
+        ?RequestTrailers $trailers = null,
+        ?CancellationInterface $cancellation = null,
+        ?int $responseBufferSize = null,
+        ?int $maxBufferedResponseBytes = null,
+        ?float $readTimeout = null,
+        ?int $maxResponseBodyBytes = null,
+        ?int $uploadBufferSize = null,
+        ?int $bufferedDownloadBufferSize = null,
+        bool $clearProxy = false,
+        public ?HttpRequestOptions $options = null,
+        array $rawOptionOverrides = []
+    ) {
+        if ($proxy !== null && $clearProxy) {
+            throw new \InvalidArgumentException(
+                'proxy and clearProxy cannot both be provided.'
+            );
+        }
+
+        $overrides = $rawOptionOverrides;
+        $typed = [
+            'timeout' => $timeout,
+            'proxy' => $proxy,
+            'decode_content' => $decodeContent,
+            'trailers' => $trailers,
+            'cancellation' => $cancellation,
+            'response_buffer_size' => $responseBufferSize,
+            'max_buffered_response_bytes' => $maxBufferedResponseBytes,
+            'read_timeout' => $readTimeout,
+            'max_response_body_bytes' => $maxResponseBodyBytes,
+            'upload_buffer_size' => $uploadBufferSize,
+            'buffered_download_buffer_size' => $bufferedDownloadBufferSize
+        ];
+        foreach ($typed as $name => $value) {
+            if ($value !== null) {
+                $overrides[$name] = $value;
+            }
+        }
+        if ($clearProxy) {
+            $overrides['proxy'] = null;
+        }
+        if ($options !== null && $overrides !== []) {
+            throw new \InvalidArgumentException(
+                'options cannot be combined with option arguments.'
+            );
+        }
+
+        $this->headers = self::validateHeaders($headers);
         $normalized = [];
-        foreach ($headers as $name => $values) {
+        foreach ($this->headers as $name => $values) {
             HttpMessageValidator::validateHeaderName($name);
             $normalized[\strtolower($name)] = [
                 $name,
@@ -56,23 +134,23 @@ final readonly class HttpRequestOverride implements
         }
 
         $this->normalizedHeaders = $normalized;
+        $this->optionOverrides = $overrides;
     }
 
     /**
      * Create an HTTP override from its public request-override value.
+     *
+     * An array merges field by field onto the client's options and may set
+     * `proxy`, `trailers` or `cancellation` to null to clear them. An
+     * HttpRequestOptions instance replaces the client's options whole.
      */
     public static function fromValue(mixed $value): self
     {
-        $options = null;
-        $optionOverrides = [];
-        $headers = [];
         if ($value instanceof HttpRequestOptions) {
-            $options = $value;
-        } elseif (\is_array($value)) {
-            $optionOverrides = $value;
-            $headers = self::extractHeaders($optionOverrides);
-            self::validateOptionOverrides($optionOverrides);
-        } else {
+            return new self(options: $value);
+        }
+
+        if (!\is_array($value)) {
             throw new \InvalidArgumentException(
                 self::KEY
                     . ' must be an array or '
@@ -81,7 +159,14 @@ final readonly class HttpRequestOverride implements
             );
         }
 
-        return new self($optionOverrides, $headers, $options);
+        $optionOverrides = $value;
+        $headers = self::extractHeaders($optionOverrides);
+        self::validateOptionOverrides($optionOverrides);
+
+        return new self(
+            headers: $headers,
+            rawOptionOverrides: $optionOverrides
+        );
     }
 
     /** @inheritDoc */
@@ -234,6 +319,16 @@ final readonly class HttpRequestOverride implements
         $headers = $options['headers'] ?? [];
         unset($options['headers']);
 
+        return self::validateHeaders($headers);
+    }
+
+    /**
+     * Validate request headers.
+     *
+     * @return array<string, string|list<string>>
+     */
+    private static function validateHeaders(mixed $headers): array
+    {
         if (!\is_array($headers)) {
             throw new \InvalidArgumentException(
                 self::KEY . '.headers must be an associative array.'
