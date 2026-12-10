@@ -23,6 +23,7 @@ use Smithy\Http\Client\{
 };
 use Smithy\Http\Client\Cancellation\Cancellation;
 use Smithy\Tests\Client\Plugin\Utils\RecordingPluginFixture;
+use Smithy\Tests\Client\Transport\Utils\TestRequestOverride;
 
 #[CoversClass(RequestOverrideConfig::class)]
 #[CoversClass(HttpRequestOverride::class)]
@@ -355,6 +356,102 @@ final class RequestOverrideConfigTest extends TestCase
         RequestOverrideConfig::fromArray([
             RequestOverrideConfig::AUTH => ['preferred' => 'sigv4']
         ]);
+    }
+
+    public function testConstructorDefaultsMatchEmptyArray(): void
+    {
+        $overrides = new RequestOverrideConfig();
+
+        self::assertEquals(
+            RequestOverrideConfig::fromArray([]),
+            $overrides
+        );
+    }
+
+    public function testConstructorAcceptsTypedHttpOptions(): void
+    {
+        $options = new HttpRequestOptions(timeout: 3.0);
+
+        $overrides = new RequestOverrideConfig(http: $options);
+
+        self::assertEquals(
+            RequestOverrideConfig::fromArray([
+                RequestOverrideConfig::HTTP => $options
+            ]),
+            $overrides
+        );
+        self::assertSame(
+            $options,
+            $this->httpOverrides($overrides)->options
+        );
+    }
+
+    public function testConstructorAcceptsTransportOverride(): void
+    {
+        $transport = new TestRequestOverride('value');
+
+        $overrides = new RequestOverrideConfig(transport: $transport);
+
+        self::assertSame($transport, $overrides->transportOverrides);
+    }
+
+    public function testConstructorRejectsHttpAndTransportTogether(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new RequestOverrideConfig(
+            http: new HttpRequestOptions(),
+            transport: new TestRequestOverride('value')
+        );
+    }
+
+    public function testConstructorAcceptsMaxAttempts(): void
+    {
+        $overrides = new RequestOverrideConfig(maxAttempts: 3);
+
+        self::assertSame(3, $overrides->maxAttempts);
+        self::assertEquals(
+            RequestOverrideConfig::fromArray([
+                RequestOverrideConfig::RETRIES => 2
+            ]),
+            $overrides
+        );
+    }
+
+    public function testConstructorRejectsMaxAttemptsBelowOne(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new RequestOverrideConfig(maxAttempts: 0);
+    }
+
+    public function testConstructorAcceptsAuthSchemePreference(): void
+    {
+        $overrides = new RequestOverrideConfig(
+            authSchemePreference: ['sigv4a', 'sigv4', 'sigv4a']
+        );
+
+        self::assertSame(
+            ['sigv4a', 'sigv4'],
+            $overrides->authSchemePreference
+        );
+    }
+
+    public function testConstructorRejectsInvalidAuthSchemePreference(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new RequestOverrideConfig(authSchemePreference: []);
+    }
+
+    public function testConstructorAcceptsPlugins(): void
+    {
+        $plugin = new RecordingPluginFixture('plugin', new \ArrayObject());
+        $collection = new PluginCollection($plugin);
+
+        $overrides = new RequestOverrideConfig(plugins: $collection);
+
+        self::assertSame($collection, $overrides->plugins);
     }
 
     private function httpOverrides(
