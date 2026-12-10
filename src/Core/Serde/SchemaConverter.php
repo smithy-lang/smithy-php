@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Smithy\Core\Serde;
 
+use Smithy\Core\Model\HostPrefixRule;
 use Smithy\Core\Model\MemberOrder;
 use Smithy\Core\Model\SmithyModel;
 use Smithy\Core\Shape\ShapeType;
@@ -102,6 +103,7 @@ final class SchemaConverter
                 $traitViews['byId'],
                 SchemaTraits::DIRECT_OPERATION_BY_ID
             );
+            $this->dropBoundHostPrefix($shapeId, $directTraitsById);
             $errors = $this->createErrorMap($shapeId, $shape);
             if ($errors !== []) {
                 $traitViews['dense'][Schema::T_ERRORS] = $errors;
@@ -513,6 +515,36 @@ final class SchemaConverter
         }
 
         return $errors;
+    }
+
+    /**
+     * Drop `@endpoint` when the service endpoint rules bind its prefix.
+     *
+     * The first service that contains the operation decides, as in
+     * generated schemas.
+     *
+     * @param array<string, mixed> $directTraitsById Direct operation traits.
+     */
+    private function dropBoundHostPrefix(
+        string $operationId,
+        array &$directTraitsById
+    ): void
+    {
+        if (!isset($directTraitsById['smithy.api#endpoint'])) {
+            return;
+        }
+
+        $serviceId = $this->resolveServiceIdsForOperation($operationId)[0]
+            ?? null;
+        if (HostPrefixRule::isBoundByEndpointRules(
+            $directTraitsById['smithy.api#endpoint'],
+            $this->model->getMembers(
+                $this->model->getOperationInputId($operationId)
+            ),
+            $serviceId === null ? [] : $this->model->getTraits($serviceId)
+        )) {
+            unset($directTraitsById['smithy.api#endpoint']);
+        }
     }
 
     /**

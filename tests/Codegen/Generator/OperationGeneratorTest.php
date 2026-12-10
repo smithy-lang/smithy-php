@@ -9,13 +9,16 @@ declare(strict_types=1);
 
 namespace Smithy\Tests\Codegen\Generator;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Smithy\Codegen\CodeGenerator;
 use Smithy\Codegen\CodegenSettings;
+use Smithy\Codegen\Generator\GeneratedFile;
 use Smithy\Codegen\Generator\OperationGenerator;
 use Smithy\Codegen\Model\SmithyModel;
 use Smithy\Codegen\PhpSymbolProvider;
 use Smithy\Core\Serde\Schema;
+use Smithy\Tests\Core\Model\Utils\HostPrefixModelFixture;
 
 final class OperationGeneratorTest extends TestCase
 {
@@ -427,6 +430,57 @@ final class OperationGeneratorTest extends TestCase
         );
     }
 
+    public function testPreservesEndpointHostPrefixById(): void
+    {
+        $file = $this->generateHostPrefixOperation(
+            HostPrefixModelFixture::model('data.')
+        );
+        $labelFile = $this->generateHostPrefixOperation(
+            HostPrefixModelFixture::model('{foo}.data.', ['foo' => null])
+        );
+
+        $this->assertStringContainsString(
+            "'smithy.api#endpoint' => ['hostPrefix' => 'data.']",
+            $file->content
+        );
+        $this->assertStringContainsString(
+            "'smithy.api#endpoint' => ['hostPrefix' => '{foo}.data.']",
+            $labelFile->content
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $model
+     */
+    #[DataProvider('hostPrefixRuleProvider')]
+    public function testDropsHostPrefixThatEndpointRulesBind(
+        array $model,
+        bool $keepsTrait
+    ): void
+    {
+        // The same model without endpoint rules is the control: it keeps
+        // the trait, so a dropped trait comes from the rule.
+        $control = HostPrefixModelFixture::withoutEndpointRules($model);
+        $controlFile = $this->generateHostPrefixOperation($control);
+        $file = $this->generateHostPrefixOperation($model);
+
+        $this->assertSame(
+            [true, $keepsTrait],
+            [
+                \str_contains($controlFile->content, "'smithy.api#endpoint'"),
+                \str_contains($file->content, "'smithy.api#endpoint'")
+            ]
+        );
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, bool}>
+     */
+    public static function hostPrefixRuleProvider(): array
+    {
+        return HostPrefixModelFixture::ruleCases();
+    }
+
     public function testCountsConfiguredAuthSchemeIds(): void
     {
         $model = SmithyModel::fromJson(\json_encode([
@@ -823,6 +877,27 @@ PHP);
             'public function getRequestTarget(): string',
             $file->content
         );
+    }
+
+    /**
+     * @param array<string, mixed> $model
+     */
+    private function generateHostPrefixOperation(array $model): GeneratedFile
+    {
+        $smithyModel = SmithyModel::fromJson(
+            \json_encode($model, JSON_THROW_ON_ERROR)
+        );
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out',
+            organization: 'flat'
+        );
+
+        return (new OperationGenerator(
+            $smithyModel,
+            new PhpSymbolProvider($smithyModel, $settings),
+            $settings
+        ))->generate(HostPrefixModelFixture::OPERATION_ID);
     }
 
     /**

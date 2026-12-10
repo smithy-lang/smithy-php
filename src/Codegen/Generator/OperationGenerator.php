@@ -15,6 +15,7 @@ use Smithy\Codegen\PhpSymbolProviderInterface;
 use Smithy\Codegen\PriorCodegenEvaluator;
 use Smithy\Codegen\Writer\PhpCodeWriter;
 use Smithy\Core\Model\EffectiveAuthSchemes;
+use Smithy\Core\Model\HostPrefixRule;
 use Smithy\Core\Serde\SchemaTraits;
 
 /**
@@ -319,7 +320,11 @@ final class OperationGenerator
             $traits['smithy.api#requestCompression']['encodings'] ?? null,
             $this->settings->operationSchemaTraits[$shapeId] ?? [],
             $this->filterDirectTraitsById(
-                $traits,
+                $this->withoutBoundHostPrefix(
+                    $traits,
+                    $inputTarget,
+                    $serviceId
+                ),
                 SchemaTraits::DIRECT_OPERATION_BY_ID
             ),
             $schemaClass
@@ -924,6 +929,32 @@ final class OperationGenerator
     private function exportLiteral(mixed $value): string
     {
         return PhpCodeWriter::exportLiteral($value);
+    }
+
+    /**
+     * Drop `@endpoint` when the service endpoint rules bind its prefix.
+     *
+     * @param array<string, mixed> $traits Operation traits.
+     *
+     * @return array<string, mixed>
+     */
+    private function withoutBoundHostPrefix(
+        array $traits,
+        string $inputTarget,
+        ?string $serviceId
+    ): array
+    {
+        if (isset($traits['smithy.api#endpoint'])
+            && HostPrefixRule::isBoundByEndpointRules(
+                $traits['smithy.api#endpoint'],
+                $this->model->getMembers($inputTarget),
+                $serviceId === null ? [] : $this->model->getTraits($serviceId)
+            )
+        ) {
+            unset($traits['smithy.api#endpoint']);
+        }
+
+        return $traits;
     }
 
     /**
