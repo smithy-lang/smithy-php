@@ -302,34 +302,14 @@ final class ClientPipelineTest extends TestCase
         $this->assertSame(8.0, $http->sentOptions[0]->readTimeout);
     }
 
-    public function testInvalidHttpOverrideRunsExecutionLifecycle(): void
+    public function testInvalidHttpOverrideFailsBeforeExecution(): void
     {
-        $recorder = new RecordingInterceptor();
-        [$pipeline, $http] = $this->buildPipeline([$recorder]);
-        $overrides = RequestOverrideConfig::fromArray([
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('@http.timeout must be numeric.');
+
+        RequestOverrideConfig::fromArray([
             '@http' => ['timeout' => 'invalid']
         ]);
-
-        try {
-            $pipeline->execute(
-                FakeOperation::instance(),
-                new FakeInput(),
-                $overrides
-            );
-            $this->fail('Expected HTTP override resolution to fail.');
-        } catch (\InvalidArgumentException $error) {
-            $this->assertSame(
-                '@http.timeout must be numeric.',
-                $error->getMessage()
-            );
-        }
-
-        $this->assertSame([
-            'readBeforeExecution',
-            'modifyBeforeCompletion',
-            'readAfterExecution'
-        ], $recorder->calls);
-        $this->assertSame(0, $http->sendCallCount);
     }
 
     public function testHookOrderOnSuccess(): void

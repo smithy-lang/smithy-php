@@ -84,11 +84,13 @@ final class RequestOverrideConfigTest extends TestCase
         ]);
         $httpOverrides = $this->httpOverrides($overrides);
 
-        self::assertSame($options, $httpOverrides->options);
-        self::assertSame(
-            $options,
-            $httpOverrides->resolveHttpOptions(new HttpRequestOptions())
+        $resolved = $httpOverrides->resolveHttpOptions(
+            new HttpRequestOptions(proxy: 'http://proxy.example')
         );
+
+        self::assertNotNull($resolved);
+        self::assertSame(2.0, $resolved->timeout);
+        self::assertNull($resolved->proxy);
     }
 
     public function testResolvesPartialHttpOptions(): void
@@ -138,7 +140,7 @@ final class RequestOverrideConfigTest extends TestCase
         );
     }
 
-    public function testExplicitNullClearsOnlyNullableOverrides(): void
+    public function testExplicitNullClearsOnlyProxy(): void
     {
         $trailers = RequestTrailers::fromArray(['x-checksum' => 'value']);
         $cancellation = new Cancellation();
@@ -170,8 +172,8 @@ final class RequestOverrideConfigTest extends TestCase
         self::assertSame(9.0, $resolved->timeout);
         self::assertNull($resolved->proxy);
         self::assertTrue($resolved->decodeContent);
-        self::assertNull($resolved->trailers);
-        self::assertNull($resolved->cancellation);
+        self::assertSame($trailers, $resolved->trailers);
+        self::assertSame($cancellation, $resolved->cancellation);
         self::assertSame(32768, $resolved->responseBufferSize);
         self::assertNull($overrides->maxAttempts);
         self::assertNull($overrides->authSchemePreference);

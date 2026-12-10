@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Smithy\Tests\Http\Client;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Smithy\Http\Client\Cancellation\Cancellation;
 use Smithy\Http\Client\{
@@ -115,17 +116,24 @@ final class HttpRequestOverrideTest extends TestCase
         new HttpRequestOverride(proxy: 'http://p', clearProxy: true);
     }
 
-    public function testRejectsWholeOptionsWithOptionArguments(): void
+    /** @param array<string, mixed> $arguments */
+    #[DataProvider('internalArguments')]
+    public function testConstructorRejectsInternalArguments(
+        array $arguments
+    ): void
     {
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
-            'options cannot be combined with option arguments.'
-        );
+        $this->expectException(\Error::class);
 
-        new HttpRequestOverride(
-            timeout: 1.0,
-            options: new HttpRequestOptions()
-        );
+        new HttpRequestOverride(...$arguments);
+    }
+
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function internalArguments(): iterable
+    {
+        yield 'options' => [['options' => new HttpRequestOptions()]];
+        yield 'rawOptionOverrides' => [
+            ['rawOptionOverrides' => ['timeout' => 1]]
+        ];
     }
 
     public function testHeadersOnlyOverrideLeavesOptionsAlone(): void
@@ -185,39 +193,89 @@ final class HttpRequestOverrideTest extends TestCase
         );
     }
 
-    public function testFromValueKeepsWholeHttpRequestOptions(): void
+    public function testFromValueWholeOptionsReplaceEveryField(): void
     {
-        $options = new HttpRequestOptions(timeout: 2.0);
-
-        $override = HttpRequestOverride::fromValue($options);
-
-        self::assertSame($options, $override->options);
-        self::assertSame(
-            $options,
-            $override->resolveHttpOptions(
-                new HttpRequestOptions(proxy: 'http://proxy.example')
-            )
+        $options = new HttpRequestOptions(
+            timeout: 2.0,
+            proxy: null,
+            decodeContent: false,
+            responseBufferSize: 32768,
+            maxBufferedResponseBytes: 2048,
+            readTimeout: 3.0,
+            maxResponseBodyBytes: 4096,
+            uploadBufferSize: 65536,
+            bufferedDownloadBufferSize: 32768
         );
+
+        $resolved = HttpRequestOverride::fromValue($options)
+            ->resolveHttpOptions(new HttpRequestOptions(
+                timeout: 9.0,
+                proxy: 'http://proxy.example',
+                decodeContent: true,
+                responseBufferSize: 131072,
+                maxBufferedResponseBytes: 8192,
+                readTimeout: 8.0,
+                maxResponseBodyBytes: 1024,
+                uploadBufferSize: 32768,
+                bufferedDownloadBufferSize: 65536
+            ));
+
+        self::assertNotNull($resolved);
+        self::assertSame(2.0, $resolved->timeout);
+        self::assertNull($resolved->proxy);
+        self::assertFalse($resolved->decodeContent);
+        self::assertSame(32768, $resolved->responseBufferSize);
+        self::assertSame(2048, $resolved->maxBufferedResponseBytes);
+        self::assertSame(3.0, $resolved->readTimeout);
+        self::assertSame(4096, $resolved->maxResponseBodyBytes);
+        self::assertSame(65536, $resolved->uploadBufferSize);
+        self::assertSame(32768, $resolved->bufferedDownloadBufferSize);
     }
 
-    public function testFromValueArrayClearsProxyTrailersAndCancellation(): void
+    public function testFromValueArrayProxyNullClearsProxy(): void
     {
+        $resolved = HttpRequestOverride::fromValue(['proxy' => null])
+            ->resolveHttpOptions(
+                new HttpRequestOptions(proxy: 'http://proxy.example')
+            );
+
+        self::assertNotNull($resolved);
+        self::assertNull($resolved->proxy);
+    }
+
+    public function testFromValueArrayNullTrailersAndCancellationKeepClient(): void
+    {
+        $trailers = RequestTrailers::fromArray(['x' => 'y']);
+        $cancellation = new Cancellation();
         $defaults = new HttpRequestOptions(
-            proxy: 'http://proxy.example',
-            trailers: RequestTrailers::fromArray(['x' => 'y']),
-            cancellation: new Cancellation()
+            trailers: $trailers,
+            cancellation: $cancellation
         );
 
         $resolved = HttpRequestOverride::fromValue([
-            'proxy' => null,
+            'timeout' => 1.0,
             'trailers' => null,
             'cancellation' => null
         ])->resolveHttpOptions($defaults);
 
         self::assertNotNull($resolved);
-        self::assertNull($resolved->proxy);
-        self::assertNull($resolved->trailers);
-        self::assertNull($resolved->cancellation);
+        self::assertSame($trailers, $resolved->trailers);
+        self::assertSame($cancellation, $resolved->cancellation);
+    }
+
+    public function testFromValueArrayMapsTrailersAndCancellation(): void
+    {
+        $trailers = RequestTrailers::fromArray(['x' => 'y']);
+        $cancellation = new Cancellation();
+
+        $resolved = HttpRequestOverride::fromValue([
+            'trailers' => $trailers,
+            'cancellation' => $cancellation
+        ])->resolveHttpOptions(new HttpRequestOptions());
+
+        self::assertNotNull($resolved);
+        self::assertSame($trailers, $resolved->trailers);
+        self::assertSame($cancellation, $resolved->cancellation);
     }
 
     private function assertSameHeaderError(mixed $headers): void
