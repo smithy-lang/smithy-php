@@ -303,14 +303,14 @@ final class ExprCompiler
      */
     private static function fold(Expr $expr): Expr
     {
-        if ($expr->kind !== ExprKind::Concat
-            && $expr->kind !== ExprKind::ListOf
-            && $expr->kind !== ExprKind::MapOf
+        if ($expr->type !== ExprType::Concat
+            && $expr->type !== ExprType::ListOf
+            && $expr->type !== ExprType::MapOf
         ) {
             return $expr;
         }
 
-        $out = $expr->kind === ExprKind::Concat ? '' : [];
+        $out = $expr->type === ExprType::Concat ? '' : [];
         foreach ($expr->children as $key => $child) {
             if (!$child->isLit()) {
                 return $expr;

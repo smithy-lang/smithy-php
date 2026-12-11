@@ -37,7 +37,7 @@ final readonly class Expr
      * @param list<string|int> $steps
      */
     private function __construct(
-        public ExprKind $kind,
+        public ExprType $type,
         public mixed $value = null,
         public int $index = 0,
         public string $name = '',
@@ -47,12 +47,12 @@ final readonly class Expr
 
     public static function lit(mixed $value): self
     {
-        return new self(ExprKind::Lit, value: $value);
+        return new self(ExprType::Lit, value: $value);
     }
 
     public static function reg(int $index): self
     {
-        return new self(ExprKind::Reg, index: $index);
+        return new self(ExprType::Reg, index: $index);
     }
 
     /**
@@ -60,7 +60,7 @@ final readonly class Expr
      */
     public static function concat(array $parts): self
     {
-        return new self(ExprKind::Concat, children: $parts);
+        return new self(ExprType::Concat, children: $parts);
     }
 
     /**
@@ -68,7 +68,7 @@ final readonly class Expr
      */
     public static function access(self $target, array $steps): self
     {
-        return new self(ExprKind::Access, children: [$target], steps: $steps);
+        return new self(ExprType::Access, children: [$target], steps: $steps);
     }
 
     /**
@@ -76,7 +76,7 @@ final readonly class Expr
      */
     public static function call(string $name, array $args): self
     {
-        return new self(ExprKind::Call, name: $name, children: $args);
+        return new self(ExprType::Call, name: $name, children: $args);
     }
 
     /**
@@ -84,7 +84,7 @@ final readonly class Expr
      */
     public static function listOf(array $items): self
     {
-        return new self(ExprKind::ListOf, children: $items);
+        return new self(ExprType::ListOf, children: $items);
     }
 
     /**
@@ -92,7 +92,7 @@ final readonly class Expr
      */
     public static function mapOf(array $entries): self
     {
-        return new self(ExprKind::MapOf, children: $entries);
+        return new self(ExprType::MapOf, children: $entries);
     }
 
     /**
@@ -105,11 +105,11 @@ final readonly class Expr
 
     public function isLit(): bool
     {
-        return $this->kind === ExprKind::Lit;
+        return $this->type === ExprType::Lit;
     }
 
     public function isReg(): bool
     {
-        return $this->kind === ExprKind::Reg;
+        return $this->type === ExprType::Reg;
     }
 }

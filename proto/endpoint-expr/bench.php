@@ -115,7 +115,7 @@ if ($mode === 'dyn-cold') {
         \Smithy\Client\Endpoint\Bytecode\Bytecode::class] as $c) {
         class_exists($c);
     }
-    foreach (['Expr', 'ExprKind', 'ExprRuleset'] as $c) {
+    foreach (['Expr', 'ExprType', 'ExprRuleset'] as $c) {
         class_exists("Smithy\\Client\\Endpoint\\Expr\\{$c}");
     }
     class_exists(\Smithy\Core\Endpoint\Endpoint::class);
