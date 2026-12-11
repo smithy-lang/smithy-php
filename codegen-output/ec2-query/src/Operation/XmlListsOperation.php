@@ -13,9 +13,9 @@ use Smithy\Core\Serde\Schema;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Core\Shape\ShapeType;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\Ec2Query\Exception\Ec2QueryException;
 use Smithy\ProtocolTests\Ec2Query\Output\XmlListsOutput;
-use Smithy\ProtocolTests\Ec2Query\Shape\Unit;
 
 /**
  * This test case serializes XML lists for the following cases for both input and output: 1. Normal XML lists. 2. Normal

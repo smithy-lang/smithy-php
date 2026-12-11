@@ -13,9 +13,9 @@ use Smithy\Core\Serde\Schema;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Core\Shape\ShapeType;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\RestJson\Exception\RestJsonException;
 use Smithy\ProtocolTests\RestJson\Input\OmitsSerializingEmptyListsInput;
-use Smithy\ProtocolTests\RestJson\Shape\Unit;
 
 /**
  * Omits serializing empty lists. Because empty strings are serilized as `Foo=`, empty lists cannot also be serialized

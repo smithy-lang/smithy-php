@@ -13,6 +13,7 @@ use Smithy\Client\AbstractClient;
 use Smithy\Client\ClientConfig;
 use Smithy\Client\Plugin\PluginCollection;
 use Smithy\Client\RequestOverrideConfig;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\RestXml\Input\AllQueryStringTypesInput;
 use Smithy\ProtocolTests\RestXml\Input\ConstantAndVariableQueryStringInput;
 use Smithy\ProtocolTests\RestXml\Input\ConstantQueryStringInput;
@@ -164,7 +165,6 @@ use Smithy\ProtocolTests\RestXml\Shape\InputAndOutputWithHeadersIO;
 use Smithy\ProtocolTests\RestXml\Shape\NullAndEmptyHeadersIO;
 use Smithy\ProtocolTests\RestXml\Shape\StringPayloadInput;
 use Smithy\ProtocolTests\RestXml\Shape\TimestampFormatHeadersIO;
-use Smithy\ProtocolTests\RestXml\Shape\Unit;
 
 /**
  * Client for the RestXml service.

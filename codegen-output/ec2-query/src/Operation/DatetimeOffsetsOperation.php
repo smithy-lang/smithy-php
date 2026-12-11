@@ -13,9 +13,9 @@ use Smithy\Core\Serde\Schema;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Core\Shape\ShapeType;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\Ec2Query\Exception\Ec2QueryException;
 use Smithy\ProtocolTests\Ec2Query\Output\DatetimeOffsetsOutput;
-use Smithy\ProtocolTests\Ec2Query\Shape\Unit;
 
 final class DatetimeOffsetsOperation implements OperationInterface
 {

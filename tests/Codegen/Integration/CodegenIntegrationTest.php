@@ -10,14 +10,19 @@ declare(strict_types=1);
 namespace Smithy\Tests\Codegen\Integration;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Smithy\Codegen\CodeGenerator;
 use Smithy\Codegen\CodegenContext;
 use Smithy\Codegen\CodegenSettings;
 use Smithy\Codegen\Generator\GeneratedFile;
+use Smithy\Codegen\Integration\AbstractCodegenIntegration;
 use Smithy\Codegen\Model\SmithyModel;
+use Smithy\Codegen\PhpSymbolProviderInterface;
+use Smithy\Codegen\PhpType;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\Utils\ArrayShapeSerializer;
+use Smithy\Core\Unit;
 use Smithy\Tests\Codegen\Integration\Utils\{
     CollidingIntegration,
     LifecycleIntegration,
@@ -284,7 +289,7 @@ final class CodegenIntegrationTest extends TestCase
         $this->assertSame('Sam', $human['name']);
     }
 
-    public function testDecoratesImplicitUnitReferencesConsistently(): void
+    public function testImplicitUnitReferencesUseTheRuntimeClass(): void
     {
         $namespace =
             'Smithy\\Tests\\Codegen\\Integration\\UnitRuntimeGenerated';
@@ -303,36 +308,151 @@ final class CodegenIntegrationTest extends TestCase
                 organization: 'flat'
             ),
             $model,
-            [new UnitNameIntegration()]
+            [new PropertyNameIntegration()]
         ))->generate();
         $filesByName = [];
         foreach ($files as $file) {
             $filesByName[\basename($file->path)] = $file;
         }
 
-        $this->assertArrayHasKey('EmptyShape.php', $filesByName);
         $this->assertArrayNotHasKey('Unit.php', $filesByName);
-        $this->assertStringContainsString(
-            'final class EmptyShape',
-            $filesByName['EmptyShape.php']->content
-        );
-        eval($this->evalSource($filesByName['EmptyShape.php']->content));
         eval($this->evalSource($filesByName['PingOperation.php']->content));
 
-        $unitClass = self::generatedClass($namespace, 'EmptyShape');
         $operationClass = $namespace . '\\PingOperation';
         $operation = $operationClass::instance();
 
-        $this->assertSame($unitClass, $operation::INPUT_CLASS);
-        $this->assertSame($unitClass, $operation::OUTPUT_CLASS);
-        $this->assertInstanceOf(
-            $unitClass,
-            $operation->createInput([])
+        $this->assertSame(Unit::class, $operation::INPUT_CLASS);
+        $this->assertSame(Unit::class, $operation::OUTPUT_CLASS);
+        $this->assertInstanceOf(Unit::class, $operation->createInput([]));
+        $this->assertInstanceOf(Unit::class, $operation->createOutput([]));
+    }
+
+    /**
+     * @param array<string, array<string, mixed>> $shapes
+     */
+    #[DataProvider('modelsForUnitSymbols')]
+    public function testRejectsSymbolProvidersThatMoveTheUnitClass(
+        array $shapes
+    ): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage(
+            'Codegen integration moved smithy.api#Unit away from the '
+                . 'runtime class Smithy\\Core\\Unit: Smithy\\Core\\EmptyShape '
+                . '(short name EmptyShape). Map smithy.api#Unit to '
+                . 'Smithy\\Core\\Unit with the short name Unit: generated code '
+                . 'has no Unit class.'
         );
-        $this->assertInstanceOf(
-            $unitClass,
-            $operation->createOutput([])
+
+        new CodeGenerator(
+            new CodegenSettings(
+                namespace: 'Smithy\\Example',
+                outputDir: '/tmp/integration-output',
+                organization: 'flat'
+            ),
+            SmithyModel::fromArray(['smithy' => '2.0', 'shapes' => $shapes]),
+            [new UnitNameIntegration()]
         );
+    }
+
+    public function testRejectsSymbolProvidersThatRenameOnlyTheUnitShortName(): void
+    {
+        $integration = new class extends AbstractCodegenIntegration {
+            public function decorateSymbolProvider(
+                PhpSymbolProviderInterface $symbolProvider,
+                SmithyModel $model,
+                CodegenSettings $settings
+            ): PhpSymbolProviderInterface
+            {
+                return new class ($symbolProvider) implements
+                    PhpSymbolProviderInterface
+                {
+                    public function __construct(
+                        private PhpSymbolProviderInterface $delegate
+                    ) {}
+
+                    public function toPhpType(string $shapeId): PhpType
+                    {
+                        return $this->delegate->toPhpType($shapeId);
+                    }
+
+                    public function toMemberType(
+                        string $parentShapeId,
+                        string $memberName
+                    ): PhpType
+                    {
+                        return $this->delegate->toMemberType(
+                            $parentShapeId,
+                            $memberName
+                        );
+                    }
+
+                    public function toPropertyName(string $memberName): string
+                    {
+                        return $this->delegate->toPropertyName($memberName);
+                    }
+
+                    public function toClassName(string $shapeId): string
+                    {
+                        return $this->delegate->toClassName($shapeId);
+                    }
+
+                    public function toShortClassName(string $shapeId): string
+                    {
+                        return $shapeId === 'smithy.api#Unit'
+                            ? 'EmptyShape'
+                            : $this->delegate->toShortClassName($shapeId);
+                    }
+                };
+            }
+        };
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage(
+            'runtime class Smithy\\Core\\Unit: Smithy\\Core\\Unit '
+                . '(short name EmptyShape)'
+        );
+
+        new CodeGenerator(
+            new CodegenSettings(
+                namespace: 'Smithy\\Example',
+                outputDir: '/tmp/integration-output',
+                organization: 'flat'
+            ),
+            SmithyModel::fromArray([
+                'smithy' => '2.0',
+                'shapes' => [
+                    'smithy.example#Ping' => ['type' => 'operation']
+                ]
+            ]),
+            [$integration]
+        );
+    }
+
+    /**
+     * @return array<string, array{array<string, array<string, mixed>>}>
+     */
+    public static function modelsForUnitSymbols(): array
+    {
+        return [
+            'operation without input or output' => [[
+                'smithy.example#Ping' => ['type' => 'operation']
+            ]],
+            'union variant of the unit type' => [[
+                'smithy.example#Choice' => [
+                    'type' => 'union',
+                    'members' => [
+                        'none' => ['target' => 'smithy.api#Unit']
+                    ]
+                ]
+            ]],
+            'no reference to the unit type' => [[
+                'smithy.example#Human' => [
+                    'type' => 'structure',
+                    'members' => []
+                ]
+            ]]
+        ];
     }
 
     public function testDoesNotValidateUnusedSyntheticUnit(): void

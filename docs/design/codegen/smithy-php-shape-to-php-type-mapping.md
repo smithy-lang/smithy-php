@@ -21,8 +21,10 @@ Service and operation shapes are metadata rather than member value types.
 `OperationGenerator` emits an `<Operation>Operation` metadata class. Resource
 shapes do not produce standalone classes. Their operations are included in
 the enclosing service closure. Mixins contribute members to their consumers
-but do not produce standalone classes. When an operation references
-`smithy.api#Unit`, codegen emits the shared empty `Unit` structure.
+but do not produce standalone classes. `smithy.api#Unit` maps to the runtime
+class `Smithy\Core\Unit`, an empty structure that every generated client
+shares. Codegen emits no `Unit` class, so a modeled shape named `Unit` keeps
+its name.
 
 ## Value Type Mapping
 

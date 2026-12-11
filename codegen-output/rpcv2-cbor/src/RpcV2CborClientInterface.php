@@ -11,6 +11,7 @@ namespace Smithy\ProtocolTests\RpcV2Cbor;
 
 use Smithy\Client\ClientInterface;
 use Smithy\Client\RequestOverrideConfig;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\RpcV2Cbor\Input\OperationWithDefaultsInput;
 use Smithy\ProtocolTests\RpcV2Cbor\Output\Float16Output;
 use Smithy\ProtocolTests\RpcV2Cbor\Output\FractionalSecondsOutput;
@@ -25,7 +26,6 @@ use Smithy\ProtocolTests\RpcV2Cbor\Shape\RpcV2CborUnionInputOutput;
 use Smithy\ProtocolTests\RpcV2Cbor\Shape\SimpleScalarStructure;
 use Smithy\ProtocolTests\RpcV2Cbor\Shape\SimpleStructure;
 use Smithy\ProtocolTests\RpcV2Cbor\Shape\SparseNullsOperationInputOutput;
-use Smithy\ProtocolTests\RpcV2Cbor\Shape\Unit;
 
 /**
  * Public contract for the RpcV2Cbor service client.

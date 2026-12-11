@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Smithy\Tests\Codegen;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Smithy\Codec\Xml\XmlCodec;
 use Smithy\Codegen\CodeGenerator;
@@ -16,6 +17,7 @@ use Smithy\Codegen\CodegenSettings;
 use Smithy\Codegen\Generator\GeneratedFile;
 use Smithy\Codegen\Model\SmithyModel;
 use Smithy\Core\Shape\OperationInterface;
+use Smithy\Core\Unit;
 use Smithy\Http\Message\Response;
 use Smithy\Protocol\Aws\{
     AwsProtocolException,
@@ -1286,7 +1288,15 @@ JSON);
         }
     }
 
-    public function testArrayTraitsApplyToUnit(): void
+    /**
+     * @param array{enabled: bool, categories: list<string>} $arrayAccess
+     * @param array{enabled: bool, categories: list<string>} $arraySerialization
+     */
+    #[DataProvider('arrayTraitSettings')]
+    public function testUnitUsesTheRuntimeClassWithAnyArrayTraitSettings(
+        array $arrayAccess,
+        array $arraySerialization
+    ): void
     {
         $model = SmithyModel::fromFile(
             __DIR__ . '/../fixtures/defaults-model.json'
@@ -1295,40 +1305,49 @@ JSON);
             namespace: 'Smithy\\Example',
             outputDir: '/tmp/out',
             organization: 'flat',
-            arrayAccess: [
-                'enabled' => true,
-                'categories' => ['all']
-            ],
-            arraySerialization: [
-                'enabled' => true,
-                'categories' => ['all']
-            ]
+            arrayAccess: $arrayAccess,
+            arraySerialization: $arraySerialization
         );
 
         $files = (new CodeGenerator($settings, $model))->generate();
-        $unit = $this->findFile($files, 'Unit.php');
-        $this->assertNotNull($unit);
-        $this->assertValidPhp($unit->content);
+        $operation = $this->findFile($files, 'UpdateSettingsOperation.php');
+
+        $this->assertNull($this->findFile($files, 'Unit.php'));
+        $this->assertNotNull($operation);
         $this->assertStringContainsString(
-            'implements SerializableStructInterface, \\ArrayAccess',
-            $unit->content
+            'use Smithy\\Core\\Unit;',
+            $operation->content
         );
         $this->assertStringContainsString(
-            'use Smithy\\Core\\Shape\\ReadonlyArrayAccessTrait;',
-            $unit->content
+            'public const OUTPUT_CLASS = Unit::class;',
+            $operation->content
         );
-        $this->assertStringContainsString(
-            'use Smithy\\Core\\Shape\\ArraySerializableTrait;',
-            $unit->content
+        // The one runtime class serves every client, so it has both array
+        // traits whatever a client enables.
+        $this->assertContains(
+            \ArrayAccess::class,
+            \class_implements(Unit::class)
         );
-        $this->assertStringContainsString(
-            'use ReadonlyArrayAccessTrait;',
-            $unit->content
-        );
-        $this->assertStringContainsString(
-            'use ArraySerializableTrait;',
-            $unit->content
-        );
+        $this->assertSame([], (new Unit())->toArray());
+    }
+
+    /**
+     * @return array<string, array{
+     *     array{enabled: bool, categories: list<string>},
+     *     array{enabled: bool, categories: list<string>}
+     * }>
+     */
+    public static function arrayTraitSettings(): array
+    {
+        $off = ['enabled' => false, 'categories' => ['all']];
+        $on = ['enabled' => true, 'categories' => ['all']];
+
+        return [
+            'both off' => [$off, $off],
+            'array access' => [$on, $off],
+            'array serialization' => [$off, $on],
+            'both on' => [$on, $on]
+        ];
     }
 
     public function testArrayTraitsDisabledByDefault(): void
@@ -1709,7 +1728,7 @@ JSON);
         $this->assertContains('GetPetOutput.php', $fileNames);
         $this->assertContains('Pet.php', $fileNames);
         $this->assertContains('PetDetails.php', $fileNames);
-        $this->assertContains('Unit.php', $fileNames);
+        $this->assertNotContains('Unit.php', $fileNames);
         $this->assertContains('CommonErrorException.php', $fileNames);
         $this->assertContains('ServiceErrorException.php', $fileNames);
         $this->assertNotContains('ListPetsOperation.php', $fileNames);
@@ -1988,24 +2007,180 @@ JSON);
         );
     }
 
-    public function testOmittedOperationOutputGeneratesUnit(): void
+    public function testOmittedOperationOutputUsesTheRuntimeUnit(): void
     {
         $model = SmithyModel::fromFile(
             __DIR__ . '/../fixtures/defaults-model.json'
         );
         $settings = new CodegenSettings(
             namespace: 'Smithy\\Example',
-            outputDir: '/tmp/out',
-            organization: 'flat'
+            outputDir: '/tmp/out'
         );
 
         $files = (new CodeGenerator($settings, $model))->generate();
-        $fileNames = \array_map(
-            static fn(GeneratedFile $file): string => \basename($file->path),
-            $files
+        $contents = $this->contentsByFileName($files);
+
+        $this->assertArrayNotHasKey('Unit.php', $contents);
+        $this->assertStringContainsString(
+            'use Smithy\\Core\\Unit;',
+            $contents['UpdateSettingsOperation.php']
+        );
+        $this->assertStringContainsString(
+            'use Smithy\\Core\\Unit;',
+            $contents['ExampleClient.php']
+        );
+        $this->assertStringContainsString(
+            'use Smithy\\Core\\Unit;',
+            $contents['ExampleClientInterface.php']
+        );
+    }
+
+    /**
+     * @param 'flat'|'categorized' $organization
+     */
+    #[DataProvider('organizations')]
+    public function testModelShapeNamedUnitKeepsItsNameNextToTheUnitType(
+        string $organization
+    ): void
+    {
+        $model = SmithyModel::fromJson(\json_encode([
+            'smithy' => '2.0',
+            'shapes' => [
+                'smithy.example#Service' => [
+                    'type' => 'service',
+                    'version' => '2026-12-10',
+                    'operations' => [
+                        ['target' => 'smithy.example#PutAlarm']
+                    ]
+                ],
+                'smithy.example#PutAlarm' => [
+                    'type' => 'operation',
+                    'input' => ['target' => 'smithy.example#PutAlarmInput'],
+                    'output' => ['target' => 'smithy.api#Unit']
+                ],
+                'smithy.example#PutAlarmInput' => [
+                    'type' => 'structure',
+                    'members' => [
+                        'Unit' => ['target' => 'smithy.example#Unit']
+                    ]
+                ],
+                'smithy.example#Unit' => [
+                    'type' => 'enum',
+                    'members' => [
+                        'SECONDS' => [
+                            'target' => 'smithy.api#Unit',
+                            'traits' => [
+                                'smithy.api#enumValue' => 'SECONDS'
+                            ]
+                        ]
+                    ]
+                ]
+            ]
+        ], JSON_THROW_ON_ERROR));
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out',
+            organization: $organization
         );
 
-        $this->assertContains('Unit.php', $fileNames);
+        $files = (new CodeGenerator($settings, $model))->generate();
+        $contents = $this->contentsByFileName($files);
+
+        $this->assertStringContainsString(
+            'final class Unit implements EnumInterface',
+            $contents['Unit.php']
+        );
+        $this->assertStringContainsString(
+            'Unit|string|null $unit = null',
+            $contents['PutAlarmInput.php']
+        );
+        $this->assertStringContainsString(
+            'use Smithy\\Core\\Unit;',
+            $contents['PutAlarmOperation.php']
+        );
+        $this->assertStringContainsString(
+            'public const OUTPUT_CLASS = Unit::class;',
+            $contents['PutAlarmOperation.php']
+        );
+        foreach ($contents as $content) {
+            $this->assertStringNotContainsString(
+                "id: 'smithy.api#Unit'",
+                $content
+            );
+            $this->assertValidPhp($content);
+        }
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function organizations(): array
+    {
+        return [
+            'flat' => ['flat'],
+            'categorized' => ['categorized']
+        ];
+    }
+
+    public function testClientAliasesUnitNextToAnInputNamedUnit(): void
+    {
+        $model = SmithyModel::fromJson(\json_encode([
+            'smithy' => '2.0',
+            'shapes' => [
+                'smithy.example#Service' => [
+                    'type' => 'service',
+                    'version' => '2026-12-10',
+                    'operations' => [
+                        ['target' => 'smithy.example#Ping'],
+                        ['target' => 'smithy.example#PutUnit']
+                    ]
+                ],
+                'smithy.example#Ping' => ['type' => 'operation'],
+                'smithy.example#PutUnit' => [
+                    'type' => 'operation',
+                    'input' => ['target' => 'smithy.example#Unit'],
+                    'output' => ['target' => 'smithy.example#Unit']
+                ],
+                'smithy.example#Unit' => [
+                    'type' => 'structure',
+                    'members' => [
+                        'name' => ['target' => 'smithy.api#String']
+                    ]
+                ]
+            ]
+        ], JSON_THROW_ON_ERROR));
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out'
+        );
+
+        $files = (new CodeGenerator($settings, $model))->generate();
+        $contents = $this->contentsByFileName($files);
+
+        // Ping comes first, so the runtime class keeps the short name and
+        // the model class gets the alias.
+        $this->assertArrayHasKey('Unit.php', $contents);
+        foreach (['ExampleClient.php', 'ExampleClientInterface.php'] as $name) {
+            $this->assertStringContainsString(
+                'use Smithy\\Core\\Unit;',
+                $contents[$name]
+            );
+            $this->assertStringContainsString(
+                'use Smithy\\Example\\Shape\\Unit as UnitShape;',
+                $contents[$name]
+            );
+            $this->assertStringContainsString(
+                'public function ping(?Unit $input = null',
+                $contents[$name]
+            );
+            $this->assertStringContainsString(
+                'public function putUnit(?UnitShape $input = null',
+                $contents[$name]
+            );
+        }
+        foreach ($contents as $content) {
+            $this->assertValidPhp($content);
+        }
     }
 
     public function testRejectsModelsWithMultipleServices(): void

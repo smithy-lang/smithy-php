@@ -19,6 +19,7 @@ use Smithy\Core\Shape\OperationInterface;
 use Smithy\Core\Shape\ShapeType;
 use Smithy\Core\Shape\UnionInterface;
 use Smithy\Core\Shape\Utils\ArrayShapeSerializer;
+use Smithy\Core\Unit;
 use Smithy\Examples\PetStore\Input\{
     CreatePetInput,
     DeletePetInput,
@@ -39,10 +40,7 @@ use Smithy\Examples\PetStore\Output\{
     ListPetsOutput,
     UpdatePetOutput
 };
-use Smithy\Examples\PetStore\Shape\{
-    PetRecord,
-    Unit
-};
+use Smithy\Examples\PetStore\Shape\PetRecord;
 use Smithy\Http\Message\StringRequestStream;
 
 /**
