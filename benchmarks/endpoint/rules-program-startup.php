@@ -94,7 +94,7 @@ foreach ($options->engines as $engine) {
             $report->add(
                 $id('parseTraitJsonAndCreate', $engine),
                 $runner->run(
-                    static fn(): mixed => $engines->createDynamic(
+                    static fn(): mixed => Engines::createDynamic(
                         $engine,
                         \json_decode($traitJson, true, 512, JSON_THROW_ON_ERROR)
                     )
@@ -107,7 +107,7 @@ foreach ($options->engines as $engine) {
             $report->add(
                 $id('createFromParsedTrait', $engine),
                 $runner->run(
-                    static fn(): mixed => $engines->createDynamic(
+                    static fn(): mixed => Engines::createDynamic(
                         $engine,
                         $trait
                     )

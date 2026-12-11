@@ -22,7 +22,8 @@ final class Options
         public readonly int $warmupIterations,
         public readonly int $iterations,
         public readonly float $iterationSeconds,
-        public readonly array $engines
+        public readonly array $engines,
+        public readonly int $samples
     ) {}
 
     /**
@@ -37,6 +38,7 @@ final class Options
             'iterations:',
             'iteration-time:',
             'engines:',
+            'samples:',
         ]);
 
         if (isset($options['help'])) {
@@ -53,6 +55,8 @@ Options:
   --iteration-time=SECONDS   Seconds per iteration (default: 1)
   --engines=LIST             Comma-separated engines (default: all)
                              Engines: {$engines}
+  --samples=N                Processes or requests per iteration, for scripts
+                             that start them (default: 10)
   --help                     Show this help
 
 Set SMITHY_AWS_MODELS_DIR to a checkout of aws/aws-models.
@@ -78,7 +82,20 @@ HELP);
             (int) ($options['warmup-iterations'] ?? 2),
             (int) ($options['iterations'] ?? 3),
             (float) ($options['iteration-time'] ?? 1),
-            \array_values($engines)
+            \array_values($engines),
+            \max(1, (int) ($options['samples'] ?? 10))
+        );
+    }
+
+    /**
+     * Return a runner for measurements taken once per process or request.
+     */
+    public function sampledRunner(): SampledRunner
+    {
+        return new SampledRunner(
+            $this->warmupIterations,
+            $this->iterations,
+            $this->samples
         );
     }
 
