@@ -9,16 +9,15 @@ declare(strict_types=1);
 
 namespace Smithy\Client\Endpoint\Expr;
 
-use Smithy\Client\Endpoint\Bytecode\Compiler\BddCompiler;
 use Smithy\Client\Endpoint\Bytecode\RulesFunctionInterface;
 
 /**
  * Compile a `smithy.rules#endpointBdd` trait into an {@see ExprRuleset}.
  *
- * The input is the same raw trait map {@see BddCompiler} takes. Conditions
- * and results become expression trees. Literal-only maps, lists, and
- * templates fold into a single {@see Lit}. The BDD node table is decoded
- * and kept as data.
+ * The input is the same raw trait map the bytecode compiler takes.
+ * Conditions and results become expression trees when the ruleset first
+ * needs them. Literal-only maps, lists, and templates fold into a single
+ * {@see Lit}.
  *
  * @internal
  */
@@ -44,6 +43,14 @@ final class ExprCompiler
     public function __construct(private readonly array $functions) {}
 
     /**
+     * Build a ruleset whose conditions and results compile on first use.
+     *
+     * Registers are allocated up front, so a lazily compiled expression
+     * can reference any parameter or assigned variable.
+     *
+     * shortcut: a reference to a variable assigned by a later condition is
+     * not rejected, upgrade when rulesets need that check.
+     *
      * @param array<string, mixed> $trait Raw `endpointBdd` trait value.
      */
     public function compile(array $trait): ExprRuleset
@@ -61,27 +68,29 @@ final class ExprCompiler
                 'type' => \strtolower((string) ($def['type'] ?? 'string'))
             ]);
         }
-
-        $conditions = [];
-        foreach ($trait['conditions'] ?? [] as $cond) {
-            $conditions[] = $this->compileCondition($cond);
-        }
-
-        $results = [];
-        foreach ($trait['results'] ?? [] as $result) {
-            $results[] = $this->compileResult($result);
+        $conditions = $trait['conditions'] ?? [];
+        foreach ($conditions as $cond) {
+            $assign = $cond['assign'] ?? null;
+            if ($assign !== null) {
+                $this->allocRegister($assign, [
+                    'name' => $assign,
+                    'builtIn' => null,
+                    'default' => null,
+                    'required' => false,
+                    'type' => 'any'
+                ]);
+            }
         }
 
         return new ExprRuleset(
             registers: $this->registerDefs,
             inputs: $inputs,
-            conditions: $conditions,
-            results: $results,
-            nodes: BddCompiler::decodeNodes(
-                (string) ($trait['nodes'] ?? ''),
-                (int) ($trait['nodeCount'] ?? 0)
-            ),
-            root: (int) ($trait['root'] ?? 0)
+            rawConditions: $conditions,
+            rawResults: $trait['results'] ?? [],
+            nodeBlob: (string) ($trait['nodes'] ?? ''),
+            nodeCount: (int) ($trait['nodeCount'] ?? 0),
+            root: (int) ($trait['root'] ?? 0),
+            compiler: clone $this
         );
     }
 
@@ -109,30 +118,24 @@ final class ExprCompiler
     /**
      * @param array<string, mixed> $cond
      */
-    private function compileCondition(array $cond): ExprCondition
+    public function compileCondition(array $cond): ExprCondition
     {
         $expr = $this->compileCall([
             'fn' => (string) ($cond['fn'] ?? ''),
             'argv' => $cond['argv'] ?? []
         ]);
         $assign = $cond['assign'] ?? null;
-        if ($assign === null) {
-            return new ExprCondition($expr, null);
-        }
 
-        return new ExprCondition($expr, $this->allocRegister($assign, [
-            'name' => $assign,
-            'builtIn' => null,
-            'default' => null,
-            'required' => false,
-            'type' => 'any'
-        ]));
+        return new ExprCondition(
+            $expr,
+            $assign === null ? null : $this->registerIndex[$assign]
+        );
     }
 
     /**
      * @param array<string, mixed> $result
      */
-    private function compileResult(array $result): ExprResult
+    public function compileResult(array $result): ExprResult
     {
         if (($result['type'] ?? 'endpoint') === 'error') {
             return new ExprResult(

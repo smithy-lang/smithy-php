@@ -35,38 +35,38 @@ final class ExprLowering
         private readonly array $authSchemeIds = []
     ) {}
 
-    public function lower(ExprRuleset $ruleset): ClosureEvaluator
+    /**
+     * Return an evaluator that lowers each condition and result on first
+     * use.
+     *
+     * @param bool $eager Lower every condition and result now. This exists
+     *     to compare against lazy lowering.
+     */
+    public function lower(
+        ExprRuleset $ruleset,
+        bool $eager = false
+    ): ClosureEvaluator
     {
-        $defaults = [];
-        foreach ($ruleset->registers as $def) {
-            $defaults[] = $def['default'];
+        $evaluator = new ClosureEvaluator($ruleset, $this);
+        if ($eager) {
+            $evaluator->lowerAll();
         }
 
-        $conditions = [];
-        $assigns = [];
-        foreach ($ruleset->conditions as $condition) {
-            $conditions[] = $this->expr($condition->expr);
-            $assigns[] = $condition->assign;
-        }
+        return $evaluator;
+    }
 
-        $results = [null];
-        foreach ($ruleset->results as $result) {
-            $results[] = $this->result($result);
-        }
-
-        return new ClosureEvaluator(
-            $ruleset,
-            $defaults,
-            $conditions,
-            $assigns,
-            $results
-        );
+    /**
+     * @return \Closure(array<int, mixed>): mixed
+     */
+    public function condition(ExprCondition $condition): \Closure
+    {
+        return $this->expr($condition->expr);
     }
 
     /**
      * @return \Closure(array<int, mixed>): Endpoint
      */
-    private function result(ExprResult $result): \Closure
+    public function result(ExprResult $result): \Closure
     {
         $value = $this->expr($result->value);
         if ($result->isError) {

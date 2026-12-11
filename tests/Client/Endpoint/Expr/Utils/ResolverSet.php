@@ -49,7 +49,9 @@ final class ResolverSet
         );
 
         $ruleset = (new ExprCompiler($functions))->compile($trait);
-        $closures = (new ExprLowering($functions))->lower($ruleset);
+        $lowering = new ExprLowering($functions);
+        $closures = $lowering->lower($ruleset);
+        $eager = $lowering->lower($ruleset, true);
 
         $class = 'EmittedResolver' . ++self::$counter;
         $source = (new SourceEmitter($functions))->emit(
@@ -70,6 +72,7 @@ final class ResolverSet
         return [
             'bytecode' => $evaluator->evaluate(...),
             'closures' => $closures->evaluate(...),
+            'eager' => $eager->evaluate(...),
             'source' => $emitted->resolve(...)
         ];
     }
