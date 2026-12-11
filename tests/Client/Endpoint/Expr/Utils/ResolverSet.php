@@ -16,6 +16,7 @@ use Smithy\Client\Endpoint\Bytecode\StdFunctions;
 use Smithy\Client\Endpoint\Expr\EmittedResolverInterface;
 use Smithy\Client\Endpoint\Expr\ExprCompiler;
 use Smithy\Client\Endpoint\Expr\ExprLowering;
+use Smithy\Client\Endpoint\Expr\ExprRuleset;
 use Smithy\Client\Endpoint\Expr\SourceEmitter;
 use Smithy\Core\Endpoint\Endpoint;
 
@@ -53,11 +54,30 @@ final class ResolverSet
         $closures = $lowering->lower($ruleset);
         $eager = $lowering->lower($ruleset, true);
 
+        return [
+            'bytecode' => $evaluator->evaluate(...),
+            'closures' => $closures->evaluate(...),
+            'eager' => $eager->evaluate(...),
+            'source' => self::emit($functions, $ruleset, false)->resolve(...),
+            'split' => self::emit($functions, $ruleset, true)->resolve(...)
+        ];
+    }
+
+    /**
+     * @param array<string, RulesFunctionInterface> $functions
+     */
+    private static function emit(
+        array $functions,
+        ExprRuleset $ruleset,
+        bool $split
+    ): EmittedResolverInterface
+    {
         $class = 'EmittedResolver' . ++self::$counter;
         $source = (new SourceEmitter($functions))->emit(
             $ruleset,
             'Smithy\Tests\Generated',
-            $class
+            $class,
+            $split
         );
         $file = \sys_get_temp_dir() . "/{$class}-" . \getmypid() . '.php';
         \file_put_contents($file, $source);
@@ -69,12 +89,7 @@ final class ResolverSet
             throw new \LogicException('Emitted class is not a resolver');
         }
 
-        return [
-            'bytecode' => $evaluator->evaluate(...),
-            'closures' => $closures->evaluate(...),
-            'eager' => $eager->evaluate(...),
-            'source' => $emitted->resolve(...)
-        ];
+        return $emitted;
     }
 
     /**
