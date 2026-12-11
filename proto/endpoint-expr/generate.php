@@ -43,15 +43,18 @@ foreach ($paths as $service => $path) {
             'EndpointBytecode'
         )
     );
-    file_put_contents(
-        "{$dir}/{$service}-source.php",
-        (new SourceEmitter($functions))->emit(
-            (new ExprCompiler($functions))->compile($trait),
-            'Bench\Generated',
-            'Source'
-        )
-    );
-    foreach (['bytecode', 'source'] as $kind) {
+    foreach (['source' => false, 'split' => true] as $kind => $split) {
+        file_put_contents(
+            "{$dir}/{$service}-{$kind}.php",
+            (new SourceEmitter($functions))->emit(
+                (new ExprCompiler($functions))->compile($trait),
+                'Bench\Generated',
+                'Source',
+                $split
+            )
+        );
+    }
+    foreach (['bytecode', 'source', 'split'] as $kind) {
         $file = "{$dir}/{$service}-{$kind}.php";
         printf("%s %s %d bytes\n", $service, $kind, filesize($file));
     }

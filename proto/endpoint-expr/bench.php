@@ -87,10 +87,12 @@ $build = static function () use (
 
         return (new Evaluator($bytecode))->evaluate(...);
     }
-    if ($engine === 'closures') {
+    if ($engine === 'closures' || $engine === 'eager') {
         $ruleset = (new ExprCompiler($functions))->compile($trait);
 
-        return (new ExprLowering($functions))->lower($ruleset)->evaluate(...);
+        return (new ExprLowering($functions))
+            ->lower($ruleset, $engine === 'eager')
+            ->evaluate(...);
     }
     if ($engine === 'bytecode') {
         require "{$dir}/{$service}-bytecode.php";
@@ -98,7 +100,7 @@ $build = static function () use (
 
         return (new Evaluator($bytecode))->evaluate(...);
     }
-    require "{$dir}/{$service}-source.php";
+    require "{$dir}/{$service}-{$engine}.php";
     $resolver = new \Bench\Generated\Source();
 
     return $resolver->resolve(...);

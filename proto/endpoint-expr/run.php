@@ -15,13 +15,9 @@ declare(strict_types=1);
 
 [, $dir, $coldRuns, $warmRuns, $iterations] = $argv + [null, null, 15, 5, 100000];
 $bench = __DIR__ . '/bench.php';
-$cache = $dir . '/opcache-files';
-@mkdir($cache, 0777, true);
 $configs = [
     'opcache-off' => [],
     'opcache-on' => ['-d', 'zend_extension=opcache', '-d', 'opcache.enable_cli=1'],
-    'opcache-file-cache' => ['-d', 'zend_extension=opcache', '-d',
-        'opcache.enable_cli=1', '-d', "opcache.file_cache={$cache}"],
     'opcache-jit' => ['-d', 'zend_extension=opcache', '-d',
         'opcache.enable_cli=1', '-d', 'opcache.jit=tracing',
         '-d', 'opcache.jit_buffer_size=64M']
@@ -51,19 +47,18 @@ function median(array $values): float
 $results = [];
 foreach (['s3', 'sts'] as $service) {
     foreach ($configs as $name => $flags) {
-        if ($name === 'opcache-file-cache') {
-            // Prime the file cache with one run of each generated file.
-            run($flags, ['gen-cold', 'bytecode', $service, $dir]);
-            run($flags, ['gen-cold', 'source', $service, $dir]);
-        }
         $plan = [
             ['dyn-cold', 'bytecode', $coldRuns],
             ['dyn-cold', 'closures', $coldRuns],
+            ['dyn-cold', 'eager', $coldRuns],
             ['gen-cold', 'bytecode', $coldRuns],
             ['gen-cold', 'source', $coldRuns],
+            ['gen-cold', 'split', $coldRuns],
             ['warm', 'bytecode', $warmRuns],
             ['warm', 'closures', $warmRuns],
-            ['warm', 'source', $warmRuns]
+            ['warm', 'eager', $warmRuns],
+            ['warm', 'source', $warmRuns],
+            ['warm', 'split', $warmRuns]
         ];
         foreach ($plan as [$mode, $engine, $runs]) {
             if ($name === 'opcache-jit' && $mode !== 'warm') {
