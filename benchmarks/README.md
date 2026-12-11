@@ -108,6 +108,49 @@ Use either runner's `--help` option for filtering and iteration controls.
 Raw result files are written to `build/benchmarks/results/`. Set
 `SMITHY_BENCHMARK_INSTANCE` to record a stable machine or instance label.
 
+## Endpoint resolution
+
+`benchmarks/endpoint/` ports smithy-java's endpoint benchmarks, one script per
+class, with the same case names:
+
+| Script | smithy-java class | Unit |
+| --- | --- | --- |
+| `s3-endpoint.php` | `S3EndpointBenchmark` | ns |
+| `rules-program-startup.php` | `RulesProgramStartupBenchmark` | µs |
+| `endpoint-fixed-cost.php` | `EndpointFixedCostBenchmark` | ns |
+| `lambda-endpoint.php` | `LambdaEndpointBenchmark` | ns |
+
+Each case runs on four engines: `bytecode` (`BddCompiler` and the bytecode
+`Evaluator`) and `expr` (lazy `ExprLowering`) build a resolver from the
+trait. `generated-bytecode` and `generated-source` run the classes that
+`BytecodeSourceGenerator` and `SourceEmitter` write. Like smithy-java, each
+case is an `AverageTime` score with two warmup and three measured iterations.
+
+The models come from a checkout of aws/aws-models. Set
+`SMITHY_AWS_MODELS_DIR` to it before running:
+
+```shell
+export SMITHY_AWS_MODELS_DIR=/path/to/aws-models
+php -d opcache.enable_cli=1 benchmarks/endpoint/s3-endpoint.php
+php benchmarks/endpoint/compare.php build/benchmarks/results
+```
+
+Use `--help` for filtering, iteration, and engine options. Results go to
+`build/benchmarks/results/` or `SMITHY_BENCHMARK_RESULTS_DIR`.
+
+Differences from smithy-java:
+
+- `S3EndpointBenchmark` runs `paramMode=canned` and `treeMode=none` only.
+  `bound` passes typed context keys through a resolver, which the Expr path
+  does not have yet, and the other tree modes need smithy's rule-set
+  compiler. `tracedVirtualAddressing` runs on the bytecode engines only.
+- `EndpointFixedCostBenchmark` builds each BDD by hand, because smithy-php has
+  no rule-set compiler. The rules, parameters, and URLs are the same.
+- `loadBytecode` times building a `Bytecode` from the generated class's
+  arrays, because PHP has no serialized bytecode format.
+- The `aws.*` rules functions come from the test registry in
+  `tests/Client/Endpoint/Expr/Utils/`.
+
 ## Methodology
 
 - Inputs, operation metadata, protocol objects, and response fixtures are
