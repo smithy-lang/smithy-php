@@ -17,7 +17,10 @@ use Smithy\Client\Endpoint\Bytecode\RulesFunctionInterface;
  * The input is the same raw trait map the bytecode compiler takes.
  * Conditions and results become expression trees when the ruleset first
  * needs them. Literal-only maps, lists, and templates fold into a single
- * {@see Lit}.
+ * literal node.
+ *
+ * @phpstan-import-type Condition from ExprRuleset
+ * @phpstan-import-type Result from ExprRuleset
  *
  * @internal
  */
@@ -117,33 +120,36 @@ final class ExprCompiler
 
     /**
      * @param array<string, mixed> $cond
+     *
+     * @return Condition
      */
-    public function compileCondition(array $cond): ExprCondition
+    public function compileCondition(array $cond): array
     {
-        $expr = $this->compileCall([
-            'fn' => (string) ($cond['fn'] ?? ''),
-            'argv' => $cond['argv'] ?? []
-        ]);
         $assign = $cond['assign'] ?? null;
 
-        return new ExprCondition(
-            $expr,
-            $assign === null ? null : $this->registerIndex[$assign]
-        );
+        return [
+            'expr' => $this->compileCall([
+                'fn' => (string) ($cond['fn'] ?? ''),
+                'argv' => $cond['argv'] ?? []
+            ]),
+            'assign' => $assign === null ? null : $this->registerIndex[$assign]
+        ];
     }
 
     /**
      * @param array<string, mixed> $result
+     *
+     * @return Result
      */
-    public function compileResult(array $result): ExprResult
+    public function compileResult(array $result): array
     {
         if (($result['type'] ?? 'endpoint') === 'error') {
-            return new ExprResult(
-                true,
-                $this->compileTemplate($result['error'] ?? ''),
-                null,
-                null
-            );
+            return [
+                'isError' => true,
+                'value' => $this->compileTemplate($result['error'] ?? ''),
+                'headers' => null,
+                'properties' => null
+            ];
         }
 
         $endpoint = $result['endpoint'] ?? [];
@@ -156,15 +162,19 @@ final class ExprCompiler
             foreach ((array) $values as $value) {
                 $items[] = $this->compileTemplate($value);
             }
-            $headerEntries[$name] = self::fold(new ListOf($items));
+            $headerEntries[$name] = self::fold(Expr::listOf($items));
         }
 
-        return new ExprResult(
-            false,
-            $this->compileTemplate($endpoint['url'] ?? ''),
-            empty($headers) ? null : self::fold(new MapOf($headerEntries)),
-            empty($properties) ? null : $this->compileLiteral($properties)
-        );
+        return [
+            'isError' => false,
+            'value' => $this->compileTemplate($endpoint['url'] ?? ''),
+            'headers' => empty($headers)
+                ? null
+                : self::fold(Expr::mapOf($headerEntries)),
+            'properties' => empty($properties)
+                ? null
+                : $this->compileLiteral($properties)
+        ];
     }
 
     private function compileLiteral(mixed $value): Expr
@@ -176,19 +186,19 @@ final class ExprCompiler
                     $items[] = $this->compileLiteral($item);
                 }
 
-                return self::fold(new ListOf($items));
+                return self::fold(Expr::listOf($items));
             }
             $entries = [];
             foreach ($value as $key => $item) {
                 $entries[$key] = $this->compileLiteral($item);
             }
 
-            return self::fold(new MapOf($entries));
+            return self::fold(Expr::mapOf($entries));
         }
 
         return \is_string($value)
             ? $this->compileTemplate($value)
-            : new Lit($value);
+            : Expr::lit($value);
     }
 
     /**
@@ -203,17 +213,19 @@ final class ExprCompiler
             return $this->compileCall($expr);
         }
         if (!\is_string($expr)) {
-            return new Lit($expr);
+            return Expr::lit($expr);
         }
 
         $parts = [];
         foreach (self::splitTemplate($expr) as [$kind, $text]) {
             $parts[] = $kind === 'lit'
-                ? new Lit($text)
+                ? Expr::lit($text)
                 : $this->templateRef($text);
         }
 
-        return \count($parts) === 1 ? $parts[0] : self::fold(new Concat($parts));
+        return \count($parts) === 1
+            ? $parts[0]
+            : self::fold(Expr::concat($parts));
     }
 
     private function templateRef(string $path): Expr
@@ -223,13 +235,13 @@ final class ExprCompiler
             return $this->reg($path, 'template');
         }
 
-        return new Access(
+        return Expr::access(
             $this->reg(\substr($path, 0, $hash), 'template'),
             \explode('#', \substr($path, $hash + 1))
         );
     }
 
-    private function reg(string $name, string $what): Reg
+    private function reg(string $name, string $what): Expr
     {
         $index = $this->registerIndex[$name] ?? null;
         if ($index === null) {
@@ -240,7 +252,7 @@ final class ExprCompiler
             );
         }
 
-        return new Reg($index, $name);
+        return Expr::reg($index);
     }
 
     /**
@@ -255,7 +267,7 @@ final class ExprCompiler
             && isset($argv[0], $argv[1])
             && \is_string($argv[1])
         ) {
-            return new Access(
+            return Expr::access(
                 $this->compileTemplate($argv[0]),
                 self::parsePropertyPath($argv[1])
             );
@@ -283,7 +295,7 @@ final class ExprCompiler
             );
         }
 
-        return new Call($fn, $args);
+        return Expr::call($fn, $args);
     }
 
     /**
@@ -291,41 +303,26 @@ final class ExprCompiler
      */
     private static function fold(Expr $expr): Expr
     {
-        if ($expr instanceof Concat) {
-            $out = '';
-            foreach ($expr->parts as $part) {
-                if (!$part instanceof Lit) {
-                    return $expr;
-                }
-                $out .= $part->value;
-            }
-
-            return new Lit($out);
-        }
-        if ($expr instanceof ListOf) {
-            $out = [];
-            foreach ($expr->items as $item) {
-                if (!$item instanceof Lit) {
-                    return $expr;
-                }
-                $out[] = $item->value;
-            }
-
-            return new Lit($out);
-        }
-        if ($expr instanceof MapOf) {
-            $out = [];
-            foreach ($expr->entries as $key => $item) {
-                if (!$item instanceof Lit) {
-                    return $expr;
-                }
-                $out[$key] = $item->value;
-            }
-
-            return new Lit($out);
+        if ($expr->kind !== ExprKind::Concat
+            && $expr->kind !== ExprKind::ListOf
+            && $expr->kind !== ExprKind::MapOf
+        ) {
+            return $expr;
         }
 
-        return $expr;
+        $out = $expr->kind === ExprKind::Concat ? '' : [];
+        foreach ($expr->children as $key => $child) {
+            if (!$child->isLit()) {
+                return $expr;
+            }
+            if (\is_string($out)) {
+                $out .= $child->value;
+            } else {
+                $out[$key] = $child->value;
+            }
+        }
+
+        return Expr::lit($out);
     }
 
     /**

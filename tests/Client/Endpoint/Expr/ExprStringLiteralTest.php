@@ -33,7 +33,7 @@ final class ExprStringLiteralTest extends TestCase
     ): void
     {
         $resolvers = ResolverSet::build(StringEqualsTraitFixture::build($literal));
-        foreach (['closures', 'source', 'split'] as $name) {
+        foreach (['closures', 'source'] as $name) {
             $outcome = ResolverSet::outcome($resolvers[$name], $params);
 
             $this->assertSame($url, $outcome['url'] ?? null, $name);

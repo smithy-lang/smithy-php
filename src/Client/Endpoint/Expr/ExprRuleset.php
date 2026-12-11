@@ -21,16 +21,28 @@ use Smithy\Client\Endpoint\Bytecode\Compiler\BddCompiler;
  * Result reference `RESULT_OFFSET + n` selects result `n - 1`. Reference
  * `RESULT_OFFSET` is the implicit no-match result.
  *
+ * A condition holds when its expression is neither null nor false, and it
+ * stores its value in the `assign` register when one is given. A result is
+ * either an error message in `value`, or an endpoint whose URL is `value`.
+ *
+ * @phpstan-type Condition array{expr: Expr, assign: int|null}
+ * @phpstan-type Result array{
+ *     isError: bool,
+ *     value: Expr,
+ *     headers: Expr|null,
+ *     properties: Expr|null
+ * }
+ *
  * @internal
  */
 final class ExprRuleset
 {
     public const RESULT_OFFSET = 100_000_000;
 
-    /** @var array<int, ExprCondition> */
+    /** @var array<int, Condition> */
     private array $conditionCache = [];
 
-    /** @var array<int, ExprResult> */
+    /** @var array<int, Result> */
     private array $resultCache = [];
 
     /** @var list<int>|null */
@@ -69,7 +81,10 @@ final class ExprRuleset
         return \count($this->rawResults);
     }
 
-    public function condition(int $index): ExprCondition
+    /**
+     * @return Condition
+     */
+    public function condition(int $index): array
     {
         return $this->conditionCache[$index]
             ??= $this->compiler->compileCondition($this->rawConditions[$index]);
@@ -77,8 +92,10 @@ final class ExprRuleset
 
     /**
      * @param int $index Zero-based index into the modeled results.
+     *
+     * @return Result
      */
-    public function result(int $index): ExprResult
+    public function result(int $index): array
     {
         return $this->resultCache[$index]
             ??= $this->compiler->compileResult($this->rawResults[$index]);

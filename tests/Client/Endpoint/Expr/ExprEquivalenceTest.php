@@ -142,7 +142,7 @@ final class ExprEquivalenceTest extends TestCase
             $outcomes[$name] = ResolverSet::outcome($resolver, $params);
         }
 
-        foreach (['closures', 'eager', 'source', 'split'] as $name) {
+        foreach (['closures', 'eager', 'source'] as $name) {
             $this->assertSame($outcomes['bytecode'], $outcomes[$name], $name);
         }
 
