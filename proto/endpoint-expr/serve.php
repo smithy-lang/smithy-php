@@ -22,8 +22,7 @@ $requests = (int) $requests;
 $port = (int) $port;
 $models = $_SERVER['AWS_MODELS_DIR']
     ?? '/Users/obrins/Development/smithy-php/aws-models';
-$engines = ['bytecode-class', 'bytecode-dyn', 'closures', 'eager', 'source',
-    'split'];
+$engines = ['bytecode-class', 'bytecode-dyn', 'closures', 'eager', 'source'];
 
 $cmd = [PHP_BINARY, '-n', '-d', 'zend_extension=opcache',
     '-d', 'opcache.enable=1', '-d', 'opcache.memory_consumption=128',

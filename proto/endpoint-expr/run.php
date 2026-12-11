@@ -53,12 +53,10 @@ foreach (['s3', 'sts'] as $service) {
             ['dyn-cold', 'eager', $coldRuns],
             ['gen-cold', 'bytecode', $coldRuns],
             ['gen-cold', 'source', $coldRuns],
-            ['gen-cold', 'split', $coldRuns],
             ['warm', 'bytecode', $warmRuns],
             ['warm', 'closures', $warmRuns],
             ['warm', 'eager', $warmRuns],
-            ['warm', 'source', $warmRuns],
-            ['warm', 'split', $warmRuns]
+            ['warm', 'source', $warmRuns]
         ];
         foreach ($plan as [$mode, $engine, $runs]) {
             if ($name === 'opcache-jit' && $mode !== 'warm') {

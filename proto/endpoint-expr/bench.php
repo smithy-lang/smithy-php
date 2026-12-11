@@ -90,9 +90,11 @@ $build = static function () use (
     if ($engine === 'closures' || $engine === 'eager') {
         $ruleset = (new ExprCompiler($functions))->compile($trait);
 
-        return (new ExprLowering($functions))
-            ->lower($ruleset, $engine === 'eager')
-            ->evaluate(...);
+        return (new ExprLowering(
+            $ruleset,
+            $functions,
+            eager: $engine === 'eager'
+        ))->evaluate(...);
     }
     if ($engine === 'bytecode') {
         require "{$dir}/{$service}-bytecode.php";
@@ -109,13 +111,11 @@ $build = static function () use (
 if ($mode === 'dyn-cold') {
     // Load every class involved before the clock starts.
     foreach ([BddCompiler::class, Evaluator::class, ExprCompiler::class,
-        ExprLowering::class, \Smithy\Client\Endpoint\Expr\ClosureEvaluator::class,
-        \Smithy\Client\Endpoint\Expr\ExprRuntime::class,
+        ExprLowering::class, \Smithy\Client\Endpoint\Expr\ExprRuntime::class,
         \Smithy\Client\Endpoint\Bytecode\Bytecode::class] as $c) {
         class_exists($c);
     }
-    foreach (['Lit', 'Reg', 'Concat', 'Access', 'Call', 'MapOf', 'ListOf',
-        'ExprCondition', 'ExprResult', 'ExprRuleset'] as $c) {
+    foreach (['Expr', 'ExprKind', 'ExprRuleset'] as $c) {
         class_exists("Smithy\\Client\\Endpoint\\Expr\\{$c}");
     }
     class_exists(\Smithy\Core\Endpoint\Endpoint::class);
