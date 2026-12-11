@@ -14,7 +14,7 @@ namespace Smithy\Client\Endpoint\Expr;
  *
  * @internal
  */
-enum ExprKind
+enum ExprType
 {
     /** A constant value. */
     case Lit;

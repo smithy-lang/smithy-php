@@ -206,7 +206,7 @@ final class SourceEmitter
             $out .= '        ' . $target($ref) . ":\n";
             if ($condition['assign'] === null) {
                 $expr = $this->expr($condition['expr']);
-                $test = $condition['expr']->kind === ExprKind::Call
+                $test = $condition['expr']->type === ExprType::Call
                     && isset(self::BOOLEAN_FUNCTIONS[$condition['expr']->name])
                         ? $expr
                         : "({$expr} ?? false) !== false";
@@ -281,7 +281,7 @@ final class SourceEmitter
                 . $this->expr($result['headers']) . ')';
         }
         $url = $result['value']->isLit()
-            || $result['value']->kind === ExprKind::Concat
+            || $result['value']->type === ExprType::Concat
                 ? $value
                 : "ExprRuntime::url({$value})";
 
@@ -295,17 +295,17 @@ final class SourceEmitter
 
     private function expr(Expr $expr): string
     {
-        return match ($expr->kind) {
-            ExprKind::Lit => self::lit($expr->value),
-            ExprKind::Reg => "\$r{$expr->index}",
-            ExprKind::Concat => $this->concat($expr),
-            ExprKind::Access => $this->access($expr),
-            ExprKind::ListOf => '[' . \implode(
+        return match ($expr->type) {
+            ExprType::Lit => self::lit($expr->value),
+            ExprType::Reg => "\$r{$expr->index}",
+            ExprType::Concat => $this->concat($expr),
+            ExprType::Access => $this->access($expr),
+            ExprType::ListOf => '[' . \implode(
                 ', ',
                 \array_map($this->expr(...), $expr->children)
             ) . ']',
-            ExprKind::MapOf => $this->map($expr),
-            ExprKind::Call => $this->call($expr)
+            ExprType::MapOf => $this->map($expr),
+            ExprType::Call => $this->call($expr)
         };
     }
 

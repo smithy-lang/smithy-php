@@ -212,14 +212,14 @@ final class ExprLowering
      */
     private function expr(Expr $expr): \Closure
     {
-        return match ($expr->kind) {
-            ExprKind::Lit => $this->lit($expr->value),
-            ExprKind::Reg => $this->reg($expr->index),
-            ExprKind::Concat => $this->concat($expr),
-            ExprKind::Access => $this->access($expr),
-            ExprKind::ListOf => $this->list($expr),
-            ExprKind::MapOf => $this->map($expr),
-            ExprKind::Call => $this->call($expr)
+        return match ($expr->type) {
+            ExprType::Lit => $this->lit($expr->value),
+            ExprType::Reg => $this->reg($expr->index),
+            ExprType::Concat => $this->concat($expr),
+            ExprType::Access => $this->access($expr),
+            ExprType::ListOf => $this->list($expr),
+            ExprType::MapOf => $this->map($expr),
+            ExprType::Call => $this->call($expr)
         };
     }
 
