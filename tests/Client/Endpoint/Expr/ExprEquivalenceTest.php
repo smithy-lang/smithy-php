@@ -20,7 +20,7 @@ use Smithy\Tests\Codegen\Generator\Fixtures\EndpointRulesetFixtures;
  *
  * Cases come from the repo's endpoint ruleset fixtures and from the
  * `endpoint-bdd-1.json` and `endpoint-tests-1.json` files of the S3 and STS
- * models. Set `AWS_MODELS_DIR` to a checkout of aws/aws-models to run the
+ * models. Set `SMITHY_AWS_MODELS_DIR` to a checkout of aws/aws-models to run the
  * model cases.
  */
 final class ExprEquivalenceTest extends TestCase
@@ -60,6 +60,15 @@ final class ExprEquivalenceTest extends TestCase
         array $expect
     ): void
     {
+        if ($service === '') {
+            $this->markTestSkipped(
+                'AWS model cases skipped. Set SMITHY_AWS_MODELS_DIR to a '
+                    . 'checkout of aws/aws-models (s3/2006-03-01 and '
+                    . 'sts/2011-06-15 with endpoint-bdd-1.json and '
+                    . 'endpoint-tests-1.json). Looked in: '
+                    . self::modelsDir()
+            );
+        }
         $outcome = $this->assertSameOutcome(
             $service,
             self::loadTrait($service),
@@ -94,11 +103,13 @@ final class ExprEquivalenceTest extends TestCase
      */
     public static function modelProvider(): iterable
     {
+        $found = false;
         foreach (self::MODELS as $service => $dir) {
             $file = self::modelsDir() . "/{$dir}/endpoint-tests-1.json";
             if (!\is_file($file)) {
                 continue;
             }
+            $found = true;
             $tests = \json_decode((string) \file_get_contents($file), true);
             foreach ($tests['testCases'] as $i => $case) {
                 yield "{$service} #{$i} {$case['documentation']}" => [
@@ -107,6 +118,9 @@ final class ExprEquivalenceTest extends TestCase
                     $case['expect']
                 ];
             }
+        }
+        if (!$found) {
+            yield 'AWS models not found' => ['', [], []];
         }
     }
 
@@ -148,7 +162,10 @@ final class ExprEquivalenceTest extends TestCase
 
     private static function modelsDir(): string
     {
-        return \getenv('AWS_MODELS_DIR')
-            ?: '/Users/obrins/Development/smithy-php/aws-models';
+        $dir = \getenv('SMITHY_AWS_MODELS_DIR');
+
+        return $dir === false || $dir === ''
+            ? '/Users/obrins/Development/smithy-php/aws-models'
+            : $dir;
     }
 }
