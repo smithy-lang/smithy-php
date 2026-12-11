@@ -160,7 +160,7 @@ final class SourceEmitter
     private function diagram(ExprRuleset $ruleset): string
     {
         $offset = ExprRuleset::RESULT_OFFSET;
-        $nodes = $ruleset->nodes;
+        $nodes = $ruleset->nodes();
         $out = '';
         $usedResults = [];
         $noMatch = false;
@@ -199,7 +199,7 @@ final class SourceEmitter
             }
             $visited[$ref] = true;
             $base = (($ref > 0 ? $ref : -$ref) - 1) * 3;
-            $condition = $ruleset->conditions[$nodes[$base]];
+            $condition = $ruleset->condition($nodes[$base]);
             $true = $nodes[$base + ($ref > 0 ? 1 : 2)];
             $false = $nodes[$base + ($ref > 0 ? 2 : 1)];
 
@@ -247,7 +247,7 @@ final class SourceEmitter
         \ksort($usedResults);
         foreach (\array_keys($usedResults) as $n) {
             $out .= "        R{$n}:\n"
-                . $this->result($ruleset->results[$n - 1]);
+                . $this->result($ruleset->result($n - 1));
         }
 
         return $out;

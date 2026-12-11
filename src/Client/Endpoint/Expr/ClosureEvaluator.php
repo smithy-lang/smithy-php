@@ -23,19 +23,38 @@ use Smithy\Core\Endpoint\Endpoint;
  */
 final class ClosureEvaluator
 {
-    /**
-     * @param list<mixed> $defaults Initial register values.
-     * @param list<\Closure(array<int, mixed>): mixed> $conditions
-     * @param list<int|null> $assigns Register assigned by each condition.
-     * @param list<(\Closure(array<int, mixed>): Endpoint)|null> $results
-     */
+    /** @var array<int, \Closure(array<int, mixed>): mixed> */
+    private array $conditions = [];
+
+    /** @var array<int, \Closure(array<int, mixed>): Endpoint> */
+    private array $results = [];
+
+    /** @var list<mixed> Initial register values. */
+    private readonly array $defaults;
+
     public function __construct(
         private readonly ExprRuleset $ruleset,
-        private readonly array $defaults,
-        private readonly array $conditions,
-        private readonly array $assigns,
-        private readonly array $results
-    ) {}
+        private readonly ExprLowering $lowering
+    ) {
+        $defaults = [];
+        foreach ($ruleset->registers as $def) {
+            $defaults[] = $def['default'];
+        }
+        $this->defaults = $defaults;
+    }
+
+    /**
+     * Lower every condition and result now.
+     */
+    public function lowerAll(): void
+    {
+        for ($i = 0; $i < $this->ruleset->conditionCount(); $i++) {
+            $this->lowerCondition($i);
+        }
+        for ($i = 0; $i < $this->ruleset->resultCount(); $i++) {
+            $this->lowerResult($i);
+        }
+    }
 
     /**
      * @param array<string, mixed> $params Named endpoint parameter values.
@@ -55,14 +74,15 @@ final class ClosureEvaluator
         }
         $this->validate($regs);
 
-        $nodes = $ruleset->nodes;
+        $nodes = $ruleset->nodes();
         $ref = $ruleset->root;
         $offset = ExprRuleset::RESULT_OFFSET;
         while (($ref > 1 && $ref < $offset) || ($ref < -1 && $ref > -$offset)) {
             $base = ($ref > 0 ? $ref - 1 : -$ref - 1) * 3;
             $cond = $nodes[$base];
-            $value = ($this->conditions[$cond])($regs);
-            $assign = $this->assigns[$cond];
+            $fn = $this->conditions[$cond] ?? $this->lowerCondition($cond);
+            $value = $fn($regs);
+            $assign = $ruleset->condition($cond)->assign;
             if ($assign !== null) {
                 $regs[$assign] = $value;
             }
@@ -70,16 +90,35 @@ final class ClosureEvaluator
             $ref = $take ? $nodes[$base + 1] : $nodes[$base + 2];
         }
 
-        $result = $ref >= $offset
-            ? ($this->results[$ref - $offset] ?? null)
-            : null;
-        if ($result === null) {
+        $index = $ref - $offset;
+        if ($index < 1 || $index > $ruleset->resultCount()) {
             throw new RulesEvaluationException(
                 'No endpoint matched the supplied parameters'
             );
         }
+        $result = $this->results[$index - 1] ?? $this->lowerResult($index - 1);
 
         return $result($regs);
+    }
+
+    /**
+     * @return \Closure(array<int, mixed>): mixed
+     */
+    private function lowerCondition(int $index): \Closure
+    {
+        return $this->conditions[$index] = $this->lowering->condition(
+            $this->ruleset->condition($index)
+        );
+    }
+
+    /**
+     * @return \Closure(array<int, mixed>): Endpoint
+     */
+    private function lowerResult(int $index): \Closure
+    {
+        return $this->results[$index] = $this->lowering->result(
+            $this->ruleset->result($index)
+        );
     }
 
     /**
