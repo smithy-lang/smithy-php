@@ -89,6 +89,7 @@ foreach ($cases as $id => $case) {
             continue;
         }
         $d = $divisor($case['unit']);
+        $decimals = $case['unit'] === 'bytes' ? 0 : ($d === 1 ? 1 : 2);
         $b = $median($case['means']) / $d;
         $a = $median($cases[$afterId]['means']) / $d;
         $name = \str_replace(
@@ -101,13 +102,13 @@ foreach ($cases as $id => $case) {
             $name,
             $before,
             $after,
-            $case['unit'] === 'us' ? 'us' : 'ns',
-            \number_format($b, $d === 1 ? 1 : 2),
-            \number_format($case['min'] / $d, $d === 1 ? 1 : 2),
-            \number_format($case['max'] / $d, $d === 1 ? 1 : 2),
-            \number_format($a, $d === 1 ? 1 : 2),
-            \number_format($cases[$afterId]['min'] / $d, $d === 1 ? 1 : 2),
-            \number_format($cases[$afterId]['max'] / $d, $d === 1 ? 1 : 2),
+            $case['unit'],
+            \number_format($b, $decimals),
+            \number_format($case['min'] / $d, $decimals),
+            \number_format($case['max'] / $d, $decimals),
+            \number_format($a, $decimals),
+            \number_format($cases[$afterId]['min'] / $d, $decimals),
+            \number_format($cases[$afterId]['max'] / $d, $decimals),
             $a / $b,
             \count($case['means'])
         );

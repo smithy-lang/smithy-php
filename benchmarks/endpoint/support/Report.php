@@ -21,7 +21,7 @@ final class Report
 
     /**
      * @param string $suite Result file prefix and heading.
-     * @param string $unit `ns` or `us`, matching the smithy-java benchmark.
+     * @param string $unit `ns` or `us` for times, or `bytes` for sizes.
      */
     public function __construct(
         private readonly string $suite,
@@ -45,12 +45,12 @@ final class Report
     {
         $this->entries[] = ['id' => $id] + $stats;
         \printf(
-            "%-110s %s (%s - %s) %s/op\n",
+            "%-110s %s (%s - %s) %s\n",
             $id,
             $this->format($stats['mean_ns']),
             $this->format($stats['min_ns']),
             $this->format($stats['max_ns']),
-            $this->unit
+            $this->unit === 'bytes' ? 'bytes' : $this->unit . '/op'
         );
     }
 
@@ -93,9 +93,11 @@ final class Report
 
     private function format(float $nanoseconds): string
     {
-        return $this->unit === 'us'
-            ? \number_format($nanoseconds / 1000, 3)
-            : \number_format($nanoseconds, 1);
+        return match ($this->unit) {
+            'us' => \number_format($nanoseconds / 1000, 3),
+            'bytes' => \number_format($nanoseconds, 0),
+            default => \number_format($nanoseconds, 1)
+        };
     }
 
     private function revision(): string

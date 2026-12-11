@@ -110,8 +110,11 @@ Raw result files are written to `build/benchmarks/results/`. Set
 
 ## Endpoint resolution
 
-`benchmarks/endpoint/` ports smithy-java's endpoint benchmarks, one script per
-class, with the same case names:
+`benchmarks/endpoint/` holds two sets of endpoint benchmarks. They share one
+harness and one output format, so `compare.php` reads both.
+
+**Ports of smithy-java's endpoint benchmarks**, one script per class, with the
+same case names:
 
 | Script | smithy-java class | Unit |
 | --- | --- | --- |
@@ -119,6 +122,26 @@ class, with the same case names:
 | `rules-program-startup.php` | `RulesProgramStartupBenchmark` | µs |
 | `endpoint-fixed-cost.php` | `EndpointFixedCostBenchmark` | ns |
 | `lambda-endpoint.php` | `LambdaEndpointBenchmark` | ns |
+
+**smithy-php's own benchmarks.** These are not ports. Each script says so in
+its header comment, and each takes `service` as a case parameter (`s3` or
+`sts`):
+
+| Script | Class | What it measures | Unit |
+| --- | --- | --- | --- |
+| `warm-resolve.php` | `WarmResolveBenchmark` | `resolveMixed`: one warm resolve, cycling through typical requests | ns |
+| `cold-start.php` | `ColdStartBenchmark` | `dynamicBuild`, `dynamicBuildAndFirstResolve`, `generatedLoadAndFirstResolve`, each in a fresh PHP process | ns |
+| `shared-opcache-request.php` | `SharedOpcacheRequestBenchmark` | `createResolver`, `firstResolve`, `createAndResolve`, `traitJsonDecode` per request, with opcache shared across requests (S3) | ns |
+| `footprint.php` | `FootprintBenchmark` | `generatedFileSize`, `opcacheMemory`, `peakMemory` | bytes |
+
+`cold-start.php` and `footprint.php` start one PHP process per sample, with
+the parent's opcache and JIT settings. `shared-opcache-request.php` starts
+`php -S` bound to `127.0.0.1` on a free port, sends it one request at a time,
+and stops it when the script ends. For these three, an iteration scores the
+mean of `--samples` processes or requests (default 10), and the warmup and
+iteration counts are the same as for the other scripts. First-use numbers
+include the JIT's own compile time when the tracing JIT is on. Run with
+`-d opcache.jit=disable` to measure the default configuration.
 
 Each case runs on four engines: `bytecode` (`BddCompiler` and the bytecode
 `Evaluator`) and `expr` (lazy `ExprLowering`) build a resolver from the
@@ -133,6 +156,13 @@ The models come from a checkout of aws/aws-models. Set
 export SMITHY_AWS_MODELS_DIR=/path/to/aws-models
 php -d opcache.enable_cli=1 benchmarks/endpoint/s3-endpoint.php
 php benchmarks/endpoint/compare.php build/benchmarks/results
+```
+
+```shell
+php -d opcache.enable_cli=1 benchmarks/endpoint/warm-resolve.php
+php -d opcache.enable_cli=1 -d opcache.jit=disable benchmarks/endpoint/cold-start.php
+php -d opcache.enable_cli=1 -d opcache.jit=disable benchmarks/endpoint/shared-opcache-request.php
+php -d opcache.enable_cli=1 benchmarks/endpoint/footprint.php
 ```
 
 Use `--help` for filtering, iteration, and engine options. Results go to

@@ -29,6 +29,17 @@ final class Models
     }
 
     /**
+     * Return the path of a trait file, for processes that read it themselves.
+     */
+    public static function traitFile(string $servicePath): string
+    {
+        self::read($servicePath . '/endpoint-bdd-1.json');
+
+        return (string) \getenv('SMITHY_AWS_MODELS_DIR') . '/' . $servicePath
+            . '/endpoint-bdd-1.json';
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     public static function testCases(string $servicePath): array

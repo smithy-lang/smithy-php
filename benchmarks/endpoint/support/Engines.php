@@ -50,9 +50,15 @@ final class Engines
     /** @var array<string, RulesFunctionInterface> */
     private readonly array $functions;
 
-    private readonly string $bytecodeClass;
+    /** Generated `Bytecode` holder class, and the file that defines it. */
+    public readonly string $bytecodeClass;
 
-    private readonly string $sourceClass;
+    public readonly string $bytecodeFile;
+
+    /** Emitted resolver class, and the file that defines it. */
+    public readonly string $sourceClass;
+
+    public readonly string $sourceFile;
 
     /** @var array{bytecode: int, source: int} Generated file sizes in bytes. */
     public readonly array $generatedSizes;
@@ -64,7 +70,7 @@ final class Engines
         private readonly array $trait,
         string $root
     ) {
-        $this->functions = StdFunctions::all() + AwsFunctions::all();
+        $this->functions = self::registry();
 
         $id = ++self::$counter;
         $namespace = 'Smithy\\Benchmarks\\Endpoint\\Generated';
@@ -100,7 +106,20 @@ final class Engines
         require_once "{$directory}/{$bytecodeName}.php";
         require_once "{$directory}/{$sourceName}.php";
         $this->bytecodeClass = "{$namespace}\\{$bytecodeName}";
+        $this->bytecodeFile = "{$directory}/{$bytecodeName}.php";
         $this->sourceClass = "{$namespace}\\{$sourceName}";
+        $this->sourceFile = "{$directory}/{$sourceName}.php";
+    }
+
+    /**
+     * Return the rules functions: the standard library and the `aws.*`
+     * functions from the test registry.
+     *
+     * @return array<string, RulesFunctionInterface>
+     */
+    public static function registry(): array
+    {
+        return StdFunctions::all() + AwsFunctions::all();
     }
 
     /**
@@ -115,7 +134,7 @@ final class Engines
         $trait = $this->trait;
 
         return match ($engine) {
-            'bytecode', 'expr' => fn(): \Closure => $this->createDynamic(
+            'bytecode', 'expr' => fn(): \Closure => self::createDynamic(
                 $engine,
                 $trait
             ),
@@ -137,17 +156,18 @@ final class Engines
      *
      * @return \Closure(array<string, mixed>): Endpoint
      */
-    public function createDynamic(string $engine, array $trait): \Closure
+    public static function createDynamic(string $engine, array $trait): \Closure
     {
+        $functions = self::registry();
         if ($engine === 'bytecode') {
             return (new Evaluator(
-                (new BddCompiler($this->functions))->compile($trait)
+                (new BddCompiler($functions))->compile($trait)
             ))->evaluate(...);
         }
         if ($engine === 'expr') {
             return (new ExprLowering(
-                (new ExprCompiler($this->functions))->compile($trait),
-                $this->functions
+                (new ExprCompiler($functions))->compile($trait),
+                $functions
             ))->evaluate(...);
         }
 
