@@ -38,6 +38,9 @@ final class SourceEmitter
     /** @var list<string> */
     private array $slotNames = [];
 
+    /** Whether registers live in an array passed between state methods. */
+    private bool $split = false;
+
     /**
      * @param array<string, RulesFunctionInterface> $functions
      */
@@ -48,17 +51,27 @@ final class SourceEmitter
      *
      * @param string $namespace Namespace of the emitted class.
      * @param string $class Short name of the emitted class.
+     * @param bool $split Emit one method per BDD state and per result
+     *     instead of one method with `goto` labels.
      */
     public function emit(
         ExprRuleset $ruleset,
         string $namespace,
-        string $class
+        string $class,
+        bool $split = false
     ): string
     {
         $this->resetSlots();
+        $this->split = $split;
 
-        $body = $this->prologue($ruleset)
-            . $this->diagram($ruleset);
+        $body = $this->prologue($ruleset);
+        $methods = '';
+        if ($split) {
+            [$entry, $methods] = $this->splitDiagram($ruleset);
+            $body .= $entry;
+        } else {
+            $body .= $this->diagram($ruleset);
+        }
 
         $props = '';
         $init = '';
@@ -103,7 +116,14 @@ final class SourceEmitter
             . "    public function resolve(array \$params): Endpoint\n"
             . "    {\n"
             . $body
-            . "    }\n}\n";
+            . "    }\n"
+            . $methods
+            . "}\n";
+    }
+
+    private function reg(int $index): string
+    {
+        return $this->split ? "\$r[{$index}]" : "\$r{$index}";
     }
 
     private function resetSlots(): void
@@ -115,22 +135,30 @@ final class SourceEmitter
     private function prologue(ExprRuleset $ruleset): string
     {
         $out = '';
-        $isInput = [];
-        foreach ($ruleset->inputs as $name => $reg) {
-            $isInput[$reg] = true;
-            $default = self::lit($ruleset->registers[$reg]['default']);
-            $out .= "        \$r{$reg} = \$params[" . self::lit($name)
-                . "] ?? {$default};\n";
-        }
+        $inputNames = \array_flip($ruleset->inputs);
+        $cells = [];
         foreach (\array_keys($ruleset->registers) as $reg) {
-            if (!isset($isInput[$reg])) {
-                $out .= "        \$r{$reg} = null;\n";
+            if (isset($inputNames[$reg])) {
+                $default = self::lit($ruleset->registers[$reg]['default']);
+                $value = '$params[' . self::lit($inputNames[$reg])
+                    . "] ?? {$default}";
+            } else {
+                $value = 'null';
             }
+            if ($this->split) {
+                $cells[] = "{$reg} => {$value}";
+            } else {
+                $out .= "        \$r{$reg} = {$value};\n";
+            }
+        }
+        if ($this->split) {
+            $out .= "        \$r = [\n            "
+                . \implode(",\n            ", $cells) . "\n        ];\n";
         }
 
         foreach ($ruleset->inputs as $name => $reg) {
             $def = $ruleset->registers[$reg];
-            $var = "\$r{$reg}";
+            $var = $this->reg($reg);
             if ($def['required']) {
                 $message = "Required endpoint parameter {$name} must not be null.";
                 $out .= "        if ({$var} === null) {\n"
@@ -214,7 +242,7 @@ final class SourceEmitter
                     ? $expr
                     : "({$expr} ?? false) !== false";
             } else {
-                $var = "\$r{$condition->assign}";
+                $var = $this->reg($condition->assign);
                 $out .= "        {$var} = " . $this->expr($condition->expr)
                     . ";\n";
                 $test = "{$var} !== null && {$var} !== false";
@@ -251,6 +279,98 @@ final class SourceEmitter
         }
 
         return $out;
+    }
+
+    /**
+     * Emit the entry call, then one method per reachable state and result.
+     *
+     * @return array{0:string, 1:string} The tail of `resolve()` and the
+     *     extra methods.
+     */
+    private function splitDiagram(ExprRuleset $ruleset): array
+    {
+        $offset = ExprRuleset::RESULT_OFFSET;
+        $nodes = $ruleset->nodes();
+        $usedResults = [];
+        $noMatch = false;
+        $target = function (int $ref) use (
+            $offset,
+            &$usedResults,
+            &$noMatch
+        ): string {
+            if ($ref >= $offset + 1) {
+                $usedResults[$ref - $offset] = true;
+
+                return '$this->r' . ($ref - $offset) . '($r)';
+            }
+            if ($ref >= $offset || $ref === 1 || $ref === -1) {
+                $noMatch = true;
+
+                return '$this->noMatch()';
+            }
+
+            return '$this->' . ($ref > 0 ? "n{$ref}" : 'm' . -$ref) . '($r)';
+        };
+        $isNode = static fn(int $ref): bool
+            => ($ref > 1 && $ref < $offset) || ($ref < -1 && $ref > -$offset);
+
+        $entry = '        return ' . $target($ruleset->root) . ";\n";
+        $methods = '';
+        $visited = [];
+        $stack = [$ruleset->root];
+        while ($stack !== []) {
+            $ref = \array_pop($stack);
+            if (!$isNode($ref) || isset($visited[$ref])) {
+                continue;
+            }
+            $visited[$ref] = true;
+            $base = (($ref > 0 ? $ref : -$ref) - 1) * 3;
+            $condition = $ruleset->condition($nodes[$base]);
+            $true = $nodes[$base + ($ref > 0 ? 1 : 2)];
+            $false = $nodes[$base + ($ref > 0 ? 2 : 1)];
+
+            $body = '';
+            if ($condition->assign === null) {
+                $expr = $this->expr($condition->expr);
+                $test = isset(self::BOOLEAN_FUNCTIONS[
+                    $condition->expr instanceof Call
+                        ? $condition->expr->fn
+                        : ''
+                ])
+                    ? $expr
+                    : "({$expr} ?? false) !== false";
+            } else {
+                $var = $this->reg($condition->assign);
+                $body .= "        {$var} = " . $this->expr($condition->expr)
+                    . ";\n";
+                $test = "{$var} !== null && {$var} !== false";
+            }
+            $body .= "        if ({$test}) {\n            return "
+                . $target($true) . ";\n        }\n\n        return "
+                . $target($false) . ";\n";
+            $name = $ref > 0 ? "n{$ref}" : 'm' . -$ref;
+            $methods .= "\n    /**\n     * @param array<int, mixed> \$r\n"
+                . "     */\n    private function {$name}(array &\$r): Endpoint\n"
+                . "    {\n{$body}    }\n";
+            $stack[] = $true;
+            $stack[] = $false;
+        }
+
+        \ksort($usedResults);
+        foreach (\array_keys($usedResults) as $n) {
+            $methods .= "\n    /**\n     * @param array<int, mixed> \$r\n"
+                . "     */\n    private function r{$n}(array \$r): Endpoint\n"
+                . "    {\n" . $this->result($ruleset->result($n - 1))
+                . "    }\n";
+        }
+        if ($noMatch) {
+            $methods .= "\n    private function noMatch(): never\n    {\n"
+                . "        throw new RulesEvaluationException(\n"
+                . "            'No endpoint matched the supplied parameters'\n"
+                . "        );\n    }\n";
+        }
+
+        return [$entry, $methods];
     }
 
     private function result(ExprResult $result): string
@@ -295,7 +415,7 @@ final class SourceEmitter
     {
         return match (true) {
             $expr instanceof Lit => self::lit($expr->value),
-            $expr instanceof Reg => "\$r{$expr->index}",
+            $expr instanceof Reg => $this->reg($expr->index),
             $expr instanceof Concat => $this->concat($expr),
             $expr instanceof Access => $this->access($expr),
             $expr instanceof ListOf => '[' . \implode(
