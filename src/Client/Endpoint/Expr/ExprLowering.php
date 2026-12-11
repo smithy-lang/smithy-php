@@ -14,73 +14,177 @@ use Smithy\Client\Endpoint\Bytecode\RulesFunctionInterface;
 use Smithy\Core\Endpoint\Endpoint;
 
 /**
- * Lower an {@see ExprRuleset} into nested closures.
+ * Resolve endpoints from an {@see ExprRuleset} through nested closures.
  *
- * Every expression becomes a closure over the register list. Closures are
- * built once and the {@see ClosureEvaluator} runs them for each request.
- * Common shapes such as `isSet(param)` and `stringEquals(param, "x")`
- * lower to a single closure with no child calls.
+ * Each condition and result lowers to a closure over the register list on
+ * first use, and the closure is cached. Creating the resolver does no
+ * per-node work. Common shapes such as `isSet(param)` and
+ * `stringEquals(param, "x")` lower to a single closure with no child calls.
+ *
+ * The evaluator validates parameters like the bytecode evaluator does,
+ * walks the decision diagram, and runs the selected result closure.
+ *
+ * @phpstan-import-type Result from ExprRuleset
  *
  * @internal
  */
 final class ExprLowering
 {
+    /** @var array<int, \Closure(array<int, mixed>): mixed> */
+    private array $conditions = [];
+
+    /** @var array<int, \Closure(array<int, mixed>): Endpoint> */
+    private array $results = [];
+
+    /** @var list<mixed> Initial register values. */
+    private readonly array $defaults;
+
     /**
      * @param array<string, RulesFunctionInterface> $functions
      * @param array<string, string> $authSchemeIds Raw auth scheme names
      *     mapped to canonical shape IDs.
-     */
-    public function __construct(
-        private readonly array $functions,
-        private readonly array $authSchemeIds = []
-    ) {}
-
-    /**
-     * Return an evaluator that lowers each condition and result on first
-     * use.
-     *
      * @param bool $eager Lower every condition and result now. This exists
      *     to compare against lazy lowering.
      */
-    public function lower(
-        ExprRuleset $ruleset,
+    public function __construct(
+        private readonly ExprRuleset $ruleset,
+        private readonly array $functions,
+        private readonly array $authSchemeIds = [],
         bool $eager = false
-    ): ClosureEvaluator
-    {
-        $evaluator = new ClosureEvaluator($ruleset, $this);
+    ) {
+        $defaults = [];
+        foreach ($ruleset->registers as $def) {
+            $defaults[] = $def['default'];
+        }
+        $this->defaults = $defaults;
+
         if ($eager) {
-            $evaluator->lowerAll();
+            for ($i = 0; $i < $ruleset->conditionCount(); $i++) {
+                $this->lowerCondition($i);
+            }
+            for ($i = 0; $i < $ruleset->resultCount(); $i++) {
+                $this->lowerResult($i);
+            }
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $params Named endpoint parameter values.
+     *
+     * @throws RulesEvaluationException When the ruleset returns an error or
+     *                                  reaches no result.
+     */
+    public function evaluate(array $params): Endpoint
+    {
+        $ruleset = $this->ruleset;
+        $regs = $this->defaults;
+        $inputs = $ruleset->inputs;
+        foreach ($params as $name => $value) {
+            if ($value !== null && isset($inputs[$name])) {
+                $regs[$inputs[$name]] = $value;
+            }
+        }
+        $this->validate($regs);
+
+        $nodes = $ruleset->nodes();
+        $ref = $ruleset->root;
+        $offset = ExprRuleset::RESULT_OFFSET;
+        while (($ref > 1 && $ref < $offset) || ($ref < -1 && $ref > -$offset)) {
+            $base = ($ref > 0 ? $ref - 1 : -$ref - 1) * 3;
+            $cond = $nodes[$base];
+            $fn = $this->conditions[$cond] ?? $this->lowerCondition($cond);
+            $value = $fn($regs);
+            $assign = $ruleset->condition($cond)['assign'];
+            if ($assign !== null) {
+                $regs[$assign] = $value;
+            }
+            $take = ($value !== null && $value !== false) !== ($ref < 0);
+            $ref = $take ? $nodes[$base + 1] : $nodes[$base + 2];
         }
 
-        return $evaluator;
+        $index = $ref - $offset;
+        if ($index < 1 || $index > $ruleset->resultCount()) {
+            throw new RulesEvaluationException(
+                'No endpoint matched the supplied parameters'
+            );
+        }
+        $result = $this->results[$index - 1] ?? $this->lowerResult($index - 1);
+
+        return $result($regs);
+    }
+
+    /**
+     * @param array<int, mixed> $regs
+     */
+    private function validate(array $regs): void
+    {
+        foreach ($this->ruleset->inputs as $name => $reg) {
+            $def = $this->ruleset->registers[$reg];
+            $value = $regs[$reg];
+            if ($value === null) {
+                if ($def['required']) {
+                    throw new \InvalidArgumentException(
+                        "Required endpoint parameter {$name} must not be null."
+                    );
+                }
+                continue;
+            }
+            $valid = match ($def['type']) {
+                'any' => true,
+                'boolean' => \is_bool($value),
+                'string' => \is_string($value),
+                'stringarray' => \is_array($value)
+                    && ExprRuntime::isStringList($value),
+                default => false
+            };
+            if (!$valid) {
+                throw new \InvalidArgumentException(
+                    "Endpoint parameter {$name} must be of type {$def['type']}."
+                );
+            }
+        }
     }
 
     /**
      * @return \Closure(array<int, mixed>): mixed
      */
-    public function condition(ExprCondition $condition): \Closure
+    private function lowerCondition(int $index): \Closure
     {
-        return $this->expr($condition->expr);
+        return $this->conditions[$index] = $this->expr(
+            $this->ruleset->condition($index)['expr']
+        );
     }
 
     /**
      * @return \Closure(array<int, mixed>): Endpoint
      */
-    public function result(ExprResult $result): \Closure
+    private function lowerResult(int $index): \Closure
     {
-        $value = $this->expr($result->value);
-        if ($result->isError) {
+        return $this->results[$index] = $this->result(
+            $this->ruleset->result($index)
+        );
+    }
+
+    /**
+     * @param Result $result
+     *
+     * @return \Closure(array<int, mixed>): Endpoint
+     */
+    private function result(array $result): \Closure
+    {
+        $value = $this->expr($result['value']);
+        if ($result['isError']) {
             return static function (array $r) use ($value): Endpoint {
                 throw new RulesEvaluationException((string) $value($r));
             };
         }
 
-        $headers = $result->headers === null
+        $headers = $result['headers'] === null
             ? null
-            : $this->expr($result->headers);
-        $properties = $result->properties === null
+            : $this->expr($result['headers']);
+        $properties = $result['properties'] === null
             ? null
-            : $this->expr($result->properties);
+            : $this->expr($result['properties']);
         $ids = $this->authSchemeIds;
 
         return static function (array $r) use (
@@ -108,17 +212,14 @@ final class ExprLowering
      */
     private function expr(Expr $expr): \Closure
     {
-        return match (true) {
-            $expr instanceof Lit => $this->lit($expr->value),
-            $expr instanceof Reg => $this->reg($expr->index),
-            $expr instanceof Concat => $this->concat($expr),
-            $expr instanceof Access => $this->access($expr),
-            $expr instanceof ListOf => $this->list($expr),
-            $expr instanceof MapOf => $this->map($expr),
-            $expr instanceof Call => $this->call($expr),
-            default => throw new \InvalidArgumentException(
-                'Unsupported expression ' . $expr::class
-            )
+        return match ($expr->kind) {
+            ExprKind::Lit => $this->lit($expr->value),
+            ExprKind::Reg => $this->reg($expr->index),
+            ExprKind::Concat => $this->concat($expr),
+            ExprKind::Access => $this->access($expr),
+            ExprKind::ListOf => $this->list($expr),
+            ExprKind::MapOf => $this->map($expr),
+            ExprKind::Call => $this->call($expr)
         };
     }
 
@@ -141,16 +242,16 @@ final class ExprLowering
     /**
      * @return \Closure(array<int, mixed>): mixed
      */
-    private function concat(Concat $concat): \Closure
+    private function concat(Expr $concat): \Closure
     {
         // Literal and register parts need no child closure.
         $simple = true;
         $meta = [];
         $closures = [];
-        foreach ($concat->parts as $part) {
-            if ($part instanceof Lit) {
+        foreach ($concat->children as $part) {
+            if ($part->isLit()) {
                 $meta[] = [false, $part->value];
-            } elseif ($part instanceof Reg) {
+            } elseif ($part->isReg()) {
                 $meta[] = [true, $part->index];
             } else {
                 $simple = false;
@@ -182,11 +283,11 @@ final class ExprLowering
     /**
      * @return \Closure(array<int, mixed>): mixed
      */
-    private function access(Access $access): \Closure
+    private function access(Expr $access): \Closure
     {
         $steps = $access->steps;
-        $target = $access->target;
-        if ($target instanceof Reg && \count($steps) === 1) {
+        $target = $access->target();
+        if ($target->isReg() && \count($steps) === 1) {
             $index = $target->index;
             $step = $steps[0];
             if (\is_string($step) || $step >= 0) {
@@ -209,9 +310,9 @@ final class ExprLowering
     /**
      * @return \Closure(array<int, mixed>): mixed
      */
-    private function list(ListOf $list): \Closure
+    private function list(Expr $list): \Closure
     {
-        $items = \array_map($this->expr(...), $list->items);
+        $items = \array_map($this->expr(...), $list->children);
 
         return static function (array $r) use ($items): array {
             $out = [];
@@ -226,9 +327,9 @@ final class ExprLowering
     /**
      * @return \Closure(array<int, mixed>): mixed
      */
-    private function map(MapOf $map): \Closure
+    private function map(Expr $map): \Closure
     {
-        $entries = \array_map($this->expr(...), $map->entries);
+        $entries = \array_map($this->expr(...), $map->children);
 
         return static function (array $r) use ($entries): array {
             $out = [];
@@ -243,14 +344,14 @@ final class ExprLowering
     /**
      * @return \Closure(array<int, mixed>): mixed
      */
-    private function call(Call $call): \Closure
+    private function call(Expr $call): \Closure
     {
-        $args = $call->args;
+        $args = $call->children;
         $n = \count($args);
 
-        switch ($call->fn) {
+        switch ($call->name) {
             case 'isSet':
-                if ($args[0] instanceof Reg) {
+                if ($args[0]->isReg()) {
                     $i = $args[0]->index;
 
                     return static fn(array $r): bool => $r[$i] !== null;
@@ -265,8 +366,8 @@ final class ExprLowering
                 return static fn(array $r): bool => $a($r) !== true;
 
             case 'booleanEquals':
-                if ($args[0] instanceof Reg
-                    && $args[1] instanceof Lit
+                if ($args[0]->isReg()
+                    && $args[1]->isLit()
                     && \is_bool($args[1]->value)
                 ) {
                     $i = $args[0]->index;
@@ -280,8 +381,8 @@ final class ExprLowering
                     => ExprRuntime::booleanEquals($a($r), $b($r));
 
             case 'stringEquals':
-                if ($args[0] instanceof Reg
-                    && $args[1] instanceof Lit
+                if ($args[0]->isReg()
+                    && $args[1]->isLit()
                     && \is_string($args[1]->value)
                 ) {
                     $i = $args[0]->index;
@@ -349,7 +450,7 @@ final class ExprLowering
                 };
         }
 
-        $fn = $this->functions[$call->fn];
+        $fn = $this->functions[$call->name];
         $all = \array_map($this->expr(...), $args);
         if ($fn->getArgumentCount() === -1 || $n > 3) {
             return static function (array $r) use ($fn, $all): mixed {

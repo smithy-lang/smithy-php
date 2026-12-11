@@ -27,7 +27,7 @@ final class ExprRulesetTest extends TestCase
         $functions = ResolverSet::functions();
 
         $ruleset = (new ExprCompiler($functions))->compile($trait);
-        $evaluator = (new ExprLowering($functions))->lower($ruleset);
+        $evaluator = new ExprLowering($ruleset, $functions);
 
         $this->assertSame(
             'https://match.example',
@@ -47,6 +47,6 @@ final class ExprRulesetTest extends TestCase
         $ruleset = (new ExprCompiler($functions))->compile($trait);
 
         $this->expectException(\RuntimeException::class);
-        (new ExprLowering($functions))->lower($ruleset, true);
+        new ExprLowering($ruleset, $functions, eager: true);
     }
 }

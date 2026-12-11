@@ -50,16 +50,14 @@ final class ResolverSet
         );
 
         $ruleset = (new ExprCompiler($functions))->compile($trait);
-        $lowering = new ExprLowering($functions);
-        $closures = $lowering->lower($ruleset);
-        $eager = $lowering->lower($ruleset, true);
+        $closures = new ExprLowering($ruleset, $functions);
+        $eager = new ExprLowering($ruleset, $functions, eager: true);
 
         return [
             'bytecode' => $evaluator->evaluate(...),
             'closures' => $closures->evaluate(...),
             'eager' => $eager->evaluate(...),
-            'source' => self::emit($functions, $ruleset, false)->resolve(...),
-            'split' => self::emit($functions, $ruleset, true)->resolve(...)
+            'source' => self::emit($functions, $ruleset)->resolve(...)
         ];
     }
 
@@ -68,16 +66,14 @@ final class ResolverSet
      */
     private static function emit(
         array $functions,
-        ExprRuleset $ruleset,
-        bool $split
+        ExprRuleset $ruleset
     ): EmittedResolverInterface
     {
         $class = 'EmittedResolver' . ++self::$counter;
         $source = (new SourceEmitter($functions))->emit(
             $ruleset,
             'Smithy\Tests\Generated',
-            $class,
-            $split
+            $class
         );
         $file = \sys_get_temp_dir() . "/{$class}-" . \getmypid() . '.php';
         \file_put_contents($file, $source);
