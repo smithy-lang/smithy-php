@@ -12,7 +12,7 @@ declare(strict_types=1);
  * resolver the way a request in a shared-opcache PHP process would, runs
  * one resolve, and returns the timings as JSON.
  *
- *   /?engine=bytecode-class|bytecode-dyn|closures|eager|source|split
+ *   /?engine=bytecode-class|bytecode-dyn|closures|eager|source
  *   /?status=1
  */
 
@@ -65,12 +65,11 @@ switch ($engine) {
     case 'closures':
     case 'eager':
         $functions = ResolverSet::functions();
-        $resolve = (new ExprLowering($functions))
-            ->lower(
-                (new ExprCompiler($functions))->compile($trait),
-                $engine === 'eager'
-            )
-            ->evaluate(...);
+        $resolve = (new ExprLowering(
+            (new ExprCompiler($functions))->compile($trait),
+            $functions,
+            eager: $engine === 'eager'
+        ))->evaluate(...);
         break;
     case 'bytecode-class':
         require_once "{$dir}/s3-bytecode.php";
@@ -78,8 +77,7 @@ switch ($engine) {
             ->evaluate(...);
         break;
     case 'source':
-    case 'split':
-        require_once "{$dir}/s3-{$engine}.php";
+        require_once "{$dir}/s3-source.php";
         $resolve = (new \Bench\Generated\Source())->resolve(...);
         break;
     default:
