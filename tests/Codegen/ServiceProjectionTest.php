@@ -41,7 +41,6 @@ final class ServiceProjectionTest extends TestCase
             $projection->shapeIds
         );
         $this->assertTrue($projection->hasErrors);
-        $this->assertTrue($projection->usesUnit);
     }
 
     public function testTrimmedProjectionResolvesNamesAndShapeIds(): void
@@ -87,7 +86,6 @@ final class ServiceProjectionTest extends TestCase
             $projection->shapeIds
         );
         $this->assertTrue($projection->hasErrors);
-        $this->assertTrue($projection->usesUnit);
     }
 
     public function testResourceBoundOperationCanBeSelected(): void
@@ -109,7 +107,6 @@ final class ServiceProjectionTest extends TestCase
             'smithy.example#Pet',
             $projection->shapeIds
         );
-        $this->assertTrue($projection->usesUnit);
     }
 
     public function testRejectsUnknownOperation(): void

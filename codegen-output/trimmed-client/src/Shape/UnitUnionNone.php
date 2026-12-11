@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace Smithy\CodegenOutput\TrimmedPetStore\Shape;
 
+use Smithy\Core\Unit;
+
 /** @internal */
 final readonly class UnitUnionNone extends UnitUnion
 {

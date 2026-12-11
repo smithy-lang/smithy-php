@@ -23,6 +23,7 @@ use Smithy\Core\Exception\ApiException;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Core\Shape\Utils\ArrayShapeSerializer;
+use Smithy\Core\Unit;
 use Smithy\Http\Client\HttpClientTransport;
 use Smithy\Http\Message\{
     HttpTransportRequest,
@@ -39,7 +40,6 @@ use Smithy\ProtocolTests\AwsQuery\{
 };
 use Smithy\ProtocolTests\AwsQuery\Exception\AwsQueryException;
 use Smithy\ProtocolTests\AwsQuery\Operation\NoInputAndNoOutputOperation;
-use Smithy\ProtocolTests\AwsQuery\Shape\Unit;
 use Smithy\Tests\Protocol\Aws\AwsQuery\Support\AwsQueryClientProtocolTestCase;
 use Smithy\Tests\Utils\Http\MockHttpClient;
 

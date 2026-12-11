@@ -7,25 +7,34 @@
 
 declare(strict_types=1);
 
-namespace Smithy\CodegenOutput\TrimmedPetStore\Shape;
+namespace Smithy\Core;
 
 use Smithy\Core\Serde\Schema;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Serde\ShapeSerializerInterface;
 use Smithy\Core\Shape\ArraySerializableTrait;
 use Smithy\Core\Shape\FromMembersTrait;
+use Smithy\Core\Shape\ReadonlyArrayAccessTrait;
 use Smithy\Core\Shape\ShapeType;
 
 /**
- * The Unit type represents an empty input/output shape.
+ * The Smithy unit type (`smithy.api#Unit`): an empty structure.
+ *
+ * Generated clients use this one class for every operation input or output
+ * and union variant that targets the unit type, so the generator writes no
+ * unit class that a modeled shape named `Unit` could clash with. It has the
+ * array traits whatever a client enables, because one class serves every
+ * client.
+ *
+ * @implements \ArrayAccess<string, mixed>
  */
-final class Unit implements SerializableStructInterface
+final class Unit implements SerializableStructInterface, \ArrayAccess
 {
     use ArraySerializableTrait;
     use FromMembersTrait;
+    use ReadonlyArrayAccessTrait;
 
-    /** @var Schema|null */
-    private static ?Schema $__schema = null;
+    private static ?Schema $schema = null;
 
     public function __construct() {}
 
@@ -34,7 +43,7 @@ final class Unit implements SerializableStructInterface
      */
     public static function schema(): Schema
     {
-        return self::$__schema ??= new Schema(
+        return self::$schema ??= new Schema(
             id: 'smithy.api#Unit',
             type: ShapeType::Structure,
             members: []
@@ -51,8 +60,6 @@ final class Unit implements SerializableStructInterface
 
     /**
      * Serialize the shape to the desired wire format.
-     *
-     * @return void
      */
     public function serialize(ShapeSerializerInterface $serializer, int $idx): void
     {
@@ -61,8 +68,6 @@ final class Unit implements SerializableStructInterface
 
     /**
      * Serialize the shape members to the desired wire format.
-     *
-     * @return void
      */
     public function serializeMembers(ShapeSerializerInterface $serializer): void {}
 

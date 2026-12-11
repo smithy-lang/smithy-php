@@ -228,6 +228,70 @@ final class PhpSymbolProviderTest extends TestCase
         );
     }
 
+    public function testUnitResolvesToTheRuntimeClass(): void
+    {
+        $provider = $this->buildProvider(['Bucket']);
+
+        self::assertSame(
+            'Smithy\\Core\\Unit',
+            $provider->toClassName('smithy.api#Unit')
+        );
+        self::assertSame(
+            'Unit',
+            $provider->toShortClassName('smithy.api#Unit')
+        );
+        $type = $provider->toPhpType('smithy.api#Unit');
+        self::assertSame('Unit', $type->typeHint);
+        self::assertSame('Smithy\\Core\\Unit', $type->fqcn);
+    }
+
+    public function testModelShapeNamedUnitKeepsItsName(): void
+    {
+        $provider = $this->buildProvider(['Unit']);
+
+        self::assertSame(
+            'Unit',
+            $provider->toShortClassName('com.amazonaws.s3#Unit')
+        );
+        self::assertSame(
+            'Aws\\S3\\Shape\\Unit',
+            $provider->toClassName('com.amazonaws.s3#Unit')
+        );
+        self::assertSame(
+            'Smithy\\Core\\Unit',
+            $provider->toClassName('smithy.api#Unit')
+        );
+    }
+
+    public function testPreludeUnitInTheModelLeavesShapeNamesAlone(): void
+    {
+        // `software.example#Unit` sorts after `smithy.api#Unit`, so a
+        // prelude entry in the model would otherwise take the bare name.
+        $model = SmithyModel::fromJson(\json_encode([
+            'smithy' => '2.0',
+            'shapes' => [
+                'smithy.api#Unit' => ['type' => 'structure'],
+                'software.example#Unit' => ['type' => 'structure']
+            ]
+        ], JSON_THROW_ON_ERROR));
+        $provider = new PhpSymbolProvider(
+            $model,
+            new CodegenSettings(
+                namespace: 'Smithy\\Example',
+                outputDir: '/tmp/out'
+            )
+        );
+
+        self::assertSame(
+            'Unit',
+            $provider->toShortClassName('software.example#Unit')
+        );
+        self::assertSame(
+            'Smithy\\Core\\Unit',
+            $provider->toClassName('smithy.api#Unit')
+        );
+    }
+
     public function testSparseCollectionDocTypesAllowNullValues(): void
     {
         $model = SmithyModel::fromJson(<<<'JSON'

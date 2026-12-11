@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Smithy\Tests\Codegen\Generator;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Smithy\Codegen\CodegenSettings;
 use Smithy\Codegen\Generator\GeneratedFile;
@@ -409,6 +410,431 @@ final class UnionGeneratorTest extends TestCase
 
             $this->assertSame($expected, $actual);
         }
+    }
+
+    public function testUnitVariantUsesTheRuntimeClass(): void
+    {
+        $model = SmithyModel::fromJson(\json_encode([
+            'smithy' => '2.0',
+            'shapes' => [
+                'smithy.example#Marker' => [
+                    'type' => 'union',
+                    'members' => [
+                        'none' => ['target' => 'smithy.api#Unit'],
+                        'name' => ['target' => 'smithy.api#String']
+                    ]
+                ]
+            ]
+        ], JSON_THROW_ON_ERROR));
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out'
+        );
+        $generator = new UnionGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        );
+
+        $files = [];
+        foreach ($generator->generate('smithy.example#Marker') as $file) {
+            $files[\basename($file->path)] = $file->content;
+        }
+
+        foreach (['Marker.php', 'MarkerNone.php'] as $name) {
+            $this->assertStringContainsString(
+                'use Smithy\\Core\\Unit;',
+                $files[$name]
+            );
+        }
+        $this->assertStringContainsString(
+            'public function __construct(public Unit $value) {}',
+            $files['MarkerNone.php']
+        );
+    }
+
+    public function testVariantClassNamesAvoidTheUnitClassName(): void
+    {
+        // `Un` + `it` would name a variant class `UnIt`, the name that the
+        // `Smithy\Core\Unit` import takes in the same file.
+        $model = SmithyModel::fromJson(\json_encode([
+            'smithy' => '2.0',
+            'shapes' => [
+                'smithy.example#Un' => [
+                    'type' => 'union',
+                    'members' => [
+                        'it' => ['target' => 'smithy.api#Unit'],
+                        'other' => ['target' => 'smithy.api#String']
+                    ]
+                ]
+            ]
+        ], JSON_THROW_ON_ERROR));
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out',
+            organization: 'flat'
+        );
+        $generator = new UnionGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        );
+
+        $paths = \array_map(
+            static fn(GeneratedFile $file): string => \basename($file->path),
+            $generator->generate('smithy.example#Un')
+        );
+
+        $this->assertSame(
+            ['Un.php', 'UnItVariant.php', 'UnOther.php', 'UnUnknown.php'],
+            $paths
+        );
+    }
+
+    public function testAliasesAModeledUnitVariantNextToTheUnitVariant(): void
+    {
+        $model = SmithyModel::fromJson(\json_encode([
+            'smithy' => '2.0',
+            'shapes' => [
+                'smithy.example#Choice' => [
+                    'type' => 'union',
+                    'members' => [
+                        'none' => ['target' => 'smithy.api#Unit'],
+                        'thing' => ['target' => 'smithy.example#Unit']
+                    ]
+                ],
+                'smithy.example#Unit' => [
+                    'type' => 'structure',
+                    'members' => [
+                        'name' => ['target' => 'smithy.api#String']
+                    ]
+                ]
+            ]
+        ], JSON_THROW_ON_ERROR));
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out'
+        );
+        $generator = new UnionGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        );
+
+        $files = [];
+        foreach ($generator->generate('smithy.example#Choice') as $file) {
+            $files[\basename($file->path)] = $file->content;
+        }
+        $content = $files['Choice.php'];
+
+        $this->assertStringContainsString('use Smithy\\Core\\Unit;', $content);
+        $this->assertStringContainsString(
+            'use Smithy\\Example\\Shape\\Unit as UnitShape;',
+            $content
+        );
+        $this->assertStringContainsString(
+            'public static function none(Unit $value): self',
+            $content
+        );
+        $this->assertStringContainsString(
+            'public static function thing(UnitShape $value): self',
+            $content
+        );
+        $this->assertStringContainsString(
+            "'thing' => new ChoiceThing(\$value instanceof UnitShape",
+            $content
+        );
+    }
+
+    public function testUnionNamedUnitAliasesTheUnitVariantClass(): void
+    {
+        $model = SmithyModel::fromJson(\json_encode([
+            'smithy' => '2.0',
+            'shapes' => [
+                'smithy.example#Unit' => [
+                    'type' => 'union',
+                    'members' => [
+                        'none' => ['target' => 'smithy.api#Unit'],
+                        'text' => ['target' => 'smithy.api#String'],
+                        'count' => ['target' => 'smithy.api#Integer']
+                    ]
+                ]
+            ]
+        ], JSON_THROW_ON_ERROR));
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out'
+        );
+        $generator = new UnionGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        );
+
+        $files = [];
+        foreach ($generator->generate('smithy.example#Unit') as $file) {
+            $files[\basename($file->path)] = $file->content;
+        }
+
+        $this->assertSame(
+            ['Unit.php', 'UnitNone.php', 'UnitText.php', 'UnitCount.php',
+                'UnitUnknown.php'],
+            \array_keys($files)
+        );
+        $this->assertStringContainsString(
+            'abstract readonly class Unit implements',
+            $files['Unit.php']
+        );
+        foreach (['Unit.php', 'UnitNone.php'] as $name) {
+            $this->assertStringContainsString(
+                'use Smithy\\Core\\Unit as UnitShape;',
+                $files[$name]
+            );
+            $this->assertStringNotContainsString(
+                'use Smithy\\Core\\Unit;',
+                $files[$name]
+            );
+        }
+        $this->assertStringContainsString(
+            'public static function none(UnitShape $value): self',
+            $files['Unit.php']
+        );
+        $this->assertStringContainsString(
+            'final readonly class UnitNone extends Unit',
+            $files['UnitNone.php']
+        );
+        $this->assertStringContainsString(
+            'public function __construct(public UnitShape $value) {}',
+            $files['UnitNone.php']
+        );
+        $this->assertStringContainsString(
+            'public function value(): UnitShape',
+            $files['UnitNone.php']
+        );
+    }
+
+    public function testUnitAliasAvoidsAVariantClassName(): void
+    {
+        // The variant of `shape` is `UnitShape`, the first alias of the
+        // runtime unit class in the file of the union `Unit`.
+        $model = SmithyModel::fromJson(\json_encode([
+            'smithy' => '2.0',
+            'shapes' => [
+                'smithy.example#Unit' => [
+                    'type' => 'union',
+                    'members' => [
+                        'none' => ['target' => 'smithy.api#Unit'],
+                        'shape' => ['target' => 'smithy.api#String']
+                    ]
+                ]
+            ]
+        ], JSON_THROW_ON_ERROR));
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out'
+        );
+        $generator = new UnionGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        );
+
+        $content = $generator->generate('smithy.example#Unit')[0]->content;
+
+        $this->assertStringContainsString(
+            'use Smithy\\Core\\Unit as UnitShape2;',
+            $content
+        );
+        $this->assertStringContainsString(
+            'public static function none(UnitShape2 $value): self',
+            $content
+        );
+        $this->assertStringContainsString(
+            'return new UnitShape($value);',
+            $content
+        );
+    }
+
+    public function testMemberClassAvoidsTheUnknownVariantName(): void
+    {
+        $model = SmithyModel::fromJson(\json_encode([
+            'smithy' => '2.0',
+            'shapes' => [
+                'smithy.example#Put' => [
+                    'type' => 'operation',
+                    'input' => ['target' => 'smithy.example#ChoiceUnknown']
+                ],
+                'smithy.example#ChoiceUnknown' => [
+                    'type' => 'structure',
+                    'members' => [
+                        'name' => ['target' => 'smithy.api#String']
+                    ]
+                ],
+                'smithy.example#Choice' => [
+                    'type' => 'union',
+                    'members' => [
+                        'item' => ['target' => 'smithy.example#ChoiceUnknown']
+                    ]
+                ]
+            ]
+        ], JSON_THROW_ON_ERROR));
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out'
+        );
+        $generator = new UnionGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        );
+
+        $content = $generator->generate('smithy.example#Choice')[0]->content;
+
+        $this->assertStringContainsString(
+            'use Smithy\\Example\\Input\\ChoiceUnknown as ChoiceUnknownShape;',
+            $content
+        );
+        $this->assertStringContainsString(
+            'public static function item(ChoiceUnknownShape $value): self',
+            $content
+        );
+        $this->assertStringContainsString(
+            'return new ChoiceUnknown($tag, $value);',
+            $content
+        );
+    }
+
+    public function testRecursiveMemberKeepsTheUnionClassName(): void
+    {
+        $model = SmithyModel::fromJson(\json_encode([
+            'smithy' => '2.0',
+            'shapes' => [
+                'smithy.example#Tree' => [
+                    'type' => 'union',
+                    'members' => [
+                        'leaf' => ['target' => 'smithy.api#String'],
+                        'node' => ['target' => 'smithy.example#Tree']
+                    ]
+                ]
+            ]
+        ], JSON_THROW_ON_ERROR));
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out'
+        );
+        $generator = new UnionGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        );
+
+        $files = [];
+        foreach ($generator->generate('smithy.example#Tree') as $file) {
+            $files[\basename($file->path)] = $file->content;
+        }
+
+        foreach (['Tree.php', 'TreeNode.php'] as $name) {
+            $this->assertStringNotContainsString(
+                'use Smithy\\Example\\Shape\\Tree',
+                $files[$name]
+            );
+        }
+        $this->assertStringContainsString(
+            'public static function node(Tree $value): self',
+            $files['Tree.php']
+        );
+        $this->assertStringContainsString(
+            'public function __construct(public Tree $value) {}',
+            $files['TreeNode.php']
+        );
+    }
+
+    /**
+     * @return array<string, array{array<string, array{target: string}>}>
+     */
+    public static function unitShapeUnionMembers(): array
+    {
+        return [
+            'unit member first' => [[
+                'none' => ['target' => 'smithy.api#Unit'],
+                'thing' => ['target' => 'smithy.example#Unit']
+            ]],
+            'modeled Unit first' => [[
+                'thing' => ['target' => 'smithy.example#Unit'],
+                'none' => ['target' => 'smithy.api#Unit']
+            ]]
+        ];
+    }
+
+    /**
+     * @param array<string, array{target: string}> $members
+     */
+    #[DataProvider('unitShapeUnionMembers')]
+    public function testUnionNamedUnitShapeAliasesNoClassToItsOwnName(
+        array $members
+    ): void
+    {
+        $model = SmithyModel::fromJson(\json_encode([
+            'smithy' => '2.0',
+            'shapes' => [
+                'smithy.example#UnitShape' => [
+                    'type' => 'union',
+                    'members' => $members
+                ],
+                'smithy.example#Unit' => [
+                    'type' => 'structure',
+                    'members' => [
+                        'name' => ['target' => 'smithy.api#String']
+                    ]
+                ]
+            ]
+        ], JSON_THROW_ON_ERROR));
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out'
+        );
+        $generator = new UnionGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        );
+
+        $files = [];
+        foreach ($generator->generate('smithy.example#UnitShape') as $file) {
+            $files[\basename($file->path)] = $file->content;
+        }
+        $content = $files['UnitShape.php'];
+
+        $this->assertStringContainsString(
+            'abstract readonly class UnitShape implements',
+            $content
+        );
+        foreach ($files as $name => $fileContent) {
+            $this->assertStringNotContainsString(
+                ' as UnitShape;',
+                $fileContent,
+                $name
+            );
+            $this->assertStringNotContainsString(
+                ' as UnitShapeNone;',
+                $fileContent,
+                $name
+            );
+            $this->assertStringNotContainsString(
+                ' as UnitShapeThing;',
+                $fileContent,
+                $name
+            );
+        }
+        $this->assertMatchesRegularExpression(
+            '/^use (Smithy\\\\Core|Smithy\\\\Example\\\\Shape)\\\\Unit'
+            . ' as UnitShape2;$/m',
+            $content
+        );
+        $this->assertMatchesRegularExpression(
+            '/public static function (none|thing)\(UnitShape2 \$value\)/',
+            $content
+        );
     }
 
     public function testSensitiveUnionUsesRedactionTrait(): void

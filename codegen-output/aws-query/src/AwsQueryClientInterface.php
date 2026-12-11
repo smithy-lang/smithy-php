@@ -11,6 +11,7 @@ namespace Smithy\ProtocolTests\AwsQuery;
 
 use Smithy\Client\ClientInterface;
 use Smithy\Client\RequestOverrideConfig;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\AwsQuery\Input\EmptyInputAndEmptyOutputInput;
 use Smithy\ProtocolTests\AwsQuery\Input\HostLabelInput;
 use Smithy\ProtocolTests\AwsQuery\Input\NestedStructuresInput;
@@ -40,7 +41,6 @@ use Smithy\ProtocolTests\AwsQuery\Output\XmlMapsOutput;
 use Smithy\ProtocolTests\AwsQuery\Output\XmlMapsXmlNameOutput;
 use Smithy\ProtocolTests\AwsQuery\Output\XmlNamespacesOutput;
 use Smithy\ProtocolTests\AwsQuery\Output\XmlTimestampsOutput;
-use Smithy\ProtocolTests\AwsQuery\Shape\Unit;
 
 /**
  * Public contract for the AwsQuery service client.

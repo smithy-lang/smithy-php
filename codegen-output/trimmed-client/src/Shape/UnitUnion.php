@@ -15,6 +15,7 @@ use Smithy\Core\Serde\ShapeSerializerInterface;
 use Smithy\Core\Shape\ShapeType;
 use Smithy\Core\Shape\UnionInterface;
 use Smithy\Core\Shape\Utils\ArrayShapeSerializer;
+use Smithy\Core\Unit;
 
 abstract readonly class UnitUnion implements UnionInterface
 {

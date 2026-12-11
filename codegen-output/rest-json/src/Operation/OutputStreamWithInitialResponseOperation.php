@@ -13,9 +13,9 @@ use Smithy\Core\Serde\Schema;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Core\Shape\ShapeType;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\RestJson\Exception\RestJsonException;
 use Smithy\ProtocolTests\RestJson\Output\OutputStreamWithInitialResponseOutput;
-use Smithy\ProtocolTests\RestJson\Shape\Unit;
 
 final class OutputStreamWithInitialResponseOperation implements OperationInterface
 {

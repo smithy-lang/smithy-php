@@ -13,11 +13,11 @@ use Smithy\Core\Serde\Schema;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Core\Shape\ShapeType;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\RpcV2Cbor\Exception\ComplexErrorException;
 use Smithy\ProtocolTests\RpcV2Cbor\Exception\InvalidGreetingException;
 use Smithy\ProtocolTests\RpcV2Cbor\Exception\RpcV2CborException;
 use Smithy\ProtocolTests\RpcV2Cbor\Output\GreetingWithErrorsOutput;
-use Smithy\ProtocolTests\RpcV2Cbor\Shape\Unit;
 
 /**
  * This operation has three possible return values: 1. A successful response in the form of GreetingWithErrorsOutput 2.

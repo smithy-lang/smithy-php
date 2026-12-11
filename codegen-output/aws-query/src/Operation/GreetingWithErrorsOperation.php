@@ -13,12 +13,12 @@ use Smithy\Core\Serde\Schema;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Core\Shape\ShapeType;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\AwsQuery\Exception\AwsQueryException;
 use Smithy\ProtocolTests\AwsQuery\Exception\ComplexErrorException;
 use Smithy\ProtocolTests\AwsQuery\Exception\CustomCodeErrorException;
 use Smithy\ProtocolTests\AwsQuery\Exception\InvalidGreetingException;
 use Smithy\ProtocolTests\AwsQuery\Output\GreetingWithErrorsOutput;
-use Smithy\ProtocolTests\AwsQuery\Shape\Unit;
 
 /**
  * This operation has three possible return values: 1. A successful response in the form of GreetingWithErrorsOutput 2.

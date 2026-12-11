@@ -305,6 +305,10 @@ final class OperationGeneratorTest extends TestCase
         $file = $generator->generate('smithy.example#Ping');
 
         $this->assertStringContainsString(
+            'use Smithy\\Core\\Unit;',
+            $file->content
+        );
+        $this->assertStringContainsString(
             'public const INPUT_CLASS = Unit::class;',
             $file->content
         );
@@ -318,6 +322,57 @@ final class OperationGeneratorTest extends TestCase
                 $file->content,
                 'return Unit::fromMembers($members);'
             )
+        );
+    }
+
+    public function testAliasesUnitNextToAnInputNamedUnit(): void
+    {
+        $model = SmithyModel::fromJson(\json_encode([
+            'smithy' => '2.0',
+            'shapes' => [
+                'smithy.example#PutUnit' => [
+                    'type' => 'operation',
+                    'input' => ['target' => 'smithy.example#Unit']
+                ],
+                'smithy.example#Unit' => [
+                    'type' => 'structure',
+                    'members' => [
+                        'name' => ['target' => 'smithy.api#String']
+                    ]
+                ]
+            ]
+        ], JSON_THROW_ON_ERROR));
+        $settings = new CodegenSettings(
+            namespace: 'Smithy\\Example',
+            outputDir: '/tmp/out'
+        );
+        $generator = new OperationGenerator(
+            $model,
+            new PhpSymbolProvider($model, $settings),
+            $settings
+        );
+
+        $content = $generator->generate('smithy.example#PutUnit')->content;
+
+        $this->assertStringContainsString(
+            'use Smithy\\Example\\Input\\Unit;',
+            $content
+        );
+        $this->assertStringContainsString(
+            'use Smithy\\Core\\Unit as UnitShape;',
+            $content
+        );
+        $this->assertStringContainsString(
+            'public const INPUT_CLASS = Unit::class;',
+            $content
+        );
+        $this->assertStringContainsString(
+            'public const OUTPUT_CLASS = UnitShape::class;',
+            $content
+        );
+        $this->assertStringContainsString(
+            'return UnitShape::fromMembers($members);',
+            $content
         );
     }
 

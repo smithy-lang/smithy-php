@@ -11,6 +11,7 @@ namespace Smithy\ProtocolTests\RestJson;
 
 use Smithy\Client\ClientInterface;
 use Smithy\Client\RequestOverrideConfig;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\RestJson\Input\AllQueryStringTypesInput;
 use Smithy\ProtocolTests\RestJson\Input\ConstantAndVariableQueryStringInput;
 use Smithy\ProtocolTests\RestJson\Input\ConstantQueryStringInput;
@@ -84,7 +85,6 @@ use Smithy\ProtocolTests\RestJson\Shape\TestPayloadBlobInputOutput;
 use Smithy\ProtocolTests\RestJson\Shape\TestPayloadStructureInputOutput;
 use Smithy\ProtocolTests\RestJson\Shape\TimestampFormatHeadersIO;
 use Smithy\ProtocolTests\RestJson\Shape\UnionInputOutput;
-use Smithy\ProtocolTests\RestJson\Shape\Unit;
 
 /**
  * Public contract for the RestJson service client.

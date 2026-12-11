@@ -13,6 +13,7 @@ use Smithy\Client\AbstractClient;
 use Smithy\Client\ClientConfig;
 use Smithy\Client\Plugin\PluginCollection;
 use Smithy\Client\RequestOverrideConfig;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\RpcV2Cbor\Input\OperationWithDefaultsInput;
 use Smithy\ProtocolTests\RpcV2Cbor\Operation\EmptyInputOutputOperation;
 use Smithy\ProtocolTests\RpcV2Cbor\Operation\Float16Operation;
@@ -41,7 +42,6 @@ use Smithy\ProtocolTests\RpcV2Cbor\Shape\RpcV2CborUnionInputOutput;
 use Smithy\ProtocolTests\RpcV2Cbor\Shape\SimpleScalarStructure;
 use Smithy\ProtocolTests\RpcV2Cbor\Shape\SimpleStructure;
 use Smithy\ProtocolTests\RpcV2Cbor\Shape\SparseNullsOperationInputOutput;
-use Smithy\ProtocolTests\RpcV2Cbor\Shape\Unit;
 
 /**
  * Client for the RpcV2Cbor service.
