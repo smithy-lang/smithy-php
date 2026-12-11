@@ -11,6 +11,7 @@ namespace Smithy\ProtocolTests\AwsJson1_0;
 
 use Smithy\Client\ClientInterface;
 use Smithy\Client\RequestOverrideConfig;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\AwsJson1_0\Input\ContentTypeParametersInput;
 use Smithy\ProtocolTests\AwsJson1_0\Input\EmptyInputAndEmptyOutputInput;
 use Smithy\ProtocolTests\AwsJson1_0\Input\EndpointWithHostLabelOperationInput;
@@ -24,7 +25,6 @@ use Smithy\ProtocolTests\AwsJson1_0\Output\GreetingWithErrorsOutput;
 use Smithy\ProtocolTests\AwsJson1_0\Output\JsonUnionsOutput;
 use Smithy\ProtocolTests\AwsJson1_0\Output\NoInputAndOutputOutput;
 use Smithy\ProtocolTests\AwsJson1_0\Output\SimpleScalarPropertiesOutput;
-use Smithy\ProtocolTests\AwsJson1_0\Shape\Unit;
 
 /**
  * Public contract for the AwsJson1_0 service client.

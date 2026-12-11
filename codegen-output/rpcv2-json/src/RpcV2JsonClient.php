@@ -13,6 +13,7 @@ use Smithy\Client\AbstractClient;
 use Smithy\Client\ClientConfig;
 use Smithy\Client\Plugin\PluginCollection;
 use Smithy\Client\RequestOverrideConfig;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\RpcV2Json\Input\OperationWithDefaultsInput;
 use Smithy\ProtocolTests\RpcV2Json\Operation\BigDecimalOperationOperation;
 use Smithy\ProtocolTests\RpcV2Json\Operation\BigIntegerOperationOperation;
@@ -43,7 +44,6 @@ use Smithy\ProtocolTests\RpcV2Json\Shape\SimpleScalarStructure;
 use Smithy\ProtocolTests\RpcV2Json\Shape\SimpleStructure;
 use Smithy\ProtocolTests\RpcV2Json\Shape\SparseNullsOperationInputOutput;
 use Smithy\ProtocolTests\RpcV2Json\Shape\TimestampFormatIgnoredIO;
-use Smithy\ProtocolTests\RpcV2Json\Shape\Unit;
 
 /**
  * Client for the RpcV2Json service.

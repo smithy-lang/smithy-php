@@ -13,8 +13,8 @@ use Smithy\Core\Serde\Schema;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Core\Shape\ShapeType;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\AwsJson1_0\Exception\AwsJson1_0Exception;
-use Smithy\ProtocolTests\AwsJson1_0\Shape\Unit;
 
 final class HostWithPathOperationOperation implements OperationInterface
 {

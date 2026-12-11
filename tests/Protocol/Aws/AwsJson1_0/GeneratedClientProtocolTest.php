@@ -23,6 +23,7 @@ use Smithy\Core\Exception\ApiException;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Core\Shape\Utils\ArrayShapeSerializer;
+use Smithy\Core\Unit;
 use Smithy\Http\Client\HttpClientTransport;
 use Smithy\Http\Message\{
     HttpTransportRequest,
@@ -40,7 +41,6 @@ use Smithy\ProtocolTests\AwsJson1_0\{
 use Smithy\ProtocolTests\AwsJson1_0\Exception\AwsJson1_0Exception;
 use Smithy\ProtocolTests\AwsJson1_0\Input\GreetingWithErrorsInput;
 use Smithy\ProtocolTests\AwsJson1_0\Operation\NoInputAndNoOutputOperation;
-use Smithy\ProtocolTests\AwsJson1_0\Shape\Unit;
 use Smithy\Tests\Protocol\Aws\AwsJson1_0\Support\AwsJson1_0ClientProtocolTestCase;
 use Smithy\Tests\Utils\Http\MockHttpClient;
 

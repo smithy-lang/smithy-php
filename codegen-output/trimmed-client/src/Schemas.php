@@ -15,10 +15,10 @@ use Smithy\CodegenOutput\TrimmedPetStore\Input\GetPetInput;
 use Smithy\CodegenOutput\TrimmedPetStore\Output\GetPetOutput;
 use Smithy\CodegenOutput\TrimmedPetStore\Shape\Pet;
 use Smithy\CodegenOutput\TrimmedPetStore\Shape\PetDetails;
-use Smithy\CodegenOutput\TrimmedPetStore\Shape\Unit;
 use Smithy\CodegenOutput\TrimmedPetStore\Shape\UnitUnion;
 use Smithy\Core\Serde\Schema;
 use Smithy\Core\Shape\ShapeType;
+use Smithy\Core\Unit;
 
 /**
  * Centralized schema registry for all shapes in this service.

@@ -13,12 +13,12 @@ use Smithy\Core\Serde\Schema;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Core\Shape\ShapeType;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\AwsJson1_1\Exception\AwsJson1_1Exception;
 use Smithy\ProtocolTests\AwsJson1_1\Exception\ComplexErrorException;
 use Smithy\ProtocolTests\AwsJson1_1\Exception\FooErrorException;
 use Smithy\ProtocolTests\AwsJson1_1\Exception\InvalidGreetingException;
 use Smithy\ProtocolTests\AwsJson1_1\Output\GreetingWithErrorsOutput;
-use Smithy\ProtocolTests\AwsJson1_1\Shape\Unit;
 
 /**
  * This operation has three possible return values: 1. A successful response in the form of GreetingWithErrorsOutput 2.

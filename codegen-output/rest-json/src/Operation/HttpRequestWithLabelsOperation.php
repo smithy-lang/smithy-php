@@ -13,9 +13,9 @@ use Smithy\Core\Serde\Schema;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Core\Shape\ShapeType;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\RestJson\Exception\RestJsonException;
 use Smithy\ProtocolTests\RestJson\Input\HttpRequestWithLabelsInput;
-use Smithy\ProtocolTests\RestJson\Shape\Unit;
 
 /**
  * The example tests how requests are serialized when there's no input payload but there are HTTP labels.

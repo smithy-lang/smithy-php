@@ -13,9 +13,9 @@ use Smithy\Core\Serde\Schema;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Core\Shape\ShapeType;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\AwsQuery\Exception\AwsQueryException;
 use Smithy\ProtocolTests\AwsQuery\Input\QueryTimestampsInput;
-use Smithy\ProtocolTests\AwsQuery\Shape\Unit;
 
 /**
  * This test serializes timestamps. 1. Timestamps are serialized as RFC 3339 date-time values by default. 2. A

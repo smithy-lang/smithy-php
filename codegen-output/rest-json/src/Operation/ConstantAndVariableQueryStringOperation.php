@@ -13,9 +13,9 @@ use Smithy\Core\Serde\Schema;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Core\Shape\ShapeType;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\RestJson\Exception\RestJsonException;
 use Smithy\ProtocolTests\RestJson\Input\ConstantAndVariableQueryStringInput;
-use Smithy\ProtocolTests\RestJson\Shape\Unit;
 
 /**
  * This example uses fixed query string params and variable query string params. The fixed query string parameters and

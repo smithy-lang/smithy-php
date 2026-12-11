@@ -13,9 +13,9 @@ use Smithy\Core\Serde\Schema;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Core\Shape\ShapeType;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\RestJson\Exception\RestJsonException;
 use Smithy\ProtocolTests\RestJson\Output\NoInputAndOutputOutput;
-use Smithy\ProtocolTests\RestJson\Shape\Unit;
 
 /**
  * The example tests how requests and responses are serialized when there's no request or response payload because the

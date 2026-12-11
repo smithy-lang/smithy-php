@@ -23,7 +23,8 @@ count, pagination metadata, and waiter definitions.
 
 The generator emits the static PHP representation of one service closure:
 
-- structure, enum, union, and `smithy.api#Unit` shape classes
+- structure, enum, and union shape classes (`smithy.api#Unit` uses the
+  runtime class `Smithy\Core\Unit`)
 - operation metadata singletons
 - service metadata
 - a typed service client and service-specific client configuration
@@ -85,7 +86,9 @@ regeneration, `PriorCodegenEvaluator`.
 
 1. `CodegenSettings` validates configuration when it is constructed.
 2. Integrations are ordered, preprocess the model, customize settings, and
-   decorate the shared symbol provider.
+   decorate the shared symbol provider. The decorated provider must keep
+   each generated class in its configured namespace and must resolve
+   `smithy.api#Unit` to `Smithy\Core\Unit`.
 3. `CodeGenerator` inspects a prior `Schemas.php`, when member-order
    preservation is enabled, and constructs the shared generators.
 4. `generate()` validates that the model contains at most one non-prelude
@@ -93,12 +96,11 @@ regeneration, `PriorCodegenEvaluator`.
 5. Emit reachable structures, enums, and union hierarchies.
 6. Emit service metadata, the type registry, endpoint artifacts, the typed
    client, and client configuration.
-7. Emit reachable operation metadata classes.
-8. Emit `Unit` when an operation omits input/output or references
-   `smithy.api#Unit`.
-9. Emit the centralized `Schemas` registry.
-10. Integrations contribute additional files, then all target paths are
-    checked for collisions.
+7. Emit reachable operation metadata classes. An operation that omits its
+   input or output, or targets `smithy.api#Unit`, uses `Smithy\Core\Unit`.
+8. Emit the centralized `Schemas` registry.
+9. Integrations contribute additional files, then all target paths are
+   checked for collisions.
 
 Models without a service are supported for standalone-shape generation and
 tests. In that case every declared non-prelude shape seeds the closure.

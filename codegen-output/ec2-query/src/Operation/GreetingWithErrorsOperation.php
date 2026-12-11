@@ -13,11 +13,11 @@ use Smithy\Core\Serde\Schema;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Core\Shape\ShapeType;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\Ec2Query\Exception\ComplexErrorException;
 use Smithy\ProtocolTests\Ec2Query\Exception\Ec2QueryException;
 use Smithy\ProtocolTests\Ec2Query\Exception\InvalidGreetingException;
 use Smithy\ProtocolTests\Ec2Query\Output\GreetingWithErrorsOutput;
-use Smithy\ProtocolTests\Ec2Query\Shape\Unit;
 
 /**
  * This operation has three possible return values: 1. A successful response in the form of GreetingWithErrorsOutput 2.

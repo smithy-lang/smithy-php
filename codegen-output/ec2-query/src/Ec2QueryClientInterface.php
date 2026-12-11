@@ -11,6 +11,7 @@ namespace Smithy\ProtocolTests\Ec2Query;
 
 use Smithy\Client\ClientInterface;
 use Smithy\Client\RequestOverrideConfig;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\Ec2Query\Input\EmptyInputAndEmptyOutputInput;
 use Smithy\ProtocolTests\Ec2Query\Input\HostLabelInput;
 use Smithy\ProtocolTests\Ec2Query\Input\NestedStructuresInput;
@@ -33,7 +34,6 @@ use Smithy\ProtocolTests\Ec2Query\Output\XmlIntEnumsOutput;
 use Smithy\ProtocolTests\Ec2Query\Output\XmlListsOutput;
 use Smithy\ProtocolTests\Ec2Query\Output\XmlNamespacesOutput;
 use Smithy\ProtocolTests\Ec2Query\Output\XmlTimestampsOutput;
-use Smithy\ProtocolTests\Ec2Query\Shape\Unit;
 
 /**
  * Public contract for the Ec2Query service client.

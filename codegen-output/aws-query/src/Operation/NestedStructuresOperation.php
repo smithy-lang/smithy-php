@@ -13,9 +13,9 @@ use Smithy\Core\Serde\Schema;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Core\Shape\ShapeType;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\AwsQuery\Exception\AwsQueryException;
 use Smithy\ProtocolTests\AwsQuery\Input\NestedStructuresInput;
-use Smithy\ProtocolTests\AwsQuery\Shape\Unit;
 
 /**
  * This test serializes nested and recursive structure members.

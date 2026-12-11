@@ -11,6 +11,7 @@ namespace Smithy\ProtocolTests\RpcV2Json;
 
 use Smithy\Client\ClientInterface;
 use Smithy\Client\RequestOverrideConfig;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\RpcV2Json\Input\OperationWithDefaultsInput;
 use Smithy\ProtocolTests\RpcV2Json\Output\FractionalSecondsOutput;
 use Smithy\ProtocolTests\RpcV2Json\Output\GreetingWithErrorsOutput;
@@ -26,7 +27,6 @@ use Smithy\ProtocolTests\RpcV2Json\Shape\SimpleScalarStructure;
 use Smithy\ProtocolTests\RpcV2Json\Shape\SimpleStructure;
 use Smithy\ProtocolTests\RpcV2Json\Shape\SparseNullsOperationInputOutput;
 use Smithy\ProtocolTests\RpcV2Json\Shape\TimestampFormatIgnoredIO;
-use Smithy\ProtocolTests\RpcV2Json\Shape\Unit;
 
 /**
  * Public contract for the RpcV2Json service client.

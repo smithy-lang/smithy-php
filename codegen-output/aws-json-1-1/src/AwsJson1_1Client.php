@@ -13,6 +13,7 @@ use Smithy\Client\AbstractClient;
 use Smithy\Client\ClientConfig;
 use Smithy\Client\Plugin\PluginCollection;
 use Smithy\Client\RequestOverrideConfig;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\AwsJson1_1\Input\ContentTypeParametersInput;
 use Smithy\ProtocolTests\AwsJson1_1\Input\HostLabelInput;
 use Smithy\ProtocolTests\AwsJson1_1\Input\OperationWithOptionalInputOutputInput;
@@ -48,7 +49,6 @@ use Smithy\ProtocolTests\AwsJson1_1\Shape\PutAndGetInlineDocumentsInputOutput;
 use Smithy\ProtocolTests\AwsJson1_1\Shape\SimpleScalarPropertiesInputOutput;
 use Smithy\ProtocolTests\AwsJson1_1\Shape\SparseNullsOperationInputOutput;
 use Smithy\ProtocolTests\AwsJson1_1\Shape\UnionInputOutput;
-use Smithy\ProtocolTests\AwsJson1_1\Shape\Unit;
 
 /**
  * Client for the AwsJson1_1 service.

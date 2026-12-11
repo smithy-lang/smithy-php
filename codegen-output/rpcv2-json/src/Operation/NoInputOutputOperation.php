@@ -13,8 +13,8 @@ use Smithy\Core\Serde\Schema;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Core\Shape\ShapeType;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\RpcV2Json\Exception\RpcV2JsonException;
-use Smithy\ProtocolTests\RpcV2Json\Shape\Unit;
 
 final class NoInputOutputOperation implements OperationInterface
 {

@@ -13,9 +13,9 @@ use Smithy\Core\Serde\Schema;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Core\Shape\ShapeType;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\AwsJson1_1\Exception\AwsJson1_1Exception;
 use Smithy\ProtocolTests\AwsJson1_1\Output\DatetimeOffsetsOutput;
-use Smithy\ProtocolTests\AwsJson1_1\Shape\Unit;
 
 final class DatetimeOffsetsOperation implements OperationInterface
 {

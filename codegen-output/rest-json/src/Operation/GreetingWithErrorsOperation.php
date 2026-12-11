@@ -13,12 +13,12 @@ use Smithy\Core\Serde\Schema;
 use Smithy\Core\Serde\SerializableStructInterface;
 use Smithy\Core\Shape\OperationInterface;
 use Smithy\Core\Shape\ShapeType;
+use Smithy\Core\Unit;
 use Smithy\ProtocolTests\RestJson\Exception\ComplexErrorException;
 use Smithy\ProtocolTests\RestJson\Exception\FooErrorException;
 use Smithy\ProtocolTests\RestJson\Exception\InvalidGreetingException;
 use Smithy\ProtocolTests\RestJson\Exception\RestJsonException;
 use Smithy\ProtocolTests\RestJson\Output\GreetingWithErrorsOutput;
-use Smithy\ProtocolTests\RestJson\Shape\Unit;
 
 /**
  * This operation has four possible return values: 1. A successful response in the form of GreetingWithErrorsOutput 2.
