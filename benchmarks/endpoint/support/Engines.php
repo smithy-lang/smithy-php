@@ -99,6 +99,13 @@ final class Engines
                 $sourceName
             )
         );
+        // Opcache does not store a file changed in the last
+        // `opcache.file_update_protection` seconds (2 by default), and PHP then
+        // runs it without opcache's optimizer. Date the files back so the
+        // generated classes run as cached code, like shipped ones.
+        foreach ([$bytecodeName, $sourceName] as $name) {
+            \touch("{$directory}/{$name}.php", \time() - 3600);
+        }
         $this->generatedSizes = [
             'bytecode' => (int) \filesize("{$directory}/{$bytecodeName}.php"),
             'source' => (int) \filesize("{$directory}/{$sourceName}.php")
