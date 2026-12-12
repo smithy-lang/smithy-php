@@ -17,8 +17,8 @@ use Smithy\Client\Endpoint\Bytecode\RulesFunctionInterface;
  * Registers become local variables and each BDD node becomes a labeled
  * block that tests its condition and jumps with `goto`. Each result becomes
  * a labeled block that returns an endpoint or throws. Standard functions
- * are inlined. Other functions are looked up once in the constructor
- * through their owning registry class.
+ * are inlined. Other functions are looked up through their owning registry
+ * class when the first resolver is created, and kept in static properties.
  *
  * @phpstan-import-type Result from ExprRuleset
  *
@@ -65,8 +65,8 @@ final class SourceEmitter
         $init = '';
         foreach ($this->slotNames as $slot => $name) {
             $registry = $this->functions[$name]->getRegistryClass();
-            $props .= "    private readonly RulesFunctionInterface \$f{$slot};\n";
-            $init .= "        \$this->f{$slot} = \\{$registry}::get("
+            $props .= "    private static ?RulesFunctionInterface \$f{$slot} = null;\n";
+            $init .= "        self::\$f{$slot} ??= \\{$registry}::get("
                 . self::lit($name) . ");\n";
         }
 
@@ -418,10 +418,10 @@ final class SourceEmitter
         $count = \count($args);
         $fn = $this->functions[$call->name];
         if ($fn->getArgumentCount() === -1 || $count > 3) {
-            return "\$this->f{$slot}->apply([" . \implode(', ', $args) . '])';
+            return "self::\$f{$slot}->apply([" . \implode(', ', $args) . '])';
         }
 
-        return "\$this->f{$slot}->apply{$count}(" . \implode(', ', $args)
+        return "self::\$f{$slot}->apply{$count}(" . \implode(', ', $args)
             . ')';
     }
 
