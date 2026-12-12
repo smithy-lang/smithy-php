@@ -24,136 +24,40 @@ final class HostPrefixModelFixture
     private function __construct() {}
 
     /**
-     * Cases for the rule that drops a prefix the endpoint rules bind.
+     * Models whose endpoint rules hold the context parameter of each label
+     * in an endpoint URL. The operation still keeps `@endpoint`.
      *
-     * @return array<string, array{array<string, mixed>, bool}> Case name to
-     *     the model and true when the operation keeps `@endpoint`.
+     * @return array<string, array{array<string, mixed>, string}> Case name
+     *     to the model and its host prefix.
      */
-    public static function ruleCases(): array
+    public static function boundLabelCases(): array
     {
         $boundUrl = 'https://{AccountId}.control.example.com';
 
         return [
-            'label bound by a rule set url' => [
+            'label in a rule set url' => [
                 self::model('{AccountId}.', ['AccountId' => 'AccountId'], [
                     'https://control.example.com',
                     $boundUrl
                 ]),
-                false
+                '{AccountId}.'
             ],
-            'label bound by a decision diagram url' => [
+            'label in a decision diagram url' => [
                 self::model(
                     '{AccountId}.',
                     ['AccountId' => 'AccountId'],
                     [$boundUrl],
                     true
                 ),
-                false
+                '{AccountId}.'
             ],
-            'label bound through a renamed parameter' => [
+            'label through a renamed parameter' => [
                 self::model('{Account}.', ['Account' => 'AccountId'], [
                     $boundUrl
                 ]),
-                false
-            ],
-            'label member without context parameter' => [
-                self::model('{AccountId}.', ['AccountId' => null], [
-                    $boundUrl
-                ]),
-                true
-            ],
-            'context parameter in no url' => [
-                self::model('{AccountId}.', ['AccountId' => 'AccountId'], [
-                    'https://control.example.com'
-                ]),
-                true
-            ],
-            'one of two labels not bound' => [
-                self::model(
-                    '{AccountId}-{Name}.',
-                    ['AccountId' => 'AccountId', 'Name' => null],
-                    [$boundUrl]
-                ),
-                true
-            ],
-            'prefix without label' => [
-                self::model('data.', ['AccountId' => 'AccountId'], [
-                    $boundUrl
-                ]),
-                true
-            ],
-            'url holds a longer parameter name' => [
-                self::model('{AccountId}.', ['AccountId' => 'AccountId'], [
-                    'https://{AccountIdSuffix}.control.example.com'
-                ]),
-                true
-            ],
-            'first containing service has no rules' => [
-                self::withOtherService(
-                    self::model(
-                        '{AccountId}.',
-                        ['AccountId' => 'AccountId'],
-                        [$boundUrl]
-                    ),
-                    true
-                ),
-                true
-            ],
-            'first containing service binds the label' => [
-                self::withOtherService(
-                    self::model(
-                        '{AccountId}.',
-                        ['AccountId' => 'AccountId'],
-                        [$boundUrl]
-                    ),
-                    false
-                ),
-                false
+                '{Account}.'
             ]
         ];
-    }
-
-    /**
-     * Add a second service with no endpoint rules that also contains the
-     * operation.
-     *
-     * @param array<string, mixed> $model
-     * @param bool $first True to put the new service before the service
-     *     with the rules, so that it is the first containing service.
-     *
-     * @return array<string, mixed>
-     */
-    public static function withOtherService(array $model, bool $first): array
-    {
-        $other = [
-            'example#Other' => [
-                'type' => 'service',
-                'version' => '2026-12-01',
-                'operations' => [
-                    ['target' => self::OPERATION_ID]
-                ],
-                'traits' => []
-            ]
-        ];
-        $model['shapes'] = $first
-            ? $other + $model['shapes']
-            : $model['shapes'] + $other;
-
-        return $model;
-    }
-
-    /**
-     * Return a model whose service has no endpoint rules.
-     *
-     * @param array<string, mixed> $model
-     *
-     * @return array<string, mixed>
-     */
-    public static function withoutEndpointRules(array $model): array
-    {
-        $model['shapes'][self::SERVICE_ID]['traits'] = [];
-
-        return $model;
     }
 
     /**

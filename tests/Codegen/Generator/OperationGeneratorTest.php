@@ -452,33 +452,26 @@ final class OperationGeneratorTest extends TestCase
     /**
      * @param array<string, mixed> $model
      */
-    #[DataProvider('hostPrefixRuleProvider')]
-    public function testDropsHostPrefixThatEndpointRulesBind(
+    #[DataProvider('boundHostLabelProvider')]
+    public function testKeepsHostPrefixThatEndpointRulesBind(
         array $model,
-        bool $keepsTrait
+        string $hostPrefix
     ): void
     {
-        // The same model without endpoint rules is the control: it keeps
-        // the trait, so a dropped trait comes from the rule.
-        $control = HostPrefixModelFixture::withoutEndpointRules($model);
-        $controlFile = $this->generateHostPrefixOperation($control);
         $file = $this->generateHostPrefixOperation($model);
 
-        $this->assertSame(
-            [true, $keepsTrait],
-            [
-                \str_contains($controlFile->content, "'smithy.api#endpoint'"),
-                \str_contains($file->content, "'smithy.api#endpoint'")
-            ]
+        $this->assertStringContainsString(
+            "'smithy.api#endpoint' => ['hostPrefix' => '{$hostPrefix}']",
+            $file->content
         );
     }
 
     /**
-     * @return array<string, array{array<string, mixed>, bool}>
+     * @return array<string, array{array<string, mixed>, string}>
      */
-    public static function hostPrefixRuleProvider(): array
+    public static function boundHostLabelProvider(): array
     {
-        return HostPrefixModelFixture::ruleCases();
+        return HostPrefixModelFixture::boundLabelCases();
     }
 
     public function testCountsConfiguredAuthSchemeIds(): void

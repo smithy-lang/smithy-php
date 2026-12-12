@@ -221,6 +221,32 @@ final class HostPrefixInterceptorTest extends TestCase
         ];
     }
 
+    public function testThrowsWhenHostPrefixCannotBeExpanded(): void
+    {
+        $context = $this->context('GetLabel', ['label' => 'bar']);
+        $interceptor = new HostPrefixInterceptor();
+        $jit = \ini_get('pcre.jit');
+        $backtrackLimit = \ini_get('pcre.backtrack_limit');
+        self::assertIsString($jit);
+        self::assertIsString($backtrackLimit);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage(
+            "Unable to expand host prefix 'foo.{label}.' of operation "
+            . 'example#GetLabel: Backtrack limit exhausted'
+        );
+
+        // A backtrack limit of 0 makes each match of the label pattern fail.
+        \ini_set('pcre.jit', '0');
+        \ini_set('pcre.backtrack_limit', '0');
+        try {
+            $interceptor->modifyBeforeSigning($context);
+        } finally {
+            \ini_set('pcre.jit', $jit);
+            \ini_set('pcre.backtrack_limit', $backtrackLimit);
+        }
+    }
+
     public function testLeavesInputUnchanged(): void
     {
         $context = $this->context('GetLabel', ['label' => 'bar']);

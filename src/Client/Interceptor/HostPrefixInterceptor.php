@@ -21,6 +21,8 @@ use Smithy\Http\Message\HttpTransportRequest;
  * replaces each `{label}` of the prefix with the value of the input member
  * of that name and adds no other character. The input is not changed, so
  * label members are still serialized to their modeled locations.
+ *
+ * @internal
  */
 final class HostPrefixInterceptor extends AbstractInterceptor
 {
@@ -40,6 +42,7 @@ final class HostPrefixInterceptor extends AbstractInterceptor
      *
      * @throws \InvalidArgumentException If a label value is null, empty or
      *     not a valid host label, or the prefixed host is not a valid host.
+     * @throws \RuntimeException If the host prefix cannot be expanded.
      */
     public function modifyBeforeSigning(
         RequestContext $ctx
@@ -57,7 +60,11 @@ final class HostPrefixInterceptor extends AbstractInterceptor
                 $label[1]
             ),
             $hostPrefix
-        ) ?? $hostPrefix;
+        ) ?? throw new \RuntimeException(
+            "Unable to expand host prefix '{$hostPrefix}' of operation "
+            . $ctx->operation->getId()
+            . ': ' . \preg_last_error_msg()
+        );
 
         $request = HttpTransportRequest::expect($ctx->request);
         $httpRequest = $request->request;

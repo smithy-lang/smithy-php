@@ -15,12 +15,13 @@ use Smithy\Client\Interceptor\HostPrefixInterceptor;
 /**
  * Register modeled `@endpoint` host prefix injection.
  *
- * Set the context key {@see self::CONFIG_DISABLE_HOST_PREFIX_INJECTION}
- * to true to send requests to the resolved endpoint host unchanged.
+ * Set the context key `DisableHostPrefixInjection` to true to send
+ * requests to the resolved endpoint host unchanged. The key is internal
+ * for now and can change without notice.
  */
 final class HostPrefixPlugin extends AbstractPlugin
 {
-    public const CONFIG_DISABLE_HOST_PREFIX_INJECTION =
+    private const CONFIG_DISABLE_HOST_PREFIX_INJECTION =
         'DisableHostPrefixInjection';
 
     /**

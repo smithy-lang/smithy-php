@@ -32,6 +32,8 @@ use Smithy\Tests\Utils\Http\MockHttpClient;
 #[CoversClass(HostPrefixPlugin::class)]
 final class HostPrefixPluginTest extends TestCase
 {
+    private const DISABLE_KEY = 'DisableHostPrefixInjection';
+
     public function testRegistersInterceptorOnce(): void
     {
         $plugin = new HostPrefixPlugin();
@@ -48,7 +50,7 @@ final class HostPrefixPluginTest extends TestCase
     public function testContextKeyRemovesInterceptor(mixed $disabled): void
     {
         $config = (new HostPrefixPlugin())->configure($this->config([
-            HostPrefixPlugin::CONFIG_DISABLE_HOST_PREFIX_INJECTION => $disabled
+            self::DISABLE_KEY => $disabled
         ]));
 
         self::assertFalse(
@@ -71,7 +73,7 @@ final class HostPrefixPluginTest extends TestCase
     public function testFalseContextKeyKeepsInterceptor(mixed $disabled): void
     {
         $config = (new HostPrefixPlugin())->configure($this->config([
-            HostPrefixPlugin::CONFIG_DISABLE_HOST_PREFIX_INJECTION => $disabled
+            self::DISABLE_KEY => $disabled
         ]));
 
         self::assertTrue(
@@ -99,7 +101,7 @@ final class HostPrefixPluginTest extends TestCase
         );
 
         (new HostPrefixPlugin())->configure($this->config([
-            HostPrefixPlugin::CONFIG_DISABLE_HOST_PREFIX_INJECTION => 'yes'
+            self::DISABLE_KEY => 'yes'
         ]));
     }
 
@@ -128,7 +130,7 @@ final class HostPrefixPluginTest extends TestCase
             httpClient: $http,
             endpoint: 'https://example.com',
             context: [
-                HostPrefixPlugin::CONFIG_DISABLE_HOST_PREFIX_INJECTION => true
+                self::DISABLE_KEY => true
             ]
         );
 
@@ -142,6 +144,39 @@ final class HostPrefixPluginTest extends TestCase
         self::assertStringContainsString(
             "\x65label\x63bar",
             (string) $request->getBody()
+        );
+    }
+
+    public function testClientPrependsPrefixThatEndpointRulesBind(): void
+    {
+        $http = self::httpClient();
+        $client = DynamicClient::create(
+            model: HostPrefixServiceFixture::boundLabelModel(),
+            httpClient: $http
+        );
+
+        $client->call('GetAccount', ['AccountId' => '123456789012']);
+
+        self::assertSame(
+            '123456789012.123456789012.control.example.com',
+            $http->getLastRequest()?->getUri()->getHost()
+        );
+    }
+
+    public function testDisabledClientSendsEndpointRulesHost(): void
+    {
+        $http = self::httpClient();
+        $client = DynamicClient::create(
+            model: HostPrefixServiceFixture::boundLabelModel(),
+            httpClient: $http,
+            context: [self::DISABLE_KEY => true]
+        );
+
+        $client->call('GetAccount', ['AccountId' => '123456789012']);
+
+        self::assertSame(
+            '123456789012.control.example.com',
+            $http->getLastRequest()?->getUri()->getHost()
         );
     }
 

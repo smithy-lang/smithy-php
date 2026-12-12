@@ -288,34 +288,25 @@ final class SchemaConverterTest extends TestCase
     /**
      * @param array<string, mixed> $model
      */
-    #[DataProvider('hostPrefixRuleProvider')]
-    public function testDropsHostPrefixThatEndpointRulesBind(
+    #[DataProvider('boundHostLabelProvider')]
+    public function testKeepsHostPrefixThatEndpointRulesBind(
         array $model,
-        bool $keepsTrait
+        string $hostPrefix
     ): void
     {
-        // The same model without endpoint rules is the control: it keeps
-        // the trait, so a dropped trait comes from the rule.
-        $control = self::hostPrefixOperation(
-            HostPrefixModelFixture::withoutEndpointRules($model)
-        );
-        $operation = self::hostPrefixOperation($model);
-
         self::assertSame(
-            [true, $keepsTrait],
-            [
-                $control->getDirectTraitById('smithy.api#endpoint') !== null,
-                $operation->getDirectTraitById('smithy.api#endpoint') !== null
-            ]
+            ['hostPrefix' => $hostPrefix],
+            self::hostPrefixOperation($model)
+                ->getDirectTraitById('smithy.api#endpoint')
         );
     }
 
     /**
-     * @return array<string, array{array<string, mixed>, bool}>
+     * @return array<string, array{array<string, mixed>, string}>
      */
-    public static function hostPrefixRuleProvider(): array
+    public static function boundHostLabelProvider(): array
     {
-        return HostPrefixModelFixture::ruleCases();
+        return HostPrefixModelFixture::boundLabelCases();
     }
 
     public function testOperationErrorsIncludeAllContainingServiceErrors(): void
