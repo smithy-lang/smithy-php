@@ -391,6 +391,13 @@ final class StructureGenerator
             $docLines[] = $this->cleanDocumentation((string) $documentation);
         }
 
+        foreach ($this->inheritedExceptionPropertyNotes($shapeId) as $note) {
+            if ($docLines !== []) {
+                $docLines[] = '';
+            }
+            $docLines[] = $note;
+        }
+
         // @deprecated trait on shape
         if ($this->model->hasTrait($shapeId, 'smithy.api#deprecated')) {
             $deprecatedInfo = $this->model->getTrait(
@@ -425,6 +432,40 @@ final class StructureGenerator
         if (!empty($docLines)) {
             $writer->writeDocBlock($docLines);
         }
+    }
+
+    /**
+     * Describe each modeled member of an error whose PHP name is a non-private
+     * property of the parent exception class, in member order: that property
+     * does not hold the modeled value. The protected properties that
+     * `\Exception` declares are left out: user code cannot read them as
+     * `$error->name`.
+     *
+     * @return list<string>
+     */
+    private function inheritedExceptionPropertyNotes(string $shapeId): array
+    {
+        if (!$this->model->hasTrait($shapeId, 'smithy.api#error')) {
+            return [];
+        }
+
+        $notes = [];
+        foreach ($this->model->getMembers($shapeId) as $memberName => $_) {
+            if (!$this->isParentOnlyExceptionProperty($shapeId, $memberName)) {
+                continue;
+            }
+
+            $propertyName = $this->symbolProvider->toPropertyName(
+                $memberName
+            );
+            $notes[] = "The modeled member `{$memberName}` is not the "
+                . "property `\${$propertyName}`: the parent exception class "
+                . 'owns that property. Read the modeled value with '
+                . "`\$error->getMemberValue(\$error::schema()->getMember("
+                . "'{$memberName}'))`.";
+        }
+
+        return $notes;
     }
 
     /**
@@ -1018,10 +1059,12 @@ final class StructureGenerator
     }
 
     /**
-     * Emit the standalone `public readonly MyEnum $name.` declaration that
-     * sits above the constructor for a scalar enum/intEnum member. The
-     * declared type is non-nullable for required and defaulted members and
-     * nullable for the pure-optional case.
+     * Emit the standalone `readonly MyEnum $name.` declaration that sits
+     * above the constructor for a scalar enum/intEnum member. The property
+     * is public, but private when a name that the parent exception class
+     * adds moves the storage. The declared type is non-nullable for
+     * required and defaulted members and nullable for the pure-optional
+     * case.
      */
     private function writeExplicitEnumProperty(
         PhpCodeWriter $writer,
@@ -1047,7 +1090,14 @@ final class StructureGenerator
         $isDefaulted = $this->model->isMemberDefaulted($shapeId, $memberName);
         $typeHint = $isDefaulted ? $phpType->typeHint : $phpType->nullable();
 
-        $writer->writeLine("public readonly {$typeHint} \${$propertyName};");
+        $visibility = $this->isParentOnlyExceptionProperty(
+            $shapeId,
+            $memberName
+        ) ? 'private' : 'public';
+
+        $writer->writeLine(
+            "{$visibility} readonly {$typeHint} \${$propertyName};"
+        );
     }
 
     /**
@@ -1369,10 +1419,13 @@ final class StructureGenerator
      * Collect the names of the non-private properties of the parent of the
      * generated service exception: the configured `baseServiceException`,
      * or the runtime exception class when none is configured. They include
-     * the properties that the parent inherits. The generator stops when no
-     * autoloader finds a configured parent, because it cannot read the
-     * property names of that class. Members that an integration writes
-     * into the generated service exception are not read.
+     * the properties that the parent inherits. This runs during generation
+     * only: `class_exists()` autoloads a configured `baseServiceException`,
+     * so the generator runs the code of that class file. The generator
+     * throws an `InvalidArgumentException` when no autoloader finds a
+     * configured parent, because it cannot read the property names of that
+     * class. Members that an integration writes into the generated service
+     * exception are not read.
      *
      * @return array<string, true>
      */
@@ -1832,6 +1885,27 @@ final class StructureGenerator
         return isset($this->inheritedExceptionProperties()[$propertyName]);
     }
 
+    /**
+     * Whether the PHP name of an error member is a non-private property of
+     * the parent exception class that is not a non-private property of
+     * `\Exception`: a name that the runtime or configured parent adds.
+     */
+    private function isParentOnlyExceptionProperty(
+        string $shapeId,
+        string $memberName
+    ): bool
+    {
+        if (!$this->isInheritedExceptionProperty($shapeId, $memberName)) {
+            return false;
+        }
+
+        $propertyName = $this->symbolProvider->toPropertyName($memberName);
+        $exception = new \ReflectionClass(\Exception::class);
+
+        return !$exception->hasProperty($propertyName)
+            || $exception->getProperty($propertyName)->isPrivate();
+    }
+
     private function toMemberStoragePropertyName(
         string $shapeId,
         string $memberName
@@ -1842,15 +1916,16 @@ final class StructureGenerator
             return $propertyName;
         }
 
+        // The storage name must not be a member name or an inherited name.
         $candidate = 'modeled' . \ucfirst($propertyName);
-        $memberProperties = [];
+        $takenProperties = $this->inheritedExceptionProperties();
         foreach ($this->model->getMembers($shapeId) as $name => $_) {
-            $memberProperties[] = $this->symbolProvider->toPropertyName(
-                $name
-            );
+            $takenProperties[
+                $this->symbolProvider->toPropertyName($name)
+            ] = true;
         }
 
-        while (in_array($candidate, $memberProperties, true)) {
+        while (isset($takenProperties[$candidate])) {
             $candidate = '_' . $candidate;
         }
 

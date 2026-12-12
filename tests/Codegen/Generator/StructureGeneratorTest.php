@@ -20,6 +20,7 @@ use Smithy\Codegen\PhpSymbolProvider;
 use Smithy\Codegen\PriorCodegenEvaluator;
 use Smithy\Core\Serde\Schema;
 use Smithy\Core\Shape\Document\AbstractDocument;
+use Smithy\Tests\Codegen\Fixtures\AutoloadedParentException;
 
 final class StructureGeneratorTest extends TestCase
 {
@@ -1662,40 +1663,21 @@ JSON);
             baseServiceException: $parentClass
         );
         $symbols = new PhpSymbolProvider($model, $settings);
-        $parentFile = new GeneratedFile(
-            path: $outputDir . '/TracedException.php',
-            content: \sprintf(<<<'PHP'
-<?php
+        $parent = null;
+        $files = [];
 
-declare(strict_types=1);
-
-namespace %s;
-
-use Smithy\Core\Exception\ApiException;
-
-class TracedException extends ApiException
-{
+        try {
+            // The generator loads the parent class through the autoloader.
+            $parent = new AutoloadedParentException(
+                $parentClass,
+                $outputDir . '/TracedException.php',
+                <<<'PHP'
     public ?string $requestId = null;
     protected int $attempts = 0;
     private string $traceToken = 'parent';
     public static ?string $region = null;
-}
-PHP, $parentNamespace)
-        );
-        $files = [$parentFile];
-        // The generator loads the parent class through the autoloader.
-        $autoload = static function (string $class) use (
-            $parentClass,
-            $parentFile
-        ): void {
-            if ($class === $parentClass) {
-                require $parentFile->path;
-            }
-        };
-
-        try {
-            $parentFile->writeToDisk();
-            \spl_autoload_register($autoload);
+PHP
+            );
             $this->assertFalse(\class_exists($parentClass, false));
             try {
                 $errorFile = (new StructureGenerator(
@@ -1775,11 +1757,237 @@ PHP, $parentNamespace)
             $this->assertSame('modeled token', $fields['traceToken']);
             $this->assertSame('more', $fields['detail']);
         } finally {
-            \spl_autoload_unregister($autoload);
+            $parent?->remove();
             foreach ($files as $file) {
                 @\unlink($file->path);
+                @\rmdir(\dirname($file->path));
             }
-            @\rmdir(\dirname(\end($files)->path));
+            @\rmdir($outputDir);
+        }
+    }
+
+    public function testErrorMemberStorageSkipsInheritedAndMemberNames(): void
+    {
+        $model = SmithyModel::fromJson(<<<'JSON'
+{
+    "smithy": "2.0",
+    "shapes": {
+        "example#ParentNameFailure": {
+            "type": "structure",
+            "traits": {"smithy.api#error": "client"},
+            "members": {
+                "requestId": {"target": "smithy.api#String"},
+                "detail": {"target": "smithy.api#String"}
+            }
+        },
+        "example#BothNamesFailure": {
+            "type": "structure",
+            "traits": {"smithy.api#error": "client"},
+            "members": {
+                "requestId": {"target": "smithy.api#String"},
+                "_modeledRequestId": {"target": "smithy.api#String"}
+            }
+        }
+    }
+}
+JSON);
+        $outputDir = \sys_get_temp_dir()
+            . '/smithy-error-storage-name-'
+            . \bin2hex(\random_bytes(4));
+        $namespace = 'Smithy\\Tests\\Generated\\StorageName'
+            . \bin2hex(\random_bytes(4));
+        $parentClass = $namespace . '\\Parent\\StoredException';
+        $settings = new CodegenSettings(
+            namespace: $namespace,
+            outputDir: $outputDir,
+            baseServiceException: $parentClass
+        );
+        $symbols = new PhpSymbolProvider($model, $settings);
+        $parent = null;
+        $files = [];
+
+        try {
+            // The parent has a property with the first storage name too.
+            $parent = new AutoloadedParentException(
+                $parentClass,
+                $outputDir . '/StoredException.php',
+                <<<'PHP'
+    public ?string $requestId = null;
+    protected ?string $modeledRequestId = null;
+PHP
+            );
+            $generator = new StructureGenerator($model, $symbols, $settings);
+            $files[] = $parentNameFile = $generator->generate(
+                'example#ParentNameFailure'
+            );
+            $files[] = $bothFile = $generator->generate(
+                'example#BothNamesFailure'
+            );
+
+            // Each place that reads the member uses the same storage name.
+            $content = $parentNameFile->content;
+            foreach ([
+                'private readonly ?string $_modeledRequestId;',
+                '$this->_modeledRequestId = $requestId;',
+                '$this->_modeledRequestId, 0);',
+                '0 => $this->_modeledRequestId,',
+                'public readonly ?string $detail = null'
+            ] as $line) {
+                $this->assertStringContainsString($line, $content);
+            }
+            $this->assertStringNotContainsString(
+                '$this->modeledRequestId',
+                $content
+            );
+            $this->assertStringNotContainsString(
+                ' $modeledRequestId;',
+                $content
+            );
+
+            // The next name is a member, so the storage takes one more.
+            $content = $bothFile->content;
+            foreach ([
+                'private readonly ?string $__modeledRequestId;',
+                '$this->__modeledRequestId = $requestId;',
+                '0 => $this->__modeledRequestId,',
+                'public readonly ?string $_modeledRequestId = null',
+                '1 => $this->_modeledRequestId,'
+            ] as $line) {
+                $this->assertStringContainsString($line, $content);
+            }
+            $this->assertStringNotContainsString(
+                '$this->modeledRequestId',
+                $content
+            );
+
+            foreach ($files as $file) {
+                $file->writeToDisk();
+                // PHP refuses the file here if a property is declared again.
+                require $file->path;
+            }
+
+            $errorClass = $symbols->toClassName('example#ParentNameFailure');
+            $error = new $errorClass(
+                requestId: 'modeled request',
+                detail: 'more'
+            );
+            $this->assertTrue(\class_exists($parentClass));
+            $this->assertInstanceOf($parentClass, $error);
+            $stored = new \ReflectionProperty($error, '_modeledRequestId');
+            $this->assertTrue($stored->isPrivate());
+            $this->assertSame('modeled request', $stored->getValue($error));
+            $inherited = new \ReflectionProperty(
+                $parentClass,
+                'modeledRequestId'
+            );
+            $this->assertNull($inherited->getValue($error));
+            $this->assertNull(\get_object_vars($error)['requestId']);
+
+            $errorClass = $symbols->toClassName('example#BothNamesFailure');
+            $error = new $errorClass(
+                requestId: 'modeled request',
+                _modeledRequestId: 'modeled member'
+            );
+            $stored = new \ReflectionProperty($error, '__modeledRequestId');
+            $this->assertTrue($stored->isPrivate());
+            $this->assertSame('modeled request', $stored->getValue($error));
+            $this->assertSame(
+                'modeled member',
+                \get_object_vars($error)['_modeledRequestId']
+            );
+            $this->assertNull($inherited->getValue($error));
+        } finally {
+            $parent?->remove();
+            foreach ($files as $file) {
+                @\unlink($file->path);
+                @\rmdir(\dirname($file->path));
+            }
+            @\rmdir($outputDir);
+        }
+    }
+
+    public function testParentPropertyWithPrivateExceptionNameGetsANote(): void
+    {
+        $model = SmithyModel::fromJson(<<<'JSON'
+{
+    "smithy": "2.0",
+    "shapes": {
+        "example#TraceFailure": {
+            "type": "structure",
+            "traits": {"smithy.api#error": "client"},
+            "members": {
+                "trace": {"target": "smithy.api#String"}
+            }
+        }
+    }
+}
+JSON);
+        $outputDir = \sys_get_temp_dir()
+            . '/smithy-error-trace-note-'
+            . \bin2hex(\random_bytes(4));
+        $namespace = 'Smithy\\Tests\\Generated\\TraceNote'
+            . \bin2hex(\random_bytes(4));
+        $parentClass = $namespace . '\\Parent\\TracedException';
+        $settings = new CodegenSettings(
+            namespace: $namespace,
+            outputDir: $outputDir,
+            baseServiceException: $parentClass
+        );
+        $symbols = new PhpSymbolProvider($model, $settings);
+        $parent = null;
+        $files = [];
+
+        try {
+            // \Exception declares a private $trace; this parent declares a
+            // public one, so user code reads $error->trace from the parent.
+            $parent = new AutoloadedParentException(
+                $parentClass,
+                $outputDir . '/TracedException.php',
+                '    public ?string $trace = null;'
+            );
+            $files[] = $errorFile = (new StructureGenerator(
+                $model,
+                $symbols,
+                $settings
+            ))->generate('example#TraceFailure');
+            $content = $errorFile->content;
+
+            $pattern = '/^\/\*\*\n((?: \* .*\n)+) \*\/\nfinal class '
+                . 'TraceFailureException /m';
+            if (\preg_match($pattern, $content, $match) !== 1) {
+                $this->fail('The error class has no class docblock.');
+            }
+            $this->assertSame(
+                'The modeled member `trace` is not the property `$trace`: the'
+                . ' parent exception class owns that property. Read the'
+                . ' modeled value with `$error->getMemberValue($error::schema()'
+                . "->getMember('trace'))`.",
+                \implode(' ', \array_map(
+                    static fn(string $line): string => \substr($line, 3),
+                    \explode("\n", \rtrim($match[1]))
+                ))
+            );
+            $this->assertStringContainsString(
+                "    private readonly ?string \$modeledTrace;\n",
+                $content
+            );
+
+            $errorFile->writeToDisk();
+            require $errorFile->path;
+            $errorClass = $symbols->toClassName('example#TraceFailure');
+            $error = new $errorClass(trace: 'modeled trace');
+            $this->assertTrue(\class_exists($parentClass));
+            $this->assertInstanceOf($parentClass, $error);
+            $stored = new \ReflectionProperty($error, 'modeledTrace');
+            $this->assertTrue($stored->isPrivate());
+            $this->assertSame('modeled trace', $stored->getValue($error));
+            $this->assertNull(\get_object_vars($error)['trace']);
+        } finally {
+            $parent?->remove();
+            foreach ($files as $file) {
+                @\unlink($file->path);
+                @\rmdir(\dirname($file->path));
+            }
             @\rmdir($outputDir);
         }
     }
