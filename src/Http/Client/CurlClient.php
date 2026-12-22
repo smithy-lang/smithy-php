@@ -1286,8 +1286,6 @@ final class CurlClient implements HttpClientInterface
 
     /**
      * Run one scheduled poll and arm the next iteration.
-     *
-     * @return void
      */
     private function runScheduledPoll(): void
     {
@@ -1312,8 +1310,6 @@ final class CurlClient implements HttpClientInterface
 
     /**
      * Update the adaptive poll interval.
-     *
-     * @return void
      */
     private function updatePollInterval(bool $madeProgress): void
     {
@@ -1328,8 +1324,6 @@ final class CurlClient implements HttpClientInterface
 
     /**
      * Continue productive polling while timer-driven work advances.
-     *
-     * @return void
      */
     private function scheduleNextPoll(bool $madeProgress): void
     {
@@ -1367,8 +1361,6 @@ final class CurlClient implements HttpClientInterface
 
     /**
      * Reset productive polling state.
-     *
-     * @return void
      */
     private function resetProductivePolling(): void
     {
@@ -1378,8 +1370,6 @@ final class CurlClient implements HttpClientInterface
 
     /**
      * Cancel a delayed poll callback.
-     *
-     * @return void
      */
     private function cancelPollTimer(): void
     {
@@ -1744,8 +1734,6 @@ final class CurlClient implements HttpClientInterface
 
     /**
      * Schedule an earlier timeout deadline when needed.
-     *
-     * @return void
      */
     private function scheduleTimeoutForPending(
         PendingRequest $pending
@@ -1766,8 +1754,6 @@ final class CurlClient implements HttpClientInterface
 
     /**
      * Arm the shared request timeout timer.
-     *
-     * @return void
      */
     private function armTimeoutTimer(float $deadline): void
     {
@@ -1893,8 +1879,6 @@ final class CurlClient implements HttpClientInterface
 
     /**
      * Cancel the shared request timeout timer.
-     *
-     * @return void
      */
     private function cancelTimeoutTimer(): void
     {
@@ -2060,8 +2044,6 @@ final class CurlClient implements HttpClientInterface
 
     /**
      * Propagate a request body read failure.
-     *
-     * @return void
      */
     private function failUploadRead(
         PendingRequest $pending,
@@ -2155,8 +2137,6 @@ final class CurlClient implements HttpClientInterface
 
     /**
      * Reject a request when its cancellation signal is set.
-     *
-     * @return void
      */
     private function throwIfCancelled(
         RequestInterface $request,
@@ -2237,7 +2217,6 @@ final class CurlClient implements HttpClientInterface
     /**
      * Reject options unsupported by PHP's cURL extension.
      *
-     * @return void
      * @throws \InvalidArgumentException If request trailers are configured.
      */
     private function validateRequestOptions(
@@ -2374,8 +2353,6 @@ final class CurlClient implements HttpClientInterface
 
     /**
      * Release request upload state.
-     *
-     * @return void
      */
     private function cleanupUploadState(
         ?UploadState $uploadState

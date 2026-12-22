@@ -46,7 +46,6 @@ final class OperationGenerator
      * Generate an operation metadata class.
      *
      * @param string $shapeId Fully-qualified operation shape ID
-     * @return GeneratedFile
      */
     public function generate(string $shapeId): GeneratedFile
     {

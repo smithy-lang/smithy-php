@@ -139,8 +139,6 @@ final class CurlConnectionManager implements ConnectionManagerInterface
 
     /**
      * Release an exchange back to the easy-handle pool.
-     *
-     * @return void
      */
     public function release(ExchangeInterface $exchange): void
     {
@@ -205,8 +203,6 @@ final class CurlConnectionManager implements ConnectionManagerInterface
      * Close idle easy-handle wrappers that exceeded the idle timeout.
      *
      * Actual reusable socket caching is owned by libcurl's multi handle.
-     *
-     * @return void
      */
     public function prune(): void
     {
@@ -233,8 +229,6 @@ final class CurlConnectionManager implements ConnectionManagerInterface
      * Close idle easy handles, expire active wrappers, and fail waiters.
      *
      * Actual reusable socket caching is owned by libcurl's multi handle.
-     *
-     * @return void
      */
     public function clear(): void
     {
@@ -365,8 +359,6 @@ final class CurlConnectionManager implements ConnectionManagerInterface
      * Re-apply connection configuration to a pooled connection.
      *
      * curl_reset() clears connection options from pooled handles.
-     *
-     * @return void
      */
     private function reapplyConnectConfig(
         CurlConnection $connection,
@@ -403,7 +395,6 @@ final class CurlConnectionManager implements ConnectionManagerInterface
     /**
      * Acquire capacity for a destination.
      *
-     * @return void
      * @throws ConnectionAcquireTimeoutException If capacity remains full.
      */
     private function acquirePermit(
@@ -525,8 +516,6 @@ final class CurlConnectionManager implements ConnectionManagerInterface
 
     /**
      * Release capacity and resume the oldest waiter.
-     *
-     * @return void
      */
     private function releasePermit(string $key): void
     {
@@ -589,8 +578,6 @@ final class CurlConnectionManager implements ConnectionManagerInterface
      *     cancellation: CancellationInterface|null,
      *     subscription: int|null
      * } $waiter
-     *
-     * @return void
      */
     private function cleanupWaiter(array $waiter): void
     {
@@ -623,8 +610,6 @@ final class CurlConnectionManager implements ConnectionManagerInterface
 
     /**
      * Fail all fibers waiting for capacity.
-     *
-     * @return void
      */
     private function failWaiters(): void
     {

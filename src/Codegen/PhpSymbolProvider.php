@@ -337,7 +337,6 @@ final class PhpSymbolProvider implements PhpSymbolProviderInterface
      *
      * @param string $parentShapeId The parent shape ID
      * @param string $memberName The member name
-     * @return PhpType
      */
     public function toMemberType(string $parentShapeId, string $memberName): PhpType
     {
@@ -381,7 +380,6 @@ final class PhpSymbolProvider implements PhpSymbolProviderInterface
      * Get the fully-qualified PHP class name for a shape.
      *
      * @param string $shapeId
-     * @return string
      */
     public function toClassName(string $shapeId): string
     {
@@ -425,7 +423,6 @@ final class PhpSymbolProvider implements PhpSymbolProviderInterface
      * client generates (see {@see applyErrorSuffix()}).
      *
      * @param string $shapeId
-     * @return string
      */
     public function toShortClassName(string $shapeId): string
     {
