@@ -142,8 +142,6 @@ final class ChainSetup
 
     /**
      * Set the provider whose resolver registrations are being collected.
-     *
-     * @param ChainIdentityProviderInterface $provider
      */
     public function setCurrentProvider(
         ChainIdentityProviderInterface $provider

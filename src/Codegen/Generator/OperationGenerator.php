@@ -552,7 +552,6 @@ final class OperationGenerator
      *
      * @param array<string, mixed>|null $httpTrait
      * @param array<string, string>|null $paginatedTrait
-     * @param mixed $waitableTrait
      * @param string $inputTarget Input shape ID for resolving members.
      * @param array<string, array{class: string, shapeId: string}> $errorMap
      *        Error discriminator metadata.

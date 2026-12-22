@@ -307,7 +307,6 @@ final class SmithyModel
     /**
      * Get the type of a shape.
      *
-     * @param string $shapeId
      * @return string|null e.g., "structure", "string", "enum", "union", etc.
      */
     public function getShapeType(string $shapeId): ?string
@@ -321,7 +320,6 @@ final class SmithyModel
      * Get the members of a structure, union, or enum shape.
      * Resolves mixin members if present.
      *
-     * @param string $shapeId
      * @return array<string, array<string, mixed>>
      */
     public function getMembers(string $shapeId): array
@@ -356,7 +354,6 @@ final class SmithyModel
     /**
      * Get traits applied to a shape.
      *
-     * @param string $shapeId
      * @return array<string, mixed>
      */
     public function getTraits(string $shapeId): array
@@ -402,7 +399,6 @@ final class SmithyModel
     /**
      * Check if a shape has a specific trait.
      *
-     * @param string $shapeId
      * @param string $traitId e.g., "smithy.api#required", "smithy.api#error"
      */
     public function hasTrait(string $shapeId, string $traitId): bool
@@ -412,9 +408,6 @@ final class SmithyModel
 
     /**
      * Get the value of a specific trait.
-     *
-     * @param string $shapeId
-     * @param string $traitId
      */
     public function getTrait(string $shapeId, string $traitId): mixed
     {
@@ -830,8 +823,6 @@ final class SmithyModel
     /**
      * Whether this shape needs fromArray() - either used directly as an operation input,
      * or transitively reachable from an input shape's member graph.
-     *
-     * @param string $shapeId
      */
     public function isUsedAsInput(string $shapeId): bool
     {
@@ -907,8 +898,6 @@ final class SmithyModel
 
     /**
      * Determine the category of a shape for namespace organization.
-     *
-     * @param string $shapeId
      */
     public function categorizeShape(string $shapeId): ShapeCategory
     {
