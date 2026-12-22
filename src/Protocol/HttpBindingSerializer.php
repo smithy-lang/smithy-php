@@ -48,8 +48,6 @@ final class HttpBindingSerializer implements ShapeSerializerInterface
     private array $labels = [];
     /**
      * Captured `@httpPayload` value.
-     *
-     * @var mixed
      */
     private mixed $payload = null;
     private bool $hasPayload = false;

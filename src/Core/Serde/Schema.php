@@ -113,8 +113,6 @@ final class Schema
      * Stored as `ShapeType::$value` (int) so codec dispatch can switch on a literal-int
      * discriminant. The constructor unwraps a {@see \Smithy\Core\Shape\ShapeType} case exactly
      * once.
-     *
-     * @var int
      */
     public readonly int $type;
 
