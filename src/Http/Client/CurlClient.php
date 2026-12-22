@@ -1236,8 +1236,6 @@ final class CurlClient implements HttpClientInterface
 
     /**
      * Release active transfers and close the multi handle.
-     *
-     * @return void
      */
     public function __destruct()
     {

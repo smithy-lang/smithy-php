@@ -273,8 +273,6 @@ final class CurlConnectionManager implements ConnectionManagerInterface
 
     /**
      * Close managed easy handles.
-     *
-     * @return void
      */
     public function __destruct()
     {

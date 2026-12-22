@@ -135,8 +135,6 @@ final class Schema
      * @param class-string|null $targetClass FQCN of the generated target shape class.
      * @param array<string, string|int> $enumValues Enum member name to modeled value.
      * @param string|null $phpName Generated PHP name for this member.
-     *
-     * @return void
      */
     public function __construct(
         public readonly string $id,
