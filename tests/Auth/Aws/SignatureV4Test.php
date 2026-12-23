@@ -509,6 +509,56 @@ final class SignatureV4Test extends TestCase
         );
     }
 
+    /**
+     * Each row is the query as sent and its canonical form.
+     *
+     * @return array<string, array{string, string}>
+     */
+    public static function canonicalQueryProvider(): array
+    {
+        return [
+            // `get-vanilla-query-order-encoded` from the AWS test suite.
+            'name that starts with an encoded character' => [
+                'Param-3=Value3&Param=Value2&%E1%88%B4=Value1',
+                '%E1%88%B4=Value1&Param=Value2&Param-3=Value3',
+            ],
+            'array-style names' => [
+                'p%5B1%5D=a&p%5B2%5D=b&p%5B10%5D=c',
+                'p%5B1%5D=a&p%5B10%5D=c&p%5B2%5D=b',
+            ],
+            'numeric names' => ['2=a&10=b', '10=b&2=a'],
+            'values of a repeated name' => [
+                'tagKeys=team-name&tagKeys=team%3Aname',
+                'tagKeys=team%3Aname&tagKeys=team-name',
+            ],
+            'signature of a presigned URL' => [
+                'X-Amz-Signature=abc&a=1',
+                'a=1',
+            ],
+        ];
+    }
+
+    #[DataProvider('canonicalQueryProvider')]
+    public function testSignsCanonicalQuery(
+        string $query,
+        string $canonicalQuery
+    ): void
+    {
+        $req = new Request('GET', 'https://s3.amazonaws.com/?' . $query, [
+            'Host' => 's3.amazonaws.com',
+        ]);
+        $result = $this->signer()->signRequest(
+            $req,
+            $this->creds(),
+            ['timestamp' => self::TIMESTAMP],
+        );
+
+        $this->assertSame(
+            $this->expectedSignature('/', $canonicalQuery),
+            $result->signature
+        );
+    }
+
     #[DataProvider('canonicalPathProvider')]
     public function testSignsCanonicalPathWithDoubleEncoding(
         string $path,

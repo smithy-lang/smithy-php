@@ -366,26 +366,23 @@ final class SignatureV4
 
     private function createCanonicalQueryString(UriInterface $uri): string
     {
-        $query = $this->parseQueryString($uri->getQuery());
-        if ($query === []) {
-            return '';
-        }
-
-        ksort($query, SORT_STRING);
-
-        $canonical = [];
-        foreach ($query as $key => $value) {
+        $query = [];
+        foreach ($this->parseQueryString($uri->getQuery()) as $key => $values) {
             if ($key === 'X-Amz-Signature') {
                 continue; // Skip signature for presigned URLs.
             }
-            $canonicalKey = rawurlencode((string) $key);
-            if (is_array($value)) {
-                sort($value, SORT_STRING);
-                foreach ($value as $v) {
-                    $canonical[] = $canonicalKey . '=' . rawurlencode((string) $v);
-                }
-            } else {
-                $canonical[] = $canonicalKey . '=' . rawurlencode((string) $value);
+            $values = array_map('rawurlencode', $values);
+            sort($values, SORT_STRING);
+            $query[rawurlencode((string) $key)] = $values;
+        }
+
+        // SigV4 sorts after the encoding, which can change the order.
+        ksort($query, SORT_STRING);
+
+        $canonical = [];
+        foreach ($query as $key => $values) {
+            foreach ($values as $value) {
+                $canonical[] = $key . '=' . $value;
             }
         }
 
