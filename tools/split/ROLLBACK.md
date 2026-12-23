@@ -117,6 +117,12 @@ release (below).
 e.g. `0.1.0`. The tag must already exist in the monorepo. Mirrors that already
 hold the split and tag are left alone; the rest are pushed.
 
+When all 9 splits pass, the run also attests the package archives again. This
+works for the newest tag: for an older tag `split.sh` stops with exit code 4
+when `main` of a mirror has moved on. Run it again when GitHub has changed the
+compression of its archives (it gives six months' notice): a new download may
+then no longer match the old attestation.
+
 By hand: check out the monorepo and run
 `TAG=<tag> PUSH=1 bash tools/split/split.sh`. It splits the commit the tag
 points at. A local run stops at the first failed mirror (the workflow runs all
