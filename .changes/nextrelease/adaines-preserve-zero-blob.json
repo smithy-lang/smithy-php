@@ -1,0 +1,7 @@
+{
+    "type": "bugfix",
+    "packages": [
+        "codec"
+    ],
+    "description": "Keep a blob that is the single character `0` in JSON and XML response bodies. It was read as an empty string."
+}
