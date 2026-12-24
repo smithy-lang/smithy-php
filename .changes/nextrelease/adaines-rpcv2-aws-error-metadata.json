@@ -1,0 +1,7 @@
+{
+    "type": "bugfix",
+    "packages": [
+        "protocol-aws"
+    ],
+    "description": "Read the request ID and the `x-amz-retry-after` hint from the headers of rpcv2Cbor error responses of AWS services, use `AwsProtocolException` for an unmodeled error of a service with the default exception class, and use a `Message` member as the error message when the body has no `message`."
+}
