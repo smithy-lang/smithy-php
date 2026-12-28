@@ -493,6 +493,11 @@ final class CborDeserializer implements ShapeDeserializerInterface
                 }
                 $this->depth--;
 
+                // A wire value of the wrong CBOR type decodes to null.
+                if ($value === null) {
+                    return null;
+                }
+
                 return $info->hasIndexedUnionFactory
                     ? $targetClass::createByIndex($entry[0], $value)
                     : $targetClass::create($entry[1], $value);
@@ -642,6 +647,7 @@ final class CborDeserializer implements ShapeDeserializerInterface
                         $value
                     );
             } else {
+                $result = null;
                 $entry = $decodeEntries[$memberSlot];
                 switch ($entry[2]) {
                     case self::TYPE_BLOB:
@@ -718,16 +724,20 @@ final class CborDeserializer implements ShapeDeserializerInterface
                         );
                         break;
                 }
-                if ($targetClass !== null) {
-                    $result = $info->hasIndexedUnionFactory
-                        ? $targetClass::createByIndex($entry[0], $value)
-                        : $targetClass::create($entry[1], $value);
-                } else {
-                    $result = UnionDocument::create(
-                        $unionSchema,
-                        $entry[1],
-                        $value
-                    );
+                // A wire value of the wrong CBOR type decodes to null and
+                // leaves the union empty.
+                if ($value !== null) {
+                    if ($targetClass !== null) {
+                        $result = $info->hasIndexedUnionFactory
+                            ? $targetClass::createByIndex($entry[0], $value)
+                            : $targetClass::create($entry[1], $value);
+                    } else {
+                        $result = UnionDocument::create(
+                            $unionSchema,
+                            $entry[1],
+                            $value
+                        );
+                    }
                 }
             }
 
@@ -923,6 +933,10 @@ final class CborDeserializer implements ShapeDeserializerInterface
                 $entry[4],
                 $entry[5]
             );
+            // A wire value of the wrong CBOR type decodes to null.
+            if ($value === null) {
+                continue;
+            }
             if ($targetClass !== null) {
                 $result = $info->hasIndexedUnionFactory
                     ? $targetClass::createByIndex($entry[0], $value)

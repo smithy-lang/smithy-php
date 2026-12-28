@@ -36,6 +36,7 @@ use Smithy\Tests\Codec\Cbor\Utils\{
     CborDeserializerSampleUnionFixture,
     CborDeserializerSparseStructFixture,
     CborRecursiveUnionFixture,
+    CborUnionMemberUnionFixture,
     HexFixture
 };
 use Smithy\Tests\Core\Serde\Utils\SchemaMemberFixture;
@@ -185,6 +186,42 @@ final class CborDeserializerTest extends TestCase
             self::assertSame($tag, $members[0]->tag());
             self::assertSame($value, $members[0]->value());
         }
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function wrongTypedUnionMemberProvider(): array
+    {
+        return [
+            'short key, definite map' => ['a162737480'],
+            'long key, definite map' => ['a16673616d706c6580'],
+            'long key, indefinite map' => ['bf6673616d706c6580ff']
+        ];
+    }
+
+    #[DataProvider('wrongTypedUnionMemberProvider')]
+    public function testUnionSkipsMemberWhoseWireValueHasTheWrongType(
+        string $payload
+    ): void
+    {
+        $members = [null];
+        (new CborDeserializer(
+            new StringRequestStream(HexFixture::decode($payload))
+        ))->deserialize(CborUnionMemberUnionFixture::schema(), $members);
+
+        self::assertNull($members[0]);
+    }
+
+    public function testUnionReadsUnionMember(): void
+    {
+        $members = [null];
+        (new CborDeserializer(
+            new StringRequestStream(HexFixture::decode('a16673616d706c65a165636f756e7402'))
+        ))->deserialize(CborUnionMemberUnionFixture::schema(), $members);
+
+        self::assertInstanceOf(CborUnionMemberUnionFixture::class, $members[0]);
+        self::assertSame('sample', $members[0]->tag());
     }
 
     public function testDeserializesTimestampAndFloats(): void
