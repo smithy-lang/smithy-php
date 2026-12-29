@@ -16,7 +16,7 @@ use Smithy\Core\Serde\SchemaExtensionProviderInterface;
 use Smithy\Core\Shape\ShapeType;
 use Smithy\Tests\Core\Serde\Utils\CountingExtensionProviderFixture;
 
-class SchemaExtensionTest extends TestCase
+final class SchemaExtensionTest extends TestCase
 {
     public function testExtensionKeyAssignsUniqueIds(): void
     {
