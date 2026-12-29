@@ -20,8 +20,8 @@ final class SchemaExtensionTest extends TestCase
 {
     public function testExtensionKeyAssignsUniqueIds(): void
     {
-        $provider1 = $this->createMock(SchemaExtensionProviderInterface::class);
-        $provider2 = $this->createMock(SchemaExtensionProviderInterface::class);
+        $provider1 = $this->createStub(SchemaExtensionProviderInterface::class);
+        $provider2 = $this->createStub(SchemaExtensionProviderInterface::class);
         $key1 = new SchemaExtensionKey($provider1);
         $key2 = new SchemaExtensionKey($provider2);
         $this->assertNotEquals($key1->id, $key2->id);
