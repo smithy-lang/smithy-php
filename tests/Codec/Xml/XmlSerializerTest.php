@@ -270,6 +270,155 @@ final class XmlSerializerTest extends TestCase
         );
     }
 
+    public function testRootElementsGetTheDefaultNamespace(): void
+    {
+        $serializer = $this->createSerializer(
+            new XmlCodecSettings(defaultXmlNamespace: 'urn:default')
+        );
+        $schema = XmlNestedStructFixture::schema();
+        $struct = '<NestedStruct xmlns="urn:default"><value>kid</value>'
+            . '</NestedStruct>';
+
+        $serializer->serializeStruct(
+            $schema,
+            new XmlNestedStructFixture('kid'),
+            0
+        );
+        self::assertSame($struct, $serializer->flush());
+
+        $serializer->beginStruct($schema, 0);
+        $serializer->serializeString($schema->getMembersByIndex()[0], 'kid', 0);
+        $serializer->endStruct();
+        self::assertSame($struct, $serializer->flush());
+
+        $serializer->serializeUnion(
+            XmlSampleUnionFixture::schema(),
+            XmlSampleUnionFixture::create('value', 'v'),
+            0
+        );
+        self::assertSame(
+            '<SampleUnion xmlns="urn:default"><value>v</value></SampleUnion>',
+            $serializer->flush()
+        );
+    }
+
+    public function testNestedElementsGetTheDefaultNamespace(): void
+    {
+        $serializer = $this->createSerializer(
+            new XmlCodecSettings(defaultXmlNamespace: 'urn:default')
+        );
+
+        $serializer->serializeStruct(
+            XmlSampleStructFixture::schema(),
+            new XmlSampleStructFixture(
+                child: new XmlNestedStructFixture('kid'),
+                choice: XmlSampleUnionFixture::create('value', 'v')
+            ),
+            0
+        );
+
+        // The root has a namespace of its own, which its children do not take.
+        self::assertSame(
+            '<SampleStruct xmlns="urn:test">'
+            . '<child xmlns="urn:default"><value>kid</value></child>'
+            . '<choice xmlns="urn:default"><value>v</value></choice>'
+            . '</SampleStruct>',
+            $serializer->flush()
+        );
+    }
+
+    public function testStructuresAndUnionsKeepTheirOwnNamespace(): void
+    {
+        $serializer = $this->createSerializer(
+            new XmlCodecSettings(defaultXmlNamespace: 'urn:default')
+        );
+
+        $serializer->serializeStruct(
+            new Schema(
+                id: 'smithy.test#NestedStruct',
+                type: ShapeType::Structure,
+                members: XmlNestedStructFixture::schema()->getMembers(),
+                traits: [
+                    Schema::T_XML_NAMESPACE => [
+                        'uri' => 'urn:struct',
+                        'prefix' => 's'
+                    ]
+                ],
+                targetClass: XmlNestedStructFixture::class
+            ),
+            new XmlNestedStructFixture('kid'),
+            0
+        );
+        self::assertSame(
+            '<NestedStruct xmlns:s="urn:struct"><value>kid</value>'
+            . '</NestedStruct>',
+            $serializer->flush()
+        );
+
+        $serializer->serializeUnion(
+            new Schema(
+                id: 'smithy.test#SampleUnion',
+                type: ShapeType::Union,
+                members: XmlSampleUnionFixture::schema()->getMembers(),
+                traits: [Schema::T_XML_NAMESPACE => ['uri' => 'urn:union']],
+                targetClass: XmlSampleUnionFixture::class
+            ),
+            XmlSampleUnionFixture::create('value', 'v'),
+            0
+        );
+
+        self::assertSame(
+            '<SampleUnion xmlns="urn:union"><value>v</value></SampleUnion>',
+            $serializer->flush()
+        );
+    }
+
+    public function testSerializesUnionsInListsAndMaps(): void
+    {
+        $serializer = $this->createSerializer();
+        $choices = [
+            'a' => XmlSampleUnionFixture::create('value', 'v'),
+            'b' => XmlSampleUnionFixture::create('count', 2)
+        ];
+
+        $serializer->serializeList(
+            new Schema(
+                id: 'test#UnionList',
+                type: ShapeType::List_,
+                listMember: XmlSampleUnionFixture::schema()
+            ),
+            \array_values($choices),
+            0
+        );
+        self::assertSame(
+            '<UnionList><member><value>v</value></member><member><count>2'
+            . '</count></member></UnionList>',
+            $serializer->flush()
+        );
+
+        $serializer->serializeMap(
+            new Schema(
+                id: 'test#UnionMap',
+                type: ShapeType::Map,
+                memberName: 'entries',
+                memberIndex: 0,
+                mapKey: new Schema(
+                    id: 'smithy.api#String',
+                    type: ShapeType::String_
+                ),
+                mapValue: XmlSampleUnionFixture::schema()
+            ),
+            $choices,
+            0
+        );
+        self::assertSame(
+            '<entries><entry><key>a</key><value><value>v</value></value>'
+            . '</entry><entry><key>b</key><value><count>2</count></value>'
+            . '</entry></entries>',
+            $serializer->flush()
+        );
+    }
+
     public function testSerializeRootTimestampListUsesSchemaMetadata(): void
     {
         $serializer = $this->createSerializer();

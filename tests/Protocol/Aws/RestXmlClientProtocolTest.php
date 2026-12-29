@@ -19,10 +19,20 @@ use Smithy\ProtocolTests\RestXml\Operation\ConstantQueryStringOperation;
 use Smithy\ProtocolTests\RestXml\RestXmlService;
 use Smithy\ProtocolTests\RestXml\Operation\HttpPayloadTraitsOperation;
 use Smithy\ProtocolTests\RestXml\Operation\HttpPayloadWithStructureOperation;
+use Smithy\ProtocolTests\RestXml\Operation\HttpPayloadWithUnionOperation;
+use Smithy\ProtocolTests\RestXml\Operation\RecursiveShapesOperation;
+use Smithy\ProtocolTests\RestXml\Operation\XmlUnionsOperation;
 use Smithy\ProtocolTests\RestXml\Input\ConstantQueryStringInput;
+use Smithy\ProtocolTests\RestXml\Input\RecursiveShapesRequest;
+use Smithy\ProtocolTests\RestXml\Input\XmlUnionsRequest;
 use Smithy\ProtocolTests\RestXml\Shape\HttpPayloadTraitsInputOutput;
 use Smithy\ProtocolTests\RestXml\Shape\HttpPayloadWithStructureInputOutput;
+use Smithy\ProtocolTests\RestXml\Shape\HttpPayloadWithUnionInputOutput;
 use Smithy\ProtocolTests\RestXml\Shape\NestedPayload;
+use Smithy\ProtocolTests\RestXml\Shape\RecursiveShapesInputOutputNested1;
+use Smithy\ProtocolTests\RestXml\Shape\RecursiveShapesInputOutputNested2;
+use Smithy\ProtocolTests\RestXml\Shape\UnionPayload;
+use Smithy\ProtocolTests\RestXml\Shape\XmlUnionShape;
 use Smithy\Tests\Client\Protocol\Utils\ProtocolServiceFixture;
 
 /**
@@ -70,31 +80,87 @@ final class RestXmlClientProtocolTest extends TestCase
         ];
     }
 
-    public function testServiceXmlNamespaceIsTheDefaultNamespace(): void
+    /**
+     * @return iterable<string, array{OperationInterface, SerializableStructInterface}>
+     */
+    public static function xmlBodies(): iterable
     {
-        $body = $this->serializePayloadBody(new ProtocolServiceFixture([
-            'smithy.api#xmlNamespace' => ['uri' => 'http://foo.com']
-        ]));
-
-        self::assertStringContainsString('xmlns="http://foo.com"', $body);
+        yield 'input structure with nested structures' => [
+            RecursiveShapesOperation::instance(),
+            new RecursiveShapesRequest(
+                new RecursiveShapesInputOutputNested1(
+                    'a',
+                    new RecursiveShapesInputOutputNested2('b')
+                )
+            )
+        ];
+        yield 'input structure with a nested union' => [
+            XmlUnionsOperation::instance(),
+            new XmlUnionsRequest(
+                XmlUnionShape::unionValue(XmlUnionShape::booleanValue(true))
+            )
+        ];
+        yield 'structure payload' => [
+            HttpPayloadWithStructureOperation::instance(),
+            new HttpPayloadWithStructureInputOutput(
+                new NestedPayload('hello', 'Phreddy')
+            )
+        ];
+        yield 'union payload' => [
+            HttpPayloadWithUnionOperation::instance(),
+            new HttpPayloadWithUnionInputOutput(UnionPayload::greeting('hello'))
+        ];
     }
 
-    public function testOmitsDefaultNamespaceWhenServiceHasNone(): void
+    #[DataProvider('xmlBodies')]
+    public function testEachElementIsInTheServiceXmlNamespace(
+        OperationInterface $operation,
+        SerializableStructInterface $input
+    ): void
     {
-        $body = $this->serializePayloadBody(new ProtocolServiceFixture([]));
+        $body = $this->serializeBody(
+            new ProtocolServiceFixture([
+                'smithy.api#xmlNamespace' => ['uri' => 'http://foo.com']
+            ]),
+            $operation,
+            $input
+        );
+
+        $document = new \DOMDocument();
+        self::assertTrue($document->loadXML($body));
+        foreach ($document->getElementsByTagName('*') as $element) {
+            self::assertSame(
+                'http://foo.com',
+                $element->namespaceURI,
+                "<{$element->nodeName}> in {$body}"
+            );
+        }
+    }
+
+    #[DataProvider('xmlBodies')]
+    public function testOmitsDefaultNamespaceWhenServiceHasNone(
+        OperationInterface $operation,
+        SerializableStructInterface $input
+    ): void
+    {
+        $body = $this->serializeBody(
+            new ProtocolServiceFixture([]),
+            $operation,
+            $input
+        );
 
         self::assertStringNotContainsString('xmlns=', $body);
     }
 
-    private function serializePayloadBody(ProtocolServiceFixture $service): string
+    private function serializeBody(
+        ProtocolServiceFixture $service,
+        OperationInterface $operation,
+        SerializableStructInterface $input
+    ): string
     {
         $request = HttpTransportRequest::expect(
-            (new RestXmlClientProtocol($service))->serializeRequest(
-                HttpPayloadWithStructureOperation::instance(),
-                new HttpPayloadWithStructureInputOutput(
-                    new NestedPayload('hello', 'Phreddy')
-                )
-            )
+            (new RestXmlClientProtocol($service))
+                ->serializeRequest($operation, $input)
         )->request;
 
         return (string) $request->getBody();

@@ -453,21 +453,7 @@ final class XmlSerializer implements ShapeSerializerInterface
         $info = $schema->getExtension($extKey);
 
         $this->writer->startElement($info->xmlName);
-
-        $ns = $info->xmlNamespace;
-        if ($ns) {
-            $prefix = $ns['prefix'] ?? null;
-            if ($prefix) {
-                $this->writer->writeAttribute("xmlns:{$prefix}", $ns['uri']);
-            } else {
-                $this->writer->writeAttribute('xmlns', $ns['uri']);
-            }
-        } elseif ($this->settings->defaultXmlNamespace && $schema->memberName) {
-            $this->writer->writeAttribute(
-                'xmlns',
-                $this->settings->defaultXmlNamespace
-            );
-        }
+        $this->applyStructNamespace($info);
 
         $prevWireNames = $this->wireNames;
         $prevMemberComponentTypes = $this->memberComponentTypes;
@@ -538,21 +524,7 @@ final class XmlSerializer implements ShapeSerializerInterface
         /** @var XmlSchemaExtension $info */
         $info = $schema->getExtension($extKey);
         $this->writer->startElement($info->xmlName);
-
-        $ns = $info->xmlNamespace;
-        if ($ns) {
-            $prefix = $ns['prefix'] ?? null;
-            if ($prefix) {
-                $this->writer->writeAttribute("xmlns:{$prefix}", $ns['uri']);
-            } else {
-                $this->writer->writeAttribute('xmlns', $ns['uri']);
-            }
-        } elseif ($this->settings->defaultXmlNamespace && $schema->memberName) {
-            $this->writer->writeAttribute(
-                'xmlns',
-                $this->settings->defaultXmlNamespace
-            );
-        }
+        $this->applyStructNamespace($info);
 
         $this->wireNames = $info->memberWireNames;
         $this->memberComponentTypes = $info->memberComponentTypes;
@@ -584,6 +556,22 @@ final class XmlSerializer implements ShapeSerializerInterface
         /** @var XmlSchemaExtension $info */
         $info = $schema->getExtension($extKey);
         $this->writer->startElement($info->xmlName);
+        $this->applyStructNamespace($info);
+        $this->writeUnionInline($schema, $union);
+        $this->writer->endElement();
+    }
+
+    /**
+     * Write the variant of a union without its wrapper element.
+     */
+    private function writeUnionInline(Schema $schema, mixed $union): void
+    {
+        // Cache the XML extension key once per method.
+        static $extKey = null;
+        $extKey ??= XmlSchemaExtensionProvider::key();
+
+        /** @var XmlSchemaExtension $info */
+        $info = $schema->getExtension($extKey);
 
         $value = $union->value();
         $memberIndex = $union->getMemberIndex();
@@ -622,8 +610,6 @@ final class XmlSerializer implements ShapeSerializerInterface
         } else {
             $this->writeStringElement((string) $tag, (string) $value);
         }
-
-        $this->writer->endElement();
     }
 
     /**
@@ -1224,6 +1210,9 @@ final class XmlSerializer implements ShapeSerializerInterface
             case ShapeType::Structure->value:
                 $this->writeStructInline($schema, $value);
                 return;
+            case ShapeType::Union->value:
+                $this->writeUnionInline($schema, $value);
+                return;
             case ShapeType::List_->value:
                 $this->writeNestedList($schema, $value);
                 return;
@@ -1377,6 +1366,23 @@ final class XmlSerializer implements ShapeSerializerInterface
             }
             $this->writer->endElement();
             $this->writer->endElement();
+        }
+    }
+
+    /**
+     * Write the namespace declaration for a structure or union element.
+     *
+     * An element with no namespace of its own gets the default namespace.
+     */
+    private function applyStructNamespace(XmlSchemaExtension $info): void
+    {
+        if ($info->xmlNamespace === null && $this->settings->defaultXmlNamespace) {
+            $this->writer->writeAttribute(
+                'xmlns',
+                $this->settings->defaultXmlNamespace
+            );
+        } else {
+            $this->applyXmlNamespace($info);
         }
     }
 
