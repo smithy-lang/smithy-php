@@ -48,12 +48,12 @@ class SchemaExtensionTest extends TestCase
         // First call computes
         $result1 = $schema->getExtension($key);
         $this->assertEquals('computed_test#Bar', $result1);
-        $this->assertEquals(1, $provider->calls);
+        $this->assertSame(1, $provider->calls);
 
         // Second call returns cached
         $result2 = $schema->getExtension($key);
         $this->assertEquals('computed_test#Bar', $result2);
-        $this->assertEquals(1, $provider->calls); // NOT incremented
+        $this->assertSame(1, $provider->calls); // NOT incremented
     }
 
     public function testProviderCanReturnNull(): void
