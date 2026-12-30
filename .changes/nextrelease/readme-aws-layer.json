@@ -1,0 +1,7 @@
+{
+    "type": "docs",
+    "packages": [
+        "*"
+    ],
+    "description": "Point the README to the AWS SDK for PHP v4 for the AWS layer and generated AWS clients."
+}
