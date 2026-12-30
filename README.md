@@ -24,8 +24,9 @@ This repository contains:
   [fiber-based concurrency](src/Async/README.md) helpers
 
 > [!NOTE]
-> This repository contains the generator and runtime. It does not contain
-> generated clients for AWS or other services.
+> This repository is the generic runtime and code generator. The
+> [AWS SDK for PHP v4](https://github.com/aws/aws-sdk-php/tree/v4) builds the
+> AWS layer and the generated AWS service clients on top of it.
 
 ## Getting Started
 
