@@ -69,6 +69,10 @@ locally. It only matters once the packages are split and published.
      with a lease pinned to its SHA),
    - pushes the SAME tag (`0.1.0`) to that repo.
 
+   After all 9 splits, a second job attests GitHub's archive of each split
+   commit, which is the file that Composer installs. The tag is public before
+   this job runs. If only this job fails, use **Re-run failed jobs**.
+
 4. **Packagist publishes each tag.** Each split repo is registered on Packagist
    with a GitHub webhook (or auto-update), so the new tag appears as an
    installable version within a minute. `composer require smithy/core:^0.1`
@@ -79,6 +83,11 @@ locally. It only matters once the packages are split and published.
 5. **Verify** one clean install (see ROLLBACK.md "verify" for the exact probe):
    ```
    composer require smithy/client:0.1.0 --dry-run
+   ```
+   Then check that the archive of a package comes from this repository:
+   ```
+   gh api repos/smithy-lang/smithy-php-client/zipball/0.1.0 > client.zip
+   gh attestation verify client.zip --repo smithy-lang/smithy-php
    ```
 
 ## Propagation summary
