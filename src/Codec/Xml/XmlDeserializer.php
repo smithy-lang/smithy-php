@@ -145,7 +145,7 @@ final class XmlDeserializer implements ShapeDeserializerInterface
                                 $out[$idx] = new BigDecimal($value);
                                 break;
                             case ShapeType::Blob->value:
-                                $out[$idx] = \base64_decode($value, true) ?: '';
+                                $out[$idx] = self::blob($value);
                                 break;
                             case ShapeType::Enum->value:
                                 $targetClass = $memberSchema?->targetClass;
@@ -232,10 +232,7 @@ final class XmlDeserializer implements ShapeDeserializerInterface
                             $out[$idx] = new BigDecimal((string) $child);
                             break;
                         case ShapeType::Blob->value:
-                            $out[$idx] = \base64_decode(
-                                (string) $child,
-                                true
-                            ) ?: '';
+                            $out[$idx] = self::blob((string) $child);
                             break;
                         case ShapeType::Timestamp->value:
                             $out[$idx] = (
@@ -295,6 +292,17 @@ final class XmlDeserializer implements ShapeDeserializerInterface
                     break;
             }
         }
+    }
+
+    /**
+     * Decode a base64 blob. Invalid base64 reads as an empty blob.
+     */
+    private static function blob(string $encoded): string
+    {
+        $bytes = \base64_decode($encoded, true);
+
+        // Not `?:`, which would also replace the blob "0".
+        return $bytes === false ? '' : $bytes;
     }
 
     /**
@@ -596,7 +604,7 @@ final class XmlDeserializer implements ShapeDeserializerInterface
                     default => (float) $s
                 };
             case ShapeType::Blob->value:
-                return \base64_decode((string) $element, true) ?: '';
+                return self::blob((string) $element);
             case ShapeType::Timestamp->value:
                 return (
                     ($this->honorTimestampFormatTrait

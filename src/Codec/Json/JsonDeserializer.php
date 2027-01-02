@@ -361,10 +361,13 @@ final class JsonDeserializer implements ShapeDeserializerInterface
                 );
 
             case ShapeType::Blob->value:
-                return \base64_decode(
+                $bytes = \base64_decode(
                     \is_string($value) ? $value : self::text($value),
                     true
-                ) ?: '';
+                );
+
+                // Not `?:`, which would also replace the blob "0".
+                return $bytes === false ? '' : $bytes;
 
             case ShapeType::Timestamp->value:
                 $fmt = ($this->honorTimestampFormatTrait

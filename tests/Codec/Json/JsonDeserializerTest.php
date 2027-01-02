@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Smithy\Tests\Codec\Json;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Smithy\Codec\Exception\DeserializationException;
 use Smithy\Core\Serde\{
@@ -164,6 +165,39 @@ final class JsonDeserializerTest extends TestCase
 
         self::assertInstanceOf(BigInteger::class, $fields[0]);
         self::assertSame('9223372036854775807123', $fields[0]->value);
+    }
+
+    #[DataProvider('blobs')]
+    public function testDeserializesBlob(string $encoded, string $expected): void
+    {
+        $schema = new Schema(
+            id: 'smithy.test#Decrypted',
+            type: ShapeType::Structure,
+            members: [
+                new Schema(
+                    id: 'smithy.test#Decrypted$plaintext',
+                    type: ShapeType::Blob,
+                    memberName: 'plaintext',
+                    memberIndex: 0
+                )
+            ]
+        );
+        $fields = [null];
+
+        (new JsonCodec())->createDeserializer(
+            new StringRequestStream('{"plaintext":"' . $encoded . '"}')
+        )->deserialize($schema, $fields);
+
+        self::assertSame($expected, $fields[0]);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function blobs(): iterable
+    {
+        yield 'single character that PHP reads as false' => ['MA==', '0'];
+        yield 'invalid base64' => ['M*A==', ''];
     }
 
     public function testDeserializerUsesCodecSettingsDefaultTimestampFormat(): void

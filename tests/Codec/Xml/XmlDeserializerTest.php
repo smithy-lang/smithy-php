@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Smithy\Tests\Codec\Xml;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Smithy\Codec\Exception\DeserializationException;
 use Smithy\Core\Serde\Schema;
@@ -215,6 +216,57 @@ final class XmlDeserializerTest extends TestCase
             new BigDecimal('1234567890.123456789'),
             $members[1]
         );
+    }
+
+    #[DataProvider('blobs')]
+    public function testDeserializesBlobs(string $encoded, string $expected): void
+    {
+        $schema = new Schema(
+            id: 'smithy.test#Blobs',
+            type: ShapeType::Structure,
+            members: [
+                new Schema(
+                    id: 'smithy.test#Blobs$tag',
+                    type: ShapeType::Blob,
+                    memberName: 'tag',
+                    memberIndex: 0,
+                    traits: [Schema::T_XML_ATTRIBUTE => true]
+                ),
+                new Schema(
+                    id: 'smithy.test#Blobs$data',
+                    type: ShapeType::Blob,
+                    memberName: 'data',
+                    memberIndex: 1
+                ),
+                new Schema(
+                    id: 'smithy.test#Blobs$parts',
+                    type: ShapeType::List_,
+                    memberName: 'parts',
+                    memberIndex: 2,
+                    listMember: new Schema(
+                        id: 'smithy.api#Blob',
+                        type: ShapeType::Blob
+                    )
+                )
+            ]
+        );
+        $members = [null, null, null];
+
+        $this->createDeserializer(
+            "<Blobs tag=\"$encoded\"><data>$encoded</data>"
+            . "<parts><member>$encoded</member></parts></Blobs>"
+        )->deserialize($schema, $members);
+
+        self::assertSame([$expected, $expected, [$expected]], $members);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function blobs(): iterable
+    {
+        yield 'single character that PHP reads as false' => ['MA==', '0'];
+        yield 'invalid base64' => ['M*A==', ''];
     }
 
     public function testDeserializerCreatesDocumentsForRuntimeShapes(): void
