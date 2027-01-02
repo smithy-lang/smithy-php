@@ -1,0 +1,7 @@
+{
+    "type": "bugfix",
+    "packages": [
+        "codec"
+    ],
+    "description": "Write the default XML namespace on the root element of restXml request bodies, and write unions in XML lists and maps."
+}
