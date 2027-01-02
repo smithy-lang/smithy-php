@@ -279,6 +279,11 @@ final class JsonDeserializer implements ShapeDeserializerInterface
                 $entry[3] ?? null
             );
 
+            // A wire value of the wrong JSON type decodes to null.
+            if ($decoded === null) {
+                continue;
+            }
+
             if ($targetClass !== null) {
                 return $info->hasIndexedUnionFactory
                     ? $targetClass::createByIndex($entry[0], $decoded)

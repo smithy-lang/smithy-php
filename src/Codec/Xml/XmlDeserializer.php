@@ -531,6 +531,12 @@ final class XmlDeserializer implements ShapeDeserializerInterface
             $memberSchema = $entry[1];
             $value = $this->readValueFromElement($child, $memberSchema);
 
+            // An element that holds no value for its member type decodes to
+            // null and leaves the union empty.
+            if ($value === null) {
+                continue;
+            }
+
             if ($targetClass !== null) {
                 return $info->hasIndexedUnionFactory
                     ? $targetClass::createByIndex($entry[0], $value)

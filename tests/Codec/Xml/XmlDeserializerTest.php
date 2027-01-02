@@ -26,7 +26,8 @@ use Smithy\Tests\Codec\Xml\Utils\{
     XmlNestedStructFixture,
     XmlSampleStructFixture,
     XmlSampleUnionFixture,
-    XmlStringEnumFixture
+    XmlStringEnumFixture,
+    XmlUnionMemberUnionFixture
 };
 use Smithy\Tests\Core\Serde\Utils\SchemaMemberFixture;
 use Smithy\Codec\Xml\XmlDeserializer;
@@ -332,6 +333,27 @@ final class XmlDeserializerTest extends TestCase
 
         self::assertSame(['open', 'closed'], $members[0]);
         self::assertSame([7, 9], $members[1]);
+    }
+
+    public function testUnionSkipsMemberWithoutValue(): void
+    {
+        $members = [null];
+
+        $this->createDeserializer('<Union><inner/></Union>')->deserialize(
+            XmlUnionMemberUnionFixture::schema(),
+            $members
+        );
+
+        self::assertNull($members[0]);
+
+        $members = [null];
+
+        $this->createDeserializer(
+            '<Union><inner><count>2</count></inner></Union>'
+        )->deserialize(XmlUnionMemberUnionFixture::schema(), $members);
+
+        self::assertInstanceOf(XmlUnionMemberUnionFixture::class, $members[0]);
+        self::assertSame('inner', $members[0]->tag());
     }
 
     private function createDeserializer(string $xml): XmlDeserializer

@@ -1,0 +1,7 @@
+{
+    "type": "bugfix",
+    "packages": [
+        "codec"
+    ],
+    "description": "Skip a union member whose wire value has the wrong type instead of passing null to the generated variant factory, which threw a TypeError."
+}

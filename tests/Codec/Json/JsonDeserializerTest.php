@@ -30,6 +30,7 @@ use Smithy\Tests\Codec\Json\Fixture\{
     JsonEnumStructFixture,
     JsonIntEnumFixture,
     JsonSampleUnionFixture,
+    JsonStructMemberUnionFixture,
     JsonStringEnumFixture,
     SampleStruct
 };
@@ -115,6 +116,26 @@ final class JsonDeserializerTest extends TestCase
         self::assertInstanceOf(JsonSampleUnionFixture::class, $members[0]);
         self::assertSame('count', $members[0]->tag());
         self::assertSame(2, $members[0]->value());
+    }
+
+    public function testUnionSkipsMemberWhoseWireValueHasTheWrongType(): void
+    {
+        $codec = new JsonCodec(new JsonCodecSettings(honorJsonName: false));
+
+        $members = [null];
+        $codec->createDeserializer(
+            new StringRequestStream('{"sample":"not-an-object"}')
+        )->deserialize(JsonStructMemberUnionFixture::schema(), $members);
+
+        self::assertNull($members[0]);
+
+        $members = [null];
+        $codec->createDeserializer(
+            new StringRequestStream('{"sample":{"name":"a"}}')
+        )->deserialize(JsonStructMemberUnionFixture::schema(), $members);
+
+        self::assertInstanceOf(JsonStructMemberUnionFixture::class, $members[0]);
+        self::assertSame('sample', $members[0]->tag());
     }
 
     public function testDeserializerReturnsListForUntypedListGivenObject(): void
