@@ -108,6 +108,79 @@ Use either runner's `--help` option for filtering and iteration controls.
 Raw result files are written to `build/benchmarks/results/`. Set
 `SMITHY_BENCHMARK_INSTANCE` to record a stable machine or instance label.
 
+## Endpoint resolution
+
+`benchmarks/endpoint/` holds two sets of endpoint benchmarks. They share one
+harness and one output format, so `compare.php` reads both.
+
+**Ports of smithy-java's endpoint benchmarks**, one script per class, with the
+same case names:
+
+| Script | smithy-java class | Unit |
+| --- | --- | --- |
+| `s3-endpoint.php` | `S3EndpointBenchmark` | ns |
+| `rules-program-startup.php` | `RulesProgramStartupBenchmark` | µs |
+| `endpoint-fixed-cost.php` | `EndpointFixedCostBenchmark` | ns |
+| `lambda-endpoint.php` | `LambdaEndpointBenchmark` | ns |
+
+**smithy-php's own benchmarks.** These are not ports. Each script says so in
+its header comment, and each takes `service` as a case parameter (`s3` or
+`sts`):
+
+| Script | Class | What it measures | Unit |
+| --- | --- | --- | --- |
+| `warm-resolve.php` | `WarmResolveBenchmark` | `resolveMixed`: one warm resolve, cycling through typical requests | ns |
+| `cold-start.php` | `ColdStartBenchmark` | `dynamicBuild`, `dynamicBuildAndFirstResolve`, `generatedLoadAndFirstResolve`, each in a fresh PHP process | ns |
+| `shared-opcache-request.php` | `SharedOpcacheRequestBenchmark` | `createResolver`, `firstResolve`, `createAndResolve`, `traitJsonDecode` per request, with opcache shared across requests (S3) | ns |
+| `footprint.php` | `FootprintBenchmark` | `generatedFileSize`, `opcacheMemory`, `peakMemory` | bytes |
+
+`cold-start.php` and `footprint.php` start one PHP process per sample, with
+the parent's opcache and JIT settings. `shared-opcache-request.php` starts
+`php -S` bound to `127.0.0.1` on a free port, sends it one request at a time,
+and stops it when the script ends. For these three, an iteration scores the
+mean of `--samples` processes or requests (default 10), and the warmup and
+iteration counts are the same as for the other scripts. First-use numbers
+include the JIT's own compile time when the tracing JIT is on. Run with
+`-d opcache.jit=disable` to measure the default configuration.
+
+Each case runs on four engines: `bytecode` (`BddCompiler` and the bytecode
+`Evaluator`) and `expr` (lazy `ExprLowering`) build a resolver from the
+trait. `generated-bytecode` and `generated-source` run the classes that
+`BytecodeSourceGenerator` and `SourceEmitter` write. Like smithy-java, each
+case is an `AverageTime` score with two warmup and three measured iterations.
+
+The models come from a checkout of aws/aws-models. Set
+`SMITHY_AWS_MODELS_DIR` to it before running:
+
+```shell
+export SMITHY_AWS_MODELS_DIR=/path/to/aws-models
+php -d opcache.enable_cli=1 benchmarks/endpoint/s3-endpoint.php
+php benchmarks/endpoint/compare.php build/benchmarks/results
+```
+
+```shell
+php -d opcache.enable_cli=1 benchmarks/endpoint/warm-resolve.php
+php -d opcache.enable_cli=1 -d opcache.jit=disable benchmarks/endpoint/cold-start.php
+php -d opcache.enable_cli=1 -d opcache.jit=disable benchmarks/endpoint/shared-opcache-request.php
+php -d opcache.enable_cli=1 benchmarks/endpoint/footprint.php
+```
+
+Use `--help` for filtering, iteration, and engine options. Results go to
+`build/benchmarks/results/` or `SMITHY_BENCHMARK_RESULTS_DIR`.
+
+Differences from smithy-java:
+
+- `S3EndpointBenchmark` runs `paramMode=canned` and `treeMode=none` only.
+  `bound` passes typed context keys through a resolver, which the Expr path
+  does not have yet, and the other tree modes need smithy's rule-set
+  compiler. `tracedVirtualAddressing` runs on the bytecode engines only.
+- `EndpointFixedCostBenchmark` builds each BDD by hand, because smithy-php has
+  no rule-set compiler. The rules, parameters, and URLs are the same.
+- `loadBytecode` times building a `Bytecode` from the generated class's
+  arrays, because PHP has no serialized bytecode format.
+- The `aws.*` rules functions come from the test registry in
+  `tests/Client/Endpoint/Expr/Utils/`.
+
 ## Methodology
 
 - Inputs, operation metadata, protocol objects, and response fixtures are
